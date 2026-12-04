@@ -200,7 +200,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
   <div class="app">
 
     <div class="hd">
-      <div class="hd-title">提醒器 <span class="ver">v1.12.0</span></div>
+      <div class="hd-title">提醒器 <span class="ver">v1.13.0</span></div>
       <div class="hd-time" id="clock">--:--:--</div>
     </div>
 
@@ -500,6 +500,26 @@ function audioUrl(name) {
 /* =====================================================================
    规则引擎：给定规则和起点，求下一次触发时刻
    ===================================================================== */
+/* 本地墙上时间 → 时间戳。夏令时春季跳变时这个钟点不存在
+   （例如美东 02:30 那天直接跳到 03:00），JS 默认会顺延成 03:30；
+   这里改成取跳变后的第一个有效时刻（03:00），到点就响，而不是晚半小时。 */
+function makeLocal(y, mo, d, h, m) {
+  var t = new Date(y, mo, d, h, m, 0, 0).getTime();
+  var dd = new Date(t);
+  if (dd.getHours() === h && dd.getMinutes() === m) return t;
+
+  var lo = new Date(y, mo, d, 0, 0, 0, 0).getTime();
+  var hi = t;
+  var target = h * 60 + m;
+  while (lo < hi) {
+    var mid = Math.floor((lo + hi) / 2);
+    var md = new Date(mid);
+    if (md.getHours() * 60 + md.getMinutes() >= target) hi = mid;
+    else lo = mid + 1;
+  }
+  return hi;
+}
+
 function nextAt(rule, fromMs) {
   if (!rule) return null;
   var from = new Date(fromMs);
@@ -511,17 +531,17 @@ function nextAt(rule, fromMs) {
   }
 
   if (rule.type === 'daily') {
-    c = new Date(y, mo, d, rule.h, rule.m, 0, 0);
-    if (c.getTime() <= fromMs) c = new Date(y, mo, d + 1, rule.h, rule.m, 0, 0);
-    return c.getTime();
+    c = makeLocal(y, mo, d, rule.h, rule.m);
+    if (c <= fromMs) c = makeLocal(y, mo, d + 1, rule.h, rule.m);
+    return c;
   }
 
   if (rule.type === 'weekly') {
     if (!rule.dows || !rule.dows.length) return null;
     for (i = 0; i < 8; i++) {
-      c = new Date(y, mo, d + i, rule.h, rule.m, 0, 0);
-      if (c.getTime() <= fromMs) continue;
-      if (rule.dows.indexOf(c.getDay()) >= 0) return c.getTime();
+      c = makeLocal(y, mo, d + i, rule.h, rule.m);
+      if (c <= fromMs) continue;
+      if (rule.dows.indexOf(new Date(c).getDay()) >= 0) return c;
     }
     return null;
   }
@@ -531,12 +551,9 @@ function nextAt(rule, fromMs) {
       mm = mo + i;
       dim = new Date(y, mm + 1, 0).getDate();  // 该月天数，mm 溢出会自动进位
       day = rule.day;
-      if (day > dim) {
-        if (rule.overflow === 'skip') continue;
-        day = dim;                              // 默认取当月最后一天
-      }
-      c = new Date(y, mm, day, rule.h, rule.m, 0, 0);
-      if (c.getTime() > fromMs) return c.getTime();
+      if (day > dim) continue;                 // 没有这一天：这个月跳过，不提前
+      c = makeLocal(y, mm, day, rule.h, rule.m);
+      if (c > fromMs) return c;
     }
     return null;
   }
@@ -614,6 +631,14 @@ function normalize(raw) {
       rule.at = r.at;
       var dd = new Date(r.at);
       rule.h = dd.getHours(); rule.m = dd.getMinutes();
+      // 新版记录里带了日期：跨时区打开时按“本地墙上时间”重建，而不是沿用旧时区的绝对时刻
+      if (typeof r.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.d)) {
+        rule.d = r.d;
+        rule.h = Math.max(0, Math.min(23, parseInt(r.h, 10) || 0));
+        rule.m = Math.max(0, Math.min(59, parseInt(r.m, 10) || 0));
+        var pd = r.d.split('-');
+        rule.at = makeLocal(parseInt(pd[0], 10), parseInt(pd[1], 10) - 1, parseInt(pd[2], 10), rule.h, rule.m);
+      }
     } else if (r.type === 'daily' || r.type === 'weekly' || r.type === 'monthly') {
       rule.h = Math.max(0, Math.min(23, parseInt(r.h, 10) || 0));
       rule.m = Math.max(0, Math.min(59, parseInt(r.m, 10) || 0));
@@ -624,7 +649,6 @@ function normalize(raw) {
       }
       if (r.type === 'monthly') {
         rule.day = Math.max(1, Math.min(31, parseInt(r.day, 10) || 1));
-        rule.overflow = r.overflow === 'skip' ? 'skip' : 'last';
       }
     } else {
       return null;
@@ -636,7 +660,8 @@ function normalize(raw) {
       rule: rule,
       audio: String(j.audio || '').trim(),
       enabled: j.enabled !== false,
-      nextAt: null
+      nextAt: null,
+      lastFiredAt: typeof j.lastFiredAt === 'number' ? j.lastFiredAt : 0
     };
   }).filter(Boolean);
 
@@ -712,7 +737,10 @@ function payload() {
     version: 2,
     settings: data.settings,
     jobs: data.jobs.map(function (j) {
-      return { id: j.id, label: j.label, rule: j.rule, audio: j.audio, enabled: j.enabled };
+      return {
+        id: j.id, label: j.label, rule: j.rule, audio: j.audio,
+        enabled: j.enabled, lastFiredAt: j.lastFiredAt || 0
+      };
     }),
     lastEditAt: data.lastEditAt || 0,
     lastExportAt: data.lastExportAt || 0
@@ -766,25 +794,79 @@ function refreshSchedule() {
   }
 }
 
-/* 打开页面时，检查刚刚过去的一小段时间里有没有错过的提醒 */
+/* 打开页面时，检查刚刚过去的一小段时间里有没有错过的提醒。
+   已经确认过的（lastFiredAt 记着那一次）不会因为刷新再弹一次；
+   一次性提醒过期太久则标记完成，不再留成“启用但永远不响”的僵尸。 */
 function checkMissedOnBoot() {
   var now = Date.now();
   var span = catchUpSpanMs();
   var missed = [];
+  var expired = 0;
 
   for (var i = 0; i < data.jobs.length; i++) {
     var j = data.jobs[i];
     if (!j.enabled) continue;
-    var p = nextAt(j.rule, now - span);   // 这段时间里第一次触发点
-    if (p !== null && p <= now) {
-      missed.push({ job: j, at: p, missed: 1, late: now - p, onBoot: true });
+
+    if (j.rule.type === 'once') {
+      if (j.rule.at > now) continue;
+      if (now - j.rule.at > span) {
+        j.enabled = false;
+        j.lastFiredAt = j.rule.at;
+        expired++;
+        continue;
+      }
+      missed.push({ job: j, at: j.rule.at, missed: 1, late: now - j.rule.at, onBoot: true });
+      continue;
     }
+
+    var p = nextAt(j.rule, now - span);   // 这段时间里第一次触发点
+    if (p === null || p > now) continue;
+    if (p <= (j.lastFiredAt || 0)) continue;   // 已经确认过的那一次，不再重复弹
+    missed.push({ job: j, at: p, missed: 1, late: now - p, onBoot: true });
+  }
+
+  if (expired) {
+    saveData();
+    renderList();
+    paintNext();
+    paintFoot();
+    toast(expired + ' 条一次性提醒已过期，已标记为完成');
   }
 
   if (missed.length) {
     missed.sort(function (a, b) { return a.at - b.at; });
     setTimeout(function () { queueDue(missed); }, 600);
   }
+}
+
+/* 系统时间被往回拨、或时区变了：已经算好的 nextAt 是旧时间轴上的绝对时刻，
+   按新的本地时间重算还没到点的那些；已经到点的交给 tick 正常触发。
+   用 IANA 时区名判断“换时区”，夏令时切换只会改偏移量，不算换时区。 */
+var lastTzName = '';
+try { lastTzName = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+
+function checkClockChange(now, timerGap) {
+  var tzName = lastTzName;
+  try { tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || tzName; } catch (e) {}
+  var wentBack = timerGap < -2000;
+  var tzChanged = tzName !== lastTzName;
+  lastTzName = tzName;
+  if (!wentBack && !tzChanged) return;
+
+  for (var i = 0; i < data.jobs.length; i++) {
+    var j = data.jobs[i];
+    if (!j.enabled) continue;
+    // 一次性提醒按记录下来的日期 + 钟点，在新的时区里重建
+    if (j.rule.type === 'once' && j.rule.d) {
+      var pd = j.rule.d.split('-');
+      j.rule.at = makeLocal(parseInt(pd[0], 10), parseInt(pd[1], 10) - 1, parseInt(pd[2], 10), j.rule.h, j.rule.m);
+    }
+    if (j.nextAt && j.nextAt <= now) continue;
+    j.nextAt = nextAt(j.rule, now);
+  }
+  renderList();
+  paintNext();
+  toast(tzChanged ? '时区已变化，已按本地时间重算下次提醒' : '系统时间已变化，已重算下次提醒');
 }
 
 function findJob(id) {
@@ -797,6 +879,9 @@ function tick() {
   var now = Date.now();
   var timerGap = now - lastTickAt;
   lastTickAt = now;
+
+  // 系统时间被拨回 / 时区变化：重算还没到点的下次时间
+  checkClockChange(now, timerGap);
 
   // 定时器自己隔了很久才跑：系统休眠 / 页面被冻结 / 标签页被整体挂起
   if (timerGap > WAKE_GAP_MS) noteWake(timerGap);
@@ -821,11 +906,11 @@ function tick() {
       while (j.nextAt && j.nextAt <= now && n < 500) {
         n++;
         j.nextAt = nextAt(j.rule, j.nextAt);
-        if (j.rule.type === 'once') { j.enabled = false; break; }
       }
 
-      // 错过太久就不打扰，静默顺延
-      if (now - first > catchLimit) { wakeSkipped++; continue; }
+      // 只有页面被挂起/冻结期间错过的，才按补提醒窗口判定；
+      // 页面正常开着时晚到几秒、后台限速晚到几十秒，都不能当成“错过太久”。
+      if (wakeGap > 0 && now - first > catchLimit) { wakeSkipped++; continue; }
 
       due.push({ job: j, at: first, missed: n, late: now - first });
     }
@@ -1051,9 +1136,18 @@ function dismissCurrent() {
   if (alarmSwitchTimer) { clearTimeout(alarmSwitchTimer); alarmSwitchTimer = null; }
   clearBatchTimer();
 
+  // 记下这次已确认：刷新页面时补提醒不会再弹同一次
+  for (var a = 0; a < alarms.length; a++) {
+    var cur = alarms[a];
+    if (!cur || !cur.job) continue;
+    cur.job.lastFiredAt = cur.at || Date.now();
+    if (cur.job.rule && cur.job.rule.type === 'once') cur.job.enabled = false;
+  }
+
   var more = alarmQueue.length;
   closeAlarmUI();
   paintNext();
+  renderList();
 
   if (!more) {
     saveData();
@@ -1561,11 +1655,12 @@ function saveEditor() {
     var ds = $('fDate').value;
     if (!ds) { toast('请选择日期'); return; }
     var dp = ds.split('-');
-    var at = new Date(parseInt(dp[0], 10), parseInt(dp[1], 10) - 1, parseInt(dp[2], 10), hh, mm, 0, 0).getTime();
+    var at = makeLocal(parseInt(dp[0], 10), parseInt(dp[1], 10) - 1, parseInt(dp[2], 10), hh, mm);
     if (at <= Date.now()) {
-      if (!confirm('这个时间已经过去了，仍然保存吗？')) return;
+      if (!confirm('这个时间已经过去了，仍然保存吗？保存后会立刻提醒一次。')) return;
     }
-    rule = { type: 'once', at: at, h: hh, m: mm };
+    var atd = new Date(at);
+    rule = { type: 'once', at: at, h: atd.getHours(), m: atd.getMinutes(), d: ds };
   } else if (editorType === 'daily') {
     rule = { type: 'daily', h: hh, m: mm };
   } else if (editorType === 'weekly') {
@@ -1577,16 +1672,18 @@ function saveEditor() {
   } else {
     var day = parseInt($('fDay').value, 10);
     if (isNaN(day) || day < 1 || day > 31) { toast('日期需在 1–31 之间'); return; }
-    rule = { type: 'monthly', day: day, h: hh, m: mm, overflow: 'last' };
+    rule = { type: 'monthly', day: day, h: hh, m: mm };
   }
 
   var audioName = $('fAudio').value.trim();
 
+  var savedJob;
   if (editorJob) {
     editorJob.label = label;
     editorJob.rule = rule;
     editorJob.audio = audioName;
     delete missingAudio[editorJob.id];
+    savedJob = editorJob;
   } else {
     var job = {
       id: 'j' + Math.random().toString(36).slice(2, 9),
@@ -1594,9 +1691,11 @@ function saveEditor() {
       rule: rule,
       audio: audioName,
       enabled: true,
-      nextAt: null
+      nextAt: null,
+      lastFiredAt: 0
     };
     data.jobs.push(job);
+    savedJob = job;
   }
 
   refreshSchedule();
@@ -1610,6 +1709,10 @@ function saveEditor() {
     elBanner.className = 'banner';
     elBanner.innerHTML = '';
     elBanner.removeAttribute('data-role');
+  }
+  if (rule.type === 'once' && rule.at <= Date.now()) {
+    // 保存的就是已经过去的时间：立刻补响一次，不能让它躺着永远不响
+    queueDue([{ job: savedJob, at: rule.at, missed: 1, late: Date.now() - rule.at }]);
   }
   toast('已保存');
 }

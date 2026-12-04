@@ -249,7 +249,7 @@ test.describe('提醒器', () => {
     await expect(page.locator('#list')).toContainText('每天 20:00');
   });
 
-  test('每月提醒：2 月没有 31 号时收敛到当月最后一天', async ({ page, isMobile }) => {
+  test('每月提醒：没有 31 号的月份直接跳过，不提前到月末', async ({ page, isMobile }) => {
     test.skip(isMobile, '只在桌面端跑');
     await installClock(page, '2026-02-10T08:00:00+08:00');
     await openPage(page);
@@ -264,7 +264,18 @@ test.describe('提醒器', () => {
     ]);
 
     await expect(page.locator('.item-sub')).toContainText('每月 31 日 09:00');
-    await expect(page.locator('#nextLine')).toContainText('2 月 28 日 09:00');
+    await expect(page.locator('#nextLine')).toContainText('3 月 31 日 09:00');
+
+    // 30 日、29 日同样不提前：2 月没有这两天，直接排到 3 月
+    await importJobs(page, [
+      { id: 'm30', label: '还款', rule: { type: 'monthly', day: 30, h: 9, m: 0 }, enabled: true },
+    ]);
+    await expect(page.locator('#nextLine')).toContainText('3 月 30 日 09:00');
+
+    await importJobs(page, [
+      { id: 'm29', label: '体检', rule: { type: 'monthly', day: 29, h: 9, m: 0 }, enabled: true },
+    ]);
+    await expect(page.locator('#nextLine')).toContainText('3 月 29 日 09:00');
   });
 
   test('到点弹出提醒，确认后顺延到明天', async ({ page, isMobile }) => {
@@ -686,8 +697,15 @@ test.describe('提醒器', () => {
     page.once('dialog', (dialog) => dialog.accept());
     await page.locator('#editorSave').click();
 
+    // 保存的是已经过去的时间：立刻补响一次，而不是躺着永远不响
+    await expect(page.locator('#alarmMask')).not.toHaveClass(/hidden/);
+    await expect(page.locator('#alarmLabel')).toHaveText('取快递');
+    await page.locator('#btnAck').click();
+    await expect(page.locator('#alarmMask')).toHaveClass(/hidden/);
+
     await expect(page.locator('#list .item')).toHaveCount(1);
     await expect(page.locator('.item-sub')).toContainText('2026 年 3 月 10 日 08:00 · 一次性');
+    await expect(page.locator('.item-sub')).toContainText('已完成');
   });
 
   test('多标签页：第二个页面不重复响铃，可接管', async ({ page, context, isMobile }) => {
@@ -820,6 +838,87 @@ test.describe('提醒器', () => {
     await page.clock.runFor(1_000);
 
     await expect(page.locator('#alarmMask')).toHaveClass(/hidden/);
+  });
+
+  test('补提醒窗口设为 0：页面开着时到点仍然会响', async ({ page, isMobile }) => {
+    test.skip(isMobile, '只在桌面端跑');
+    await installClock(page, '2026-03-10T08:59:30+08:00');
+    await openPage(page);
+
+    await importJobs(page, [
+      { id: 'd1', label: '吃降压药', rule: { type: 'daily', h: 9, m: 0 }, enabled: true },
+    ]);
+    await openSettings(page);
+    await page.locator('#setCatchUp').fill('0');
+    await page.locator('#settingsSave').click();
+    await expect.poll(async () => (await savedSettings(page)).catchUpMin).toBe(0);
+
+    await page.clock.runFor(31_000);
+    await expect(page.locator('#alarmMask')).not.toHaveClass(/hidden/);
+    await expect(page.locator('#alarmLabel')).toHaveText('吃降压药');
+  });
+
+  test('已确认的提醒：补提醒窗口内刷新页面不会再弹一次', async ({ page, isMobile }) => {
+    test.skip(isMobile, '只在桌面端跑');
+    await installClock(page, '2026-03-10T08:59:30+08:00');
+    await openPage(page);
+    await importJobs(page, [
+      { id: 'd1', label: '吃降压药', rule: { type: 'daily', h: 9, m: 0 }, enabled: true },
+    ]);
+
+    await page.clock.runFor(31_000);
+    await expect(page.locator('#alarmMask')).not.toHaveClass(/hidden/);
+    await page.locator('#btnAck').click();
+    await expect(page.locator('#alarmMask')).toHaveClass(/hidden/);
+
+    // 等「已确认」写进数据库，再刷新
+    await expect.poll(async () => {
+      const cfg = await storedConfig(page);
+      return cfg && cfg.jobs[0] ? cfg.jobs[0].lastFiredAt : 0;
+    }).toBeGreaterThan(0);
+
+    await page.clock.setSystemTime(new Date('2026-03-10T09:05:00+08:00'));
+    await page.reload();
+    await expect(page.locator('#statusText')).not.toHaveText('正在检查声音状态…');
+    await page.clock.runFor(1_000);
+
+    await expect(page.locator('#alarmMask')).toHaveClass(/hidden/);
+  });
+
+  test('一次性提醒：错过补提醒窗口后标记为已完成，不会一直挂着', async ({ page, isMobile }) => {
+    test.skip(isMobile, '只在桌面端跑');
+    await installClock(page, '2026-03-10T10:00:00+08:00');
+    await openPage(page);
+    await importJobs(page, [
+      {
+        id: 'o1',
+        label: '取快递',
+        rule: { type: 'once', at: new Date('2026-03-10T08:00:00+08:00').getTime(), h: 8, m: 0 },
+        enabled: true,
+      },
+    ]);
+
+    await page.reload();
+    await expect(page.locator('#statusText')).not.toHaveText('正在检查声音状态…');
+    await page.clock.runFor(1_000);
+
+    await expect(page.locator('#alarmMask')).toHaveClass(/hidden/);
+    await expect(page.locator('.item-sub')).toContainText('已完成');
+    await expect(page.locator('#toast')).toContainText('已过期');
+  });
+
+  test('系统时间往回拨：下次提醒按新的本地时间重算', async ({ page, isMobile }) => {
+    test.skip(isMobile, '只在桌面端跑');
+    await installClock(page, '2026-03-10T08:00:00+08:00');
+    await openPage(page);
+    await addJob(page, { label: '喝水' });
+    await expect(page.locator('#nextLine')).toContainText('今天 09:00');
+
+    await page.clock.setSystemTime(new Date('2026-03-09T08:00:00+08:00'));
+    await page.clock.runFor(2_000);
+
+    await expect(page.locator('#toast')).toContainText('系统时间已变化');
+    await expect(page.locator('#nextLine')).toContainText('今天 09:00');
   });
 
   test('提醒弹出时标签页图标带红点，确认后恢复', async ({ page, isMobile }) => {
@@ -977,5 +1076,24 @@ test.describe('提醒器', () => {
 
     await page.locator('#btnAck').click();
     await expect(page.locator('#alarmMask')).toHaveClass(/hidden/);
+  });
+});
+
+test.describe('提醒器 · 夏令时', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  test('春季跳时：02:30 的提醒在跳变时刻（03:00）响，不会晚到 03:30', async ({ page, isMobile }) => {
+    test.skip(isMobile, '只在桌面端跑');
+    await installClock(page, '2026-03-08T00:59:00-05:00');
+    await openPage(page);
+    await page.locator('#statusBar').click();
+    await addJob(page, { label: '早班', time: '02:30' });
+
+    // 02:30 在跳时那天不存在，应落在跳变后的 03:00
+    await expect(page.locator('#nextLine')).toContainText('03:00');
+
+    await page.clock.runFor(3_665_000);   // 到 03:00:05 EDT
+    await expect(page.locator('#alarmMask')).not.toHaveClass(/hidden/);
+    await expect(page.locator('#alarmLabel')).toHaveText('早班');
   });
 });
