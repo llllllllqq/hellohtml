@@ -30,12 +30,26 @@
 - 发布包只放 HTML：下载即用，不把 README、测试和仓库结构塞给用户；代价是 `21点游戏/bg.jpg` 不在包里，需要用户自己补。
 - 游戏不动、工具降门槛：游戏卖的是观感，工具卖的是“在哪都能打开”；两类项目的取舍不同，不要互相套用。
 
+### 1.2 多机维护
+
+本项目在多台机器上同时维护，任何一台机器上的本地 `main` 都可能落后于远端。**动手前先拉取并比较远端**，在最新基线上改：
+
+```bash
+git fetch origin
+git rev-list --left-right --count main...origin/main   # 左边是本地领先/落后，右边是远端
+```
+
+- 输出类似 `0  3`：本地落后 3 个提交，先 `git pull --ff-only origin main` 再动手
+- 输出 `0  0`：和远端一致，可以开始
+- **禁止在旧基线上改完就直接合并 / 发版**：会覆盖别人已经推送的提交，或者把已经发过的版本再发一次；推之前再 `git fetch origin` 确认一次，发现分叉先停下来沟通，不要强推
+
 ## 2. 常用命令
 
 | 目的 | 命令 |
 | --- | --- |
 | 检查所有页面版本号是否一致 | `npm run version:check` |
 | 把所有页面统一升到新版本 | `npm run version:set -- 1.13.0` |
+| 动手前确认本地是否落后远端 | `git fetch origin && git rev-list --left-right --count main...origin/main` |
 | 看最近的 CI / Release 运行 | `gh run list --repo llllllllqq/hellohtml --limit 5` |
 | 看某次运行的结果 | `gh run view <run-id> --repo llllllllqq/hellohtml` |
 | 只看失败日志 | `gh run view <run-id> --repo llllllllqq/hellohtml --log-failed` |
@@ -468,6 +482,7 @@ gh release edit v1.13.0 --repo llllllllqq/hellohtml --notes-file notes.md
 
 **版本与发布**
 
+- 多机维护时没先 `git fetch origin` 比较 `origin/main` → 在旧基线上改，推送被拒或覆盖别人的提交；动手前先 fetch，落后就 `git pull --ff-only`。
 - 版本号只改了一部分页面 → `version:check` 失败，Release 被拦。
 - 测试里写死版本号 → 下次统一升版误报；用正则。
 - 只改文档却打了标签 → 标签和页面版本对不上，Release 失败；文档改动不要打标签。
