@@ -21,7 +21,7 @@
 6. **验证优先交给云端 CI**：默认不在本地装浏览器跑全量 Playwright；本地最多单跑一个 spec 定位问题，结论以 GitHub Actions 为准。
 7. **文档如实写限制**：做不到的事、会晚几十秒的事、哪些浏览器不支持，写进 README 的“已知限制”，不要用模糊说法糊过去。
 8. **交付说人话**：对用户用中文汇报，先给结果、链接和测试数字，再补充实现细节。
-9. **第三方代码必须声明许可证**：页面里嵌入了外部项目编译出的 WebAssembly 或源码片段时，要在 **HTML 里**（顶部注释 + 页面底部可展开的许可全文）和**子项目目录里**（`LICENSE-<项目>.txt`）同时声明原项目的版权行与许可全文，并在子项目 README 里单列一节说明哪部分是第三方代码、按什么许可证分发。当前只有 `差分补丁器` 内嵌 HDiffPatch（MIT）。
+9. **第三方代码必须声明许可证**：页面里嵌入了外部项目编译出的 WebAssembly 或源码片段时，要在 **HTML 里**（顶部注释 + 页面底部可展开的许可全文）和**子项目目录里**（`LICENSE-<项目>.txt`）同时声明原项目的版权行与许可全文，并在子项目 README 里单列一节说明哪部分是第三方代码、按什么许可证分发。当前只有 `差分补丁器` 内嵌 HDiffPatch（MIT），上游版本记在 `差分补丁器/upstream.json`，发版时由 `scripts/upstream.js` 硬校验是否落后。
 
 ### 1.1 这些约定换来了什么
 
@@ -55,6 +55,7 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 | 看某次运行的结果 | `gh run view <run-id> --repo llllllllqq/hellohtml` |
 | 只看失败日志 | `gh run view <run-id> --repo llllllllqq/hellohtml --log-failed` |
 | 看某个 Release 的附件 | `gh release view v1.14.0 --repo llllllllqq/hellohtml --json assets` |
+| 校验内嵌 HDiffPatch 是否落后上游 | `node scripts/upstream.js check`（发版时 CI 自动跑） |
 | 本地单跑一个 spec（仅当已装好浏览器） | `npx playwright test tests/xxx.spec.js --project=desktop-chromium` |
 
 这个仓库的日常验证放在云端；本机没装浏览器时，不要为了“验证一下”去 `npm ci` + `npx playwright install` 跑全量，直接推分支让 CI 跑，成本更低也更接近最终环境。
@@ -406,6 +407,7 @@ git push origin v1.14.0
   ```
 
 - 标签一旦推送就不要移动/强推；发现版本或内容错了，先停下来问用户，不要静默改标签。
+- `release.yml` 在打包前会跑 `node scripts/upstream.js check`：内嵌的 HDiffPatch 版本必须等于上游最新 release，否则发版失败。上游确实发了新版且这次不跟时，先把版本填进 `upstream.json.acknowledgedVersion`（这是一次明确提交，不是跳过）；不要为了发版去改脚本或删步骤。
 - Release 的 zip 只包含 `*.html`，**不含 README、测试、`bg.jpg`**；`21点游戏` 的自定义背景因此不在包里，这是已知行为，README 里已说明。
 - 新文件必须先 `git add`；`git archive` 只打包已跟踪文件。
 
@@ -451,7 +453,7 @@ gh release edit v1.14.0 --repo llllllllqq/hellohtml --notes-file notes.md
 - **提醒器**：IndexedDB 优先、localStorage 降级；假时钟测试规则推算、到点弹层、稍后再说、补提醒、多标签页接管；睡眠/冻结用 `freeze`/`resume` + `visibilitychange` + 定时器间隔兜底。涉及 `window.confirm`、音频手势、标签页所有权，改动后务必跑回归。到点提醒走队列（`alarmQueue`）：弹层开着时新到点的提醒直接抢占（停旧声音、重置闪烁、弹层闪一下、标注「已被这条顶替」），同一批同时到点的每条展示 8 秒（`BATCH_HOLD_MS`）后自动切下一条，还没展示过的旧条目排在新批次后面；`alarms` 只保存当前那一条供「稍后再说」使用，队列空了才落库；`stepDown` 会清空队列和 `alarmSwitchTimer` / `batchTimer`。规则引擎用 `makeLocal` 把本地墙上时间换成时间戳（夏令时春季跳变时取跳变时刻，不晚半小时）；每月规则在缺该日的月份直接跳过；补提醒窗口只用于挂起/关页期间的漏提醒，页面内正常到点不受窗口影响；已确认的记录在 `lastFiredAt`，刷新时不会重复补弹；过期的一次性提醒会标记完成。
 - **音频发生器**：全部由 Web Audio 实时合成，不加载音频文件；播放必须用户手势；切波形会重建音源，切噪声用 BufferSource；高频/超过 Nyquist 要有提示；示波器用 canvas，后台标签页会降频。
 - **文本编辑器**：编码识别和保存依赖 `TextDecoder` / `TextEncoder`；保存是 Blob 下载，不是写回原文件；未保存修改用 `confirm`；`?selftest` 会跑编码往返、BOM 和换行自检。测试覆盖 UTF-8 BOM、GBK + CRLF 的下载字节、查找替换和偏好持久化。
-- **差分补丁器**：单文件内联 HDiffPatch 5.1.3 的 wasm（Base64，约 90 KB 页面）。生成端把 `hpatch_TStreamInput/Output` 的函数指针换成 6 个 wasm 导入函数（`hd_read_old` / `hd_read_new` / `hd_write_diff` / `hd_read_diff` / `hd_read_patch` / `hd_write_new`），新旧文件留在 JS 堆，wasm 只要 16 MB 工作区；应用端仍是内存版 `hd_patch_stream`（旧文件 + 补丁 + 输出进 wasm，这也是它最大的内存限制）。补丁格式 `HDX1` + 4 字节新文件大小 + HDiffPatch `HDIFFSF20` 流式 diff，与官方 CLI / bsdiff 不通用。HDiffPatch 写补丁会回退改写头部，JS 侧回读必须按字节覆盖而不是数命中字节。wasm 编译禁用异常/RTTI/SIMD/bulk-memory，`throw` 全换 `__builtin_trap()`，`realloc` 必须是复制语义，i64 返回值是 BigInt。HDiffPatch 只按大小使用旧文件，**同尺寸内容不同不会报错**，只能靠 SHA-1 比对发现。测试走真实生成→下载→还原，覆盖空新文件、非法补丁、旧文件大小不匹配。
+- **差分补丁器**：单文件内联 HDiffPatch 5.1.3 的 wasm（Base64，约 90 KB 页面）。生成端把 `hpatch_TStreamInput/Output` 的函数指针换成 6 个 wasm 导入函数（`hd_read_old` / `hd_read_new` / `hd_write_diff` / `hd_read_diff` / `hd_read_patch` / `hd_write_new`），新旧文件留在 JS 堆，wasm 只要 16 MB 工作区；应用端仍是内存版 `hd_patch_stream`（旧文件 + 补丁 + 输出进 wasm，这也是它最大的内存限制）。补丁格式 `HDX1` + 4 字节新文件大小 + HDiffPatch `HDIFFSF20` 流式 diff，与官方 CLI / bsdiff 不通用。HDiffPatch 写补丁会回退改写头部，JS 侧回读必须按字节覆盖而不是数命中字节。wasm 编译禁用异常/RTTI/SIMD/bulk-memory，`throw` 全换 `__builtin_trap()`，`realloc` 必须是复制语义，i64 返回值是 BigInt。HDiffPatch 只按大小使用旧文件，**同尺寸内容不同不会报错**，只能靠 SHA-1 比对发现。测试走真实生成→下载→还原，覆盖空新文件、非法补丁、旧文件大小不匹配。上游版本记录在 `upstream.json`，发版时 `scripts/upstream.js` 会比对上游最新 release（不相等就拦下），同类“手工编译内联”的第三方代码都可以套这个做法。
 - **文本对比器**：打开文件时按 BOM / 严格 UTF-8 校验 / 字符分布推断编码（UTF-8、UTF-16、GBK、Big5、Shift_JIS、Win-1252），每栏的编码下拉可手动重读原始字节；行级 diff，末尾换行和 CRLF/LF 差异不参与比较，三种换行混排都能正常分行；超大差异会退化为整段删除 + 新增。顶栏「Aa 行内对比」开关对成对修改的行做字符级高亮：先裁公共前后缀，中间用 Myers（上限受控），失败后改用线性空间的 Hirschberg 补齐；单行最多比较 400 万对字符、一次渲染 800 万对，超出就保留整行高亮，避免超长行卡死页面。测试覆盖增删统计、仅差异视图、间隙折叠、布局、编码切换、文件读取、行内开关与长行降级。
 
 ## 11. 踩坑清单
@@ -490,6 +492,7 @@ gh release edit v1.14.0 --repo llllllllqq/hellohtml --notes-file notes.md
 - 测试里写死版本号 → 下次统一升版误报；用正则。
 - 只改文档却打了标签 → 标签和页面版本对不上，Release 失败；文档改动不要打标签。
 - 忘记 `git add` 新页面/新测试 → zip 里没有该页面，或 CI 跑的是旧文件。
+- 发版被「上游已有新版本」拦下时，先判断要不要跟：要跟就重编 wasm 并更新三处版本号；不跟就把该版本写进 `upstream.json` 的 `acknowledgedVersion` 并在提交里说明原因。不要改脚本绕过。
 - `bg.jpg` 不在 zip 里是预期行为，不要“修复”它。
 - Release notes 不要留旧版本号；发完用 `gh release view` 复核。
 

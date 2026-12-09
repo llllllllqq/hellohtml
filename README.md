@@ -44,8 +44,9 @@
 
 1. 在云端运行 Playwright 测试（不通过就停在这里，不会发版）
 2. 校验所有页面的版本号完全一致、且等于标签（见下），不一致直接失败
-3. 只把全部 `.html` 成品打成 `hellohtml-<tag>-html.zip`（保留子目录结构，不含测试、README、`bg.jpg` 等）
-4. 创建 GitHub Release，附上自动生成的 release notes 和这个 zip
+3. 校验页面内嵌的 HDiffPatch 是否落后于上游最新 release（见 `差分补丁器/upstream.json`），落后直接失败
+4. 只把全部 `.html` 成品打成 `hellohtml-<tag>-html.zip`（保留子目录结构，不含测试、README、`bg.jpg` 等）
+5. 创建 GitHub Release，附上自动生成的 release notes 和这个 zip
 
 ```bash
 git tag v1.14.0

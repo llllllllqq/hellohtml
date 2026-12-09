@@ -30,6 +30,14 @@ jobs:
           # 校验逻辑与 tests/structure.spec.js 用的是同一个脚本。
           node scripts/versions.js check "${GITHUB_REF_NAME}"
 
+      - name: Check embedded HDiffPatch is not behind upstream
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # HDiffPatch 是手工编译后内联进页面的 wasm，Dependabot 看不见它。
+          # 发版前必须确认内嵌版本 == 上游最新 release，否则拦下（不静默带病发版）。
+          node scripts/upstream.js check
+
       - name: Package HTML only
         run: |
           TAG="${GITHUB_REF_NAME}"

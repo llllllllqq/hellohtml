@@ -1,0 +1,6 @@
+{
+  "repo": "sisong/HDiffPatch",
+  "version": "5.1.3",
+  "acknowledgedVersion": "",
+  "note": "页面内嵌的 HDiffPatch wasm 对应的上游版本。发版时由 scripts/upstream.js 校验：上游最新 release 必须等于 version；若已确认暂不跟进新版，把该版本填进 acknowledgedVersion 并写清原因。"
+}

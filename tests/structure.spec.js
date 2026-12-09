@@ -91,4 +91,23 @@ test.describe('仓库结构自检', () => {
       expect(readme, `根 README 的结构表缺少 ${folder}`).toContain(`[${folder}](${folder}/)`);
     }
   });
+
+  test('差分补丁器的上游版本记录与页面、README 一致', () => {
+    // 发版时 release.yml 会拿这份记录去和上游最新 release 比（scripts/upstream.js），
+    // 这里保证"记录"和"页面实际内嵌的版本"没有脱节；不联网。
+    const record = JSON.parse(
+      fs.readFileSync(path.join(ROOT, '差分补丁器/upstream.json'), 'utf8'),
+    );
+    expect(record.repo).toBe('sisong/HDiffPatch');
+    expect(record.version).toMatch(/^\d+\.\d+\.\d+$/);
+
+    const page = fs.readFileSync(
+      path.join(ROOT, '差分补丁器/hdiffpatch-ultralow.html'),
+      'utf8',
+    );
+    expect(page, '页面里应出现 "HDiffPatch <版本>"').toContain(`HDiffPatch ${record.version}`);
+
+    const readme = fs.readFileSync(path.join(ROOT, '差分补丁器/README.md'), 'utf8');
+    expect(readme, '子项目 README 应提到内嵌的上游版本').toContain(record.version);
+  });
 });

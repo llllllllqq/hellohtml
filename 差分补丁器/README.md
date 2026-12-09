@@ -192,6 +192,38 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 
 页面只需要 `WebAssembly`、`crypto.subtle.digest`、`Blob` / `URL.createObjectURL` 和 `FileReader` 回退，没有用 flex `gap`、`aspect-ratio` 等抬高门槛的 CSS。
 
+## 上游版本与发版校验
+
+页面内嵌的 wasm 对应上游 **HDiffPatch v5.1.3**，版本记录在 [upstream.json](差分补丁器/upstream.json)：
+
+- `version`：页面里实际内嵌的上游版本
+- `acknowledgedVersion`：已确认「上游发了新版、但我们这次暂不跟进」的版本，留空表示没有
+
+发版时 `release.yml` 会跑 `node scripts/upstream.js check`：
+
+- 上游最新 release == `version` → 通过
+- 上游最新 release == `acknowledgedVersion` → 打警告后通过
+- 其余情况（上游更新了，或者查不到上游）→ **发版失败**
+
+本地也可以手动跑：
+
+```bash
+node scripts/upstream.js check
+```
+
+注意：
+
+- 这是**发版硬校验**，不是定时任务：仓库两个月没有提交，也不会像 GitHub 定时工作流那样被自动停用；代价是平时不会有提醒，只有发版时才会拦
+- 它只回答「上游有没有新版」，不会自动重编译 wasm；重编译需要 C/C++ 工具链和那套手写 STL stub，是人工步骤
+- 校验要访问 `api.github.com`；CI 里用 `GITHUB_TOKEN`，本地未认证时每小时 60 次限额，够用
+
+升级到上游新版的步骤：
+
+1. 用新版本源码重新编译 wasm，替换页面里的 `WASM_B64`
+2. 同步页面文案、本 README、`LICENSE-hdiffpatch.txt` 里的版本号和版权年份
+3. 把 `upstream.json` 的 `version` 改成新版本
+4. 本地跑一次 `node scripts/upstream.js check` 确认通过
+
 ## 许可证
 
 本页把 **HDiffPatch 5.1.3** 编译成 WebAssembly 内联在 HTML 里，差分与合并算法、以及 HDiffPatch 自带的 libdivsufsort，均按 **MIT License** 分发：
