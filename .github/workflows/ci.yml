@@ -3,7 +3,17 @@ name: CI
 on:
   push:
     branches: [main]
+    # 只改这几个纯文档/许可证文件时不跑全量测试。
+    # README 故意不放进列表：tests/structure.spec.js 会校验它。
+    paths-ignore:
+      - 'AGENTS.md'
+      - 'CHANGELOG.md'
+      - 'LICENSE'
   pull_request:
+    paths-ignore:
+      - 'AGENTS.md'
+      - 'CHANGELOG.md'
+      - 'LICENSE'
   release:
     types: [published]
   workflow_dispatch:

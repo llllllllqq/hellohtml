@@ -372,6 +372,7 @@ test.describe('音频发生器', () => {
 ### 9.1 流水线怎么跑
 
 - `ci.yml`：push 到 `main`、PR、Release published、手动触发都会调用 `test.yml`。
+- 只改 `AGENTS.md`、`CHANGELOG.md`、`LICENSE` 的推送 / PR 不触发 CI（`paths-ignore`），因为没有任何测试读这三个文件；`README.md` 故意不忽略，`tests/structure.spec.js` 会校验它。需要验证时去 Actions 手动「Run workflow」。
 - `test.yml`：固定 `mcr.microsoft.com/playwright:v1.64.1-noble` 容器，`npm ci` 后跑 `npx playwright test`，上传报告 artifact。
 - `release.yml`：推 `v*` 标签后，先跑测试，再 `node scripts/versions.js check "$GITHUB_REF_NAME"` 校验版本，再用 `git archive HEAD -- '*.html'` 打 zip，最后 `gh release create`（已存在则只更新附件）。
 
@@ -492,6 +493,7 @@ gh release edit v1.16.0 --repo llllllllqq/hellohtml --notes-file notes.md
 - 测试里写死版本号 → 下次统一升版误报；用正则。
 - 只改文档却打了标签 → 标签和页面版本对不上，Release 失败；文档改动不要打标签。
 - 忘记 `git add` 新页面/新测试 → zip 里没有该页面，或 CI 跑的是旧文件。
+- 只改了那三个被忽略的文件时，Actions 里不会有运行记录，这是预期而不是 CI 挂了；PR 如果只有这类改动，分支保护要求的必填检查会一直等（本仓库主要直推 main，暂不受影响）。
 - 发版被「上游已有新版本」拦下时，先判断要不要跟：要跟就重编 wasm 并更新三处版本号；不跟就把该版本写进 `upstream.json` 的 `acknowledgedVersion` 并在提交里说明原因。不要改脚本绕过。
 - `bg.jpg` 不在 zip 里是预期行为，不要“修复”它。
 - Release notes 不要留旧版本号；发完用 `gh release view` 复核。
