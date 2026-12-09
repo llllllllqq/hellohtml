@@ -1,0 +1,207 @@
+# 差分补丁器 · HDiffPatch Ultralow Patch
+
+纯前端的差分补丁工具：选一个旧文件和新文件，生成只记录差别的补丁；把补丁和旧文件交给别人，就能还原出新文件。全部计算在浏览器里完成，文件不会上传。
+
+页面是单文件 [hdiffpatch-ultralow.html](差分补丁器/hdiffpatch-ultralow.html)（约 92 KB，含内联的 WebAssembly 模块），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
+
+## 功能
+
+- **生成补丁**：选旧文件 + 新文件 → 生成补丁，同时算出**新文件的 SHA-1**，补丁和新文件哈希一起给你
+- **应用补丁**：选旧文件 + 补丁 → 还原新文件，再算一次 SHA-1
+- **自动比对**：生成时得到的 SHA-1 会自动填进应用区的「预期」输入框；还原后直接显示「✓ 与预期 SHA-1 一致」或「✗ 不一致」，不用自己复制粘贴比对
+- **极低内存生成**：生成补丁时新旧文件都留在浏览器的 JS 堆里，WebAssembly 只做算法工作区，200 MB 文件的内存峰值约 47 MB
+- **本工具专用补丁格式**：`HDX1` 外壳 + HDiffPatch 的 `HDIFFSF20` 流式 diff 数据，文件头自带新文件大小
+
+两个区块各自独立：只生成、只应用都能用；换文件、重复生成都不会互相干扰。
+
+## 用法
+
+1. 双击打开 `hdiffpatch-ultralow.html`
+2. 生成：在「1. 生成补丁」里选旧文件和新文件，点「生成补丁并计算新文件 SHA-1」，完成后出现「下载补丁」链接
+3. 应用：在「2. 应用补丁」里选同一份旧文件和补丁，点「合并出新文件并计算 SHA-1」，完成后出现「下载新文件」
+4. 把生成时显示的 SHA-1 留在「预期」框里（默认已自动填好），还原结束后看最后一行是一致还是不一致
+
+没有快捷键，也没有设置项；所有状态都在内存里，刷新即清空。
+
+## 补丁格式
+
+```
+"HDX1" (4 字节 magic) + 新文件大小 (4 字节小端) + HDiffPatch HDIFFSF20 diff 数据
+```
+
+- 8 字节外壳是自己加的：HDiffPatch 的流式 diff 不记录新文件大小，而应用端需要提前知道输出大小才能分配内存
+- 外壳之后是 HDiffPatch 的原始流式 diff 数据，但**整体格式与官方 CLI、bsdiff、zstd `--patch-from` 都不通用**，只能配本工具使用（zstd 低内存版和 HDiffPatch 低内存版用的是各自的 `ZS1!` / `HDP1` 外壳，也互不通）
+
+## 实现说明
+
+以下是这个版本从零到能用的完整记录，包含关键参数、踩过的坑和实测数据。
+
+### 页面骨架
+
+两个区块共用一套样式和工具函数：
+
+- 读文件用 `file.arrayBuffer()`，老浏览器回退 `FileReader`
+- SHA-1 用浏览器内置 Web Crypto：`crypto.subtle.digest('SHA-1', bytes)`，没有自己实现哈希。`file://` 下 Chrome 把它当作安全上下文，实测可用
+- 下载用 `Blob` + `URL.createObjectURL` + `<a download>`，换文件时 `revokeObjectURL` 回收上一个 URL
+- 结果区用 `textContent` / `createElement` 拼装，不把用户输入拼进 `innerHTML`
+
+### 核心思路：把 HDiffPatch 的流回调换成 wasm 导入函数
+
+HDiffPatch 的流式接口（`hpatch_TStreamInput` / `hpatch_TStreamOutput`）本质是「一个带读/写函数指针的结构体」。常规做法是把整个旧文件、新文件都放进 wasm 线性内存，再让 C 代码直接读——文件多大，内存就至少多大。
+
+这个版本换了个做法：**把读/写函数指针指向 wasm 的导入函数（imported function）**，由 JS 提供数据。
+
+```c
+__attribute__((import_module("env"), import_name("hd_read_old")))
+extern hpatch_BOOL js_read_old(hpatch_StreamPos_t pos, unsigned char* dst, hpatch_StreamPos_t len);
+```
+
+再把 `js_read_old` 的地址赋给 `hpatch_TStreamInput.read`。这样 wasm 里只留算法工作区（16 MB 起步），旧文件和新文件都还躺在 JS 的 `Uint8Array` 里，需要哪块读哪块。
+
+已验证 clang 能正确生成 wasm import：解析 wasm 的 import section 能看到 6 个导入函数，模块名都是 `env`。
+
+### 六个 JS 回调
+
+| 回调 | 用途 |
+| --- | --- |
+| `hd_read_new` | 按 `pos/len` 从 JS 的 `newBytes` 读新文件 |
+| `hd_read_old` | 按 `pos/len` 从 JS 的 `oldBytes` 读旧文件 |
+| `hd_write_diff` | 把补丁块写到 JS 侧的收集数组 |
+| `hd_read_diff` | 从已写出的补丁块回读（生成端回退改写头部用） |
+| `hd_read_patch` | 从补丁块回读（应用端用） |
+| `hd_write_new` | 还原输出（当前版本不启用，见下） |
+
+读回调都要做边界检查：`pos + len > bytes.length` 直接返回 0（失败），不能读越界。
+
+### 关键坑：HDiffPatch 会回退改写补丁头部
+
+HDiffPatch 写补丁时不是一路往后追加，它会**回头改已经写过的位置**。实测 21 MB 文件的写块序列：
+
+```
+[0,11] [11,4] [15,4] [19,1] [20,1] [21,2] [23,1] [24,4042] [23,1]
+```
+
+最后一块 `[23,1]` 落在 `[24,4042]` 前面。JS 侧的读取缓冲必须**按字节覆盖**（后写覆盖先写），第一次实现用「累加已命中字节数」的朴素逻辑，结果读出 4067 字节而实际请求 4066 字节，解析直接失败。
+
+当前实现是：每次写入记下 `{pos, data}`，回读时先按块填到一个临时数组，同时用另一个「已填充」标记数组记录哪些字节有了；只要有一个字节没被覆盖就返回失败，而不是返回部分数据。
+
+### 混合方案：生成端低内存，应用端仍用内存版
+
+- 生成端：完整走 JS 回调流，内存极低（200 MB 文件峰值 47 MB）
+- 应用端：仍然把旧文件、补丁、输出一起放进 wasm，用内存版 `hd_patch_stream`
+
+原因很直接：JS 回调版的 patch 端在调试时 `getSingleCompressedDiffInfo` 一直返回失败（`hd_read_patch` 只被调用一次就退出），当时没有定位到根因。工具的主要诉求是「生成补丁不要吃掉几个 G 内存」，而应用补丁通常发生在接收方、文件更小，所以先用已验证的内存版保证还原正确。
+
+这也是当前最大的已知限制：**应用补丁仍然需要 旧文件 + 补丁 + 新文件 + 32 MB 的内存**。
+
+### wasm 编译
+
+HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异常处理，所以做了这些特化：
+
+```
+--target=wasm32 -nostdlib -O2 -DNDEBUG -fno-builtin -fno-exceptions -fno-rtti
+-mno-simd128 -mno-bulk-memory -mno-sign-ext -mno-mutable-globals
+-Wl,--initial-memory=16777216     # 16MB 起步
+-Wl,--max-memory=2147483648       # 上限 2GB
+```
+
+- 源码里所有 `throw std::runtime_error(...)` 批量替换成 `__builtin_trap()`（正常路径不触发）
+- `-D_SA_SORTBY_DIVSUFSORT`：绕开依赖 `try/catch` 的 `std::sort` 分支
+- `-D_HPATCH_IS_USED_errno=0`：不依赖 stdio；`-D_IS_USED_MULTITHREAD=0`：不依赖 `<atomic>`
+- 手写最小 STL：`vector`（含 `insert(pos, first, last)`、`inplace_merge`、`equal_range`）、`algorithm`（**快速排序**；早期用插入排序，10 MB 文件要 400 秒）、`new`（placement new）、`string` / `utility` / `stdexcept` / `assert.h` / `stdio.h` / `memory.h` 等 stub
+- `operator new/delete` 不能声明成 `inline`（clang 会警告）
+- 手写 `malloc`：bump allocator + `memory.grow`；`memcpy` / `memset` / `memmove` 也要自己提供
+- **`realloc` 必须是复制语义**：早期写成「只 malloc 不复制」，diff 输出全是零
+- wasm 导出的 i64 在 JS 里是 **BigInt**，所有 `hd_diff_jsstream` 之类带 i64 参数/返回值的调用都要先 `BigInt(...)` / `Number(...)` 再比较
+- `memory.grow` 之后旧的 `Uint8Array(memory.buffer)` 视图会 detach，每次 grow 后必须重新取视图
+
+### 内存布局与实测数据
+
+生成端（JS 回调版）：
+
+```
+[wasm 线性内存] 16MB 起步，只有算法工作区
+[JS 堆] 旧文件 + 新文件 + 补丁块
+```
+
+应用端（内存版）：
+
+```
+[wasm heap_base][旧文件][补丁][新文件输出][32MB 预留]
+```
+
+生成补丁的 wasm 内存峰值（MB）：
+
+| 文件大小 | HDiff 原版（全文后缀数组） | HDiff 低内存版（新旧都进 wasm） | 本页（JS 回调） |
+| ---: | ---: | ---: | ---: |
+| 10 MB | 80 | 80 | 16 |
+| 50 MB | 360 | 205 | 16 |
+| 100 MB | 716 | 362 | 24 |
+| 150 MB | 1072 | 518 | 37 |
+| 200 MB | 1429 | 674 | **47** |
+
+生成耗时（200 MB）：HDiff 低内存版 9.1 s，本页 8.7 s；作为对比，同一台机器上 zstd 低内存版只要 0.6 s。
+
+补丁大小（21 MB 结构化文件，改动约 10 KB）：HDiff 两个版本都是 **4.0 KB**（zstd 低内存版 2.7 KB）。
+
+### 验证清单
+
+- 21 MB 端到端：生成 → 下载补丁 → 还原 → SHA-1 一致 → 下载字节相同
+- 空旧文件、11 字节小文件往返正常
+- 空新文件生成 8 字节补丁，还原得到 0 字节
+- 非法补丁有明确错误提示，旧文件大小不匹配时提示「补丁应用失败」，都没有未捕获的 JS 异常
+- wasm 里没有 SIMD / bulk-memory / trunc_sat 指令，JS 里没有 Chrome 89 不支持的语法
+
+## 数据与状态
+
+- 文件只在本机内存里处理，**不上传、不写盘、不联网**（页面里没有任何网络请求代码）
+- 刷新页面 = 清空一切；不写 `localStorage` / `IndexedDB`，没有「上次选的文件」
+- 下载的补丁默认叫 `patch.hdiff`，还原出的文件默认叫 `newfile.bin`，都可以在保存时改名
+- 换一次文件会 `revokeObjectURL` 回收上一次的下载链接，避免长时间使用漏内存
+
+## 测试
+
+测试文件：[tests/patch-hdiff.spec.js](../tests/patch-hdiff.spec.js)，在桌面 Chrome、Pixel 5（Android Chrome）、iPhone 13（WebKit）三种环境下各跑一遍。
+
+覆盖点：
+
+- 初始状态：标题、版本号、两个按钮可用、下载链接隐藏、预期 SHA-1 为空、viewport 声明、无横向滚动、无未捕获异常
+- 200 KB 文件中间改 300 字节：生成补丁（`HDX1` 魔数）→ 下载补丁 → 还原 → 下载字节与原始新文件完全一致、SHA-1 一致、页面显示「✓ 与预期 SHA-1 一致」
+- 空新文件：生成 8 字节补丁，还原出 0 字节，SHA-1 等于空文件的 `da39a3ee…`
+- 非法补丁：提示「无法识别补丁格式」，按钮恢复可用，不抛未捕获异常
+- 旧文件大小不匹配：提示「补丁应用失败」，不给出下载链接
+
+## 已知限制
+
+- **补丁格式专用**：`HDX1` 只认本工具，官方 `hdiffpatch` 命令行、bsdiff、zstd `--patch-from` 都不能直接用
+- **应用端内存高**：应用补丁仍然把旧文件、补丁、新文件整份放进 wasm，内存约「旧文件 + 补丁 + 新文件 + 32 MB」；200 MB 旧文件需要几百 MB 空闲内存，32 位浏览器可能直接失败
+- **不校验旧文件内容**：HDiffPatch 只按大小使用旧文件，同样大小但内容不同的旧文件不会报错，会还原出一份错的数据；靠页面上的 SHA-1 比对才能发现。应用前请确认手里是同一份旧文件
+- **生成时页面会卡住**：diff 是同步调用，200 MB 约 8.7 秒，期间页面无响应（没有放到 Worker 里）
+- **受浏览器 wasm 内存上限约束**：初始 16 MB、上限 2 GB，超大文件会在 `memory.grow` 处失败并给出「失败」提示
+- **iOS Safari 未测超大文件**：手机内存紧张时系统可能直接杀掉页面；测试只覆盖到 200 KB 级别
+- **依赖 WebAssembly 与 Web Crypto**：非常老的浏览器（Chrome < 89 一类）打不开或算不了 SHA-1
+- **空文件仍算「有内容」**：空新文件生成 8 字节补丁（只有外壳），这是预期行为
+
+## 浏览器兼容
+
+| 浏览器 | 最低版本 | 卡在哪 |
+| --- | --- | --- |
+| Chrome / Edge | 89 | 低于 89 的版本没有本项目用到的 sign-extension 等 wasm 指令，且 `BigInt` 与 wasm 的 i64 互操作要求 85+；89 是设计与实测目标 |
+| Firefox | 89 | 按特性支持推算（wasm i64 + Web Crypto），**未实测**；CI 矩阵不含 Firefox |
+| Safari（桌面 / iOS） | 15 | 需要 wasm 的 i64 支持与 `crypto.subtle`；CI 用 Playwright WebKit 模拟 iPhone 13 跑通，真机大文件未实测 |
+
+页面只需要 `WebAssembly`、`crypto.subtle.digest`、`Blob` / `URL.createObjectURL` 和 `FileReader` 回退，没有用 flex `gap`、`aspect-ratio` 等抬高门槛的 CSS。
+
+## 许可证
+
+本页把 **HDiffPatch 5.1.3** 编译成 WebAssembly 内联在 HTML 里，差分与合并算法、以及 HDiffPatch 自带的 libdivsufsort，均按 **MIT License** 分发：
+
+- HDiffPatch：Copyright (c) 2012-2025 housisong
+- libdivsufsort：Copyright (c) 2003-2008 Yuta Mori All Rights Reserved.
+
+完整许可文本有两份，内容相同：
+
+1. 页面里的声明：[hdiffpatch-ultralow.html](差分补丁器/hdiffpatch-ultralow.html) 顶部的 HTML 注释 + 页面底部「许可证」一节（可展开查看全文）
+2. 仓库里的独立文件：[LICENSE-hdiffpatch.txt](差分补丁器/LICENSE-hdiffpatch.txt)
+
+除上述第三方代码外，本页其余代码随 hellohtml 仓库以 [MIT License](../LICENSE) 分发。

@@ -2,7 +2,7 @@
 
 本文件写给在本仓库工作的 AI 代理（也适用于人类贡献者），记录这个项目**怎么做、为什么这样做、哪里容易踩坑**。产品介绍、用法和功能细节在根 [README.md](README.md) 与各子项目的 README 里，这里不重复。
 
-当前基线：**v1.13.0**，10 个子项目、12 个 HTML 页面。数字会随项目变化，下面这些规则不变。
+当前基线：**v1.14.0**，11 个子项目、13 个 HTML 页面。数字会随项目变化，下面这些规则不变。
 
 动手前建议按顺序读：
 
@@ -21,6 +21,7 @@
 6. **验证优先交给云端 CI**：默认不在本地装浏览器跑全量 Playwright；本地最多单跑一个 spec 定位问题，结论以 GitHub Actions 为准。
 7. **文档如实写限制**：做不到的事、会晚几十秒的事、哪些浏览器不支持，写进 README 的“已知限制”，不要用模糊说法糊过去。
 8. **交付说人话**：对用户用中文汇报，先给结果、链接和测试数字，再补充实现细节。
+9. **第三方代码必须声明许可证**：页面里嵌入了外部项目编译出的 WebAssembly 或源码片段时，要在 **HTML 里**（顶部注释 + 页面底部可展开的许可全文）和**子项目目录里**（`LICENSE-<项目>.txt`）同时声明原项目的版权行与许可全文，并在子项目 README 里单列一节说明哪部分是第三方代码、按什么许可证分发。当前只有 `差分补丁器` 内嵌 HDiffPatch（MIT）。
 
 ### 1.1 这些约定换来了什么
 
@@ -48,12 +49,12 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 | 目的 | 命令 |
 | --- | --- |
 | 检查所有页面版本号是否一致 | `npm run version:check` |
-| 把所有页面统一升到新版本 | `npm run version:set -- 1.13.0` |
+| 把所有页面统一升到新版本 | `npm run version:set -- 1.14.0` |
 | 动手前确认本地是否落后远端 | `git fetch origin && git rev-list --left-right --count main...origin/main` |
 | 看最近的 CI / Release 运行 | `gh run list --repo llllllllqq/hellohtml --limit 5` |
 | 看某次运行的结果 | `gh run view <run-id> --repo llllllllqq/hellohtml` |
 | 只看失败日志 | `gh run view <run-id> --repo llllllllqq/hellohtml --log-failed` |
-| 看某个 Release 的附件 | `gh release view v1.13.0 --repo llllllllqq/hellohtml --json assets` |
+| 看某个 Release 的附件 | `gh release view v1.14.0 --repo llllllllqq/hellohtml --json assets` |
 | 本地单跑一个 spec（仅当已装好浏览器） | `npx playwright test tests/xxx.spec.js --project=desktop-chromium` |
 
 这个仓库的日常验证放在云端；本机没装浏览器时，不要为了“验证一下”去 `npm ci` + `npx playwright install` 跑全量，直接推分支让 CI 跑，成本更低也更接近最终环境。
@@ -93,12 +94,13 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 
 - 新建中文子项目目录，放入单文件 HTML，文件名用英文 kebab-case。
 - 如果是从外部单文件改造：先通读原文件，保留功能，删掉统计、追踪、外部请求；不要引入任何运行时依赖。
-- 页面本身要能独立打开；除 `提醒器` 的可选 `config.txt`、`21点游戏` 的可选 `bg.jpg`（缺失只影响背景）外，不依赖同目录其他文件。
+- 页面本身要能独立打开；除 `提醒器` 的可选 `config.txt`、`21点游戏` 的可选 `bg.jpg`（缺失只影响背景）外，不依赖同目录其他文件。`差分补丁器` 的 `LICENSE-hdiffpatch.txt` 只是许可证文本，页面不引用它。
+- 用到第三方代码（例如把 C/C++ 项目编译成 wasm 内联）时，按 §1 第 9 条同时写 HTML 内声明和子项目目录的 `LICENSE-<项目>.txt`，并在 README 里写清许可证。
 
 ### 4.2 套页面规范
 
 - 补 `lang="zh-CN"`、`<meta charset>`、viewport、`color-scheme`。
-- 在页面可见标题里加**恰好一个**版本标记：`<span class="ver">v1.13.0</span>`。
+- 在页面可见标题里加**恰好一个**版本标记：`<span class="ver">v1.14.0</span>`。
 - `<title>` 只写功能名，不带版本号。
 - 详细清单见第 5 节。
 
@@ -122,15 +124,15 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 至少改这几处，漏一处就会留下不一致：
 
 - “项目结构”表格加一行 `[子项目](子项目/)`
-- 正文里的子项目数量（当前“十个子项目”）和页面数量（当前“十二个页面”）
+- 正文里的子项目数量（当前“十一个子项目”）和页面数量（当前“十三个页面”）
 - “测试覆盖”列表加上新子项目
-- 版本示例（`git tag v1.13.0`、`npm run version:set -- 1.13.0`）按当前版本更新
+- 版本示例（`git tag v1.14.0`、`npm run version:set -- 1.14.0`）按当前版本更新
 - 如果新增了测试文件，补一条覆盖说明
 
 ### 4.6 统一版本并验证
 
 ```bash
-npm run version:set -- 1.13.0
+npm run version:set -- 1.14.0
 npm run version:check
 ```
 
@@ -155,7 +157,7 @@ npm run version:check
 <style>/* 全部内联 */</style>
 </head>
 <body>
-  <h1>功能名 <span class="ver">v1.13.0</span></h1>
+  <h1>功能名 <span class="ver">v1.14.0</span></h1>
   <!-- 页面内容 -->
 <script>/* 全部内联 */</script>
 </body>
@@ -171,7 +173,7 @@ npm run version:check
 - 每页**有且只有一个** `class="ver"` 的元素，内容是 `vX.Y.Z`。
 - 位置在页面可见的标题区域（`h1` 里或页面标题容器里），不要只写在注释或 `<title>` 里。
 - 不要用 `id="ver"`、`data-version` 等其它写法，`scripts/versions.js` 只认 `class="ver">vX.Y.Z<`。
-- 测试里断言版本号用正则 `/^v\d+\.\d+\.\d+$/`，**不要写死 `v1.13.0`**，否则下次统一升版会误报。
+- 测试里断言版本号用正则 `/^v\d+\.\d+\.\d+$/`，**不要写死 `v1.14.0`**，否则下次统一升版会误报。
 
 ### 5.3 离线与 `file://`
 
@@ -238,15 +240,15 @@ npm run version:check
 ## 6. 版本号规则（最容易出错）
 
 - **唯一事实来源**是每个页面里的 `class="ver">vX.Y.Z<`，不是 `package.json` 的 `version`（它只是占位，不参与发版）。
-- 全仓库**所有页面**共用一个版本。只改了提醒器，十二个页面也全部升到新版本，没改的子项目不能留在旧版本。
+- 全仓库**所有页面**共用一个版本。只改了提醒器，十三个页面也全部升到新版本，没改的子项目不能留在旧版本。
 - 发版标签 `vX.Y.Z` 必须和页面版本完全一致。
 - **只改文档、没动页面**时：版本号全部不动，也不打标签。
-- 统一升版只用脚本，不要手改十二个文件：
+- 统一升版只用脚本，不要手改十三个文件：
 
 ```bash
-npm run version:set -- 1.13.0
+npm run version:set -- 1.14.0
 npm run version:check
-git diff --stat   # 首次升版应看到全部 12 个页面都变了；已是目标版本的页面不变属正常
+git diff --stat   # 首次升版应看到全部 13 个页面都变了；已是目标版本的页面不变属正常
 ```
 
 - 升版后同步更新根 README 里的版本示例（标签命令、`version:set` 示例、版本规则表格），以及本文件顶部的“当前基线”和示例版本。
@@ -321,7 +323,7 @@ test.describe('音频发生器', () => {
 ### 7.5 运行与判读
 
 - CI 固定跑三个 project：`desktop-chromium`、`mobile-chrome`、`mobile-safari`；移动端会跳过桌面专属用例，所以有大量 skipped 是正常的。
-- v1.13.0 的基线是 **318 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
+- v1.14.0 的基线是 **318 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
 - 失败时先看 `gh run view <id> --log-failed`；需要细节再下载 `playwright-report` artifact，看 trace / screenshot。
 - 不要为了让测试变绿而放宽断言、加无理由的 `waitForTimeout` 或把真实 bug 标成 skip；如果只是环境差异，写清楚原因。
 - 修 bug 时先加一条能复现的回归用例，再修；用例名写清症状（例如“另一个标签页接管后，原页面不再响铃”）。
@@ -377,7 +379,7 @@ test.describe('音频发生器', () => {
 ```bash
 # 1. 改代码 + 测试 + README
 # 2. 所有页面统一升版
-npm run version:set -- 1.13.0
+npm run version:set -- 1.14.0
 npm run version:check
 
 # 3. 在 CHANGELOG.md 顶部补本次版本记录
@@ -386,12 +388,12 @@ npm run version:check
 # 4. 提交并推 main
 git status --short
 git add -A
-git commit -m "Add <功能>; bump to v1.13.0"
+git commit -m "Add <功能>; bump to v1.14.0"
 git push origin main
 
 # 5. 等 main 的 CI 绿（见第 2 节命令），再打标签
-git tag v1.13.0
-git push origin v1.13.0
+git tag v1.14.0
+git push origin v1.14.0
 ```
 
 - 从 v1.6.0 起，**每次发版都必须更新 CHANGELOG.md**：在顶部新增 `## [x.y.z] - YYYY-MM-DD`，列出新增、变更、修复和测试结果；只改代码不改日志视为未完成。
@@ -428,7 +430,7 @@ CI：X passed / Y skipped，三种环境全绿。
 Release 已创建时用：
 
 ```bash
-gh release edit v1.13.0 --repo llllllllqq/hellohtml --notes-file notes.md
+gh release edit v1.14.0 --repo llllllllqq/hellohtml --notes-file notes.md
 ```
 
 ### 9.4 发布后验收
@@ -449,6 +451,7 @@ gh release edit v1.13.0 --repo llllllllqq/hellohtml --notes-file notes.md
 - **提醒器**：IndexedDB 优先、localStorage 降级；假时钟测试规则推算、到点弹层、稍后再说、补提醒、多标签页接管；睡眠/冻结用 `freeze`/`resume` + `visibilitychange` + 定时器间隔兜底。涉及 `window.confirm`、音频手势、标签页所有权，改动后务必跑回归。到点提醒走队列（`alarmQueue`）：弹层开着时新到点的提醒直接抢占（停旧声音、重置闪烁、弹层闪一下、标注「已被这条顶替」），同一批同时到点的每条展示 8 秒（`BATCH_HOLD_MS`）后自动切下一条，还没展示过的旧条目排在新批次后面；`alarms` 只保存当前那一条供「稍后再说」使用，队列空了才落库；`stepDown` 会清空队列和 `alarmSwitchTimer` / `batchTimer`。规则引擎用 `makeLocal` 把本地墙上时间换成时间戳（夏令时春季跳变时取跳变时刻，不晚半小时）；每月规则在缺该日的月份直接跳过；补提醒窗口只用于挂起/关页期间的漏提醒，页面内正常到点不受窗口影响；已确认的记录在 `lastFiredAt`，刷新时不会重复补弹；过期的一次性提醒会标记完成。
 - **音频发生器**：全部由 Web Audio 实时合成，不加载音频文件；播放必须用户手势；切波形会重建音源，切噪声用 BufferSource；高频/超过 Nyquist 要有提示；示波器用 canvas，后台标签页会降频。
 - **文本编辑器**：编码识别和保存依赖 `TextDecoder` / `TextEncoder`；保存是 Blob 下载，不是写回原文件；未保存修改用 `confirm`；`?selftest` 会跑编码往返、BOM 和换行自检。测试覆盖 UTF-8 BOM、GBK + CRLF 的下载字节、查找替换和偏好持久化。
+- **差分补丁器**：单文件内联 HDiffPatch 5.1.3 的 wasm（Base64，约 90 KB 页面）。生成端把 `hpatch_TStreamInput/Output` 的函数指针换成 6 个 wasm 导入函数（`hd_read_old` / `hd_read_new` / `hd_write_diff` / `hd_read_diff` / `hd_read_patch` / `hd_write_new`），新旧文件留在 JS 堆，wasm 只要 16 MB 工作区；应用端仍是内存版 `hd_patch_stream`（旧文件 + 补丁 + 输出进 wasm，这也是它最大的内存限制）。补丁格式 `HDX1` + 4 字节新文件大小 + HDiffPatch `HDIFFSF20` 流式 diff，与官方 CLI / bsdiff 不通用。HDiffPatch 写补丁会回退改写头部，JS 侧回读必须按字节覆盖而不是数命中字节。wasm 编译禁用异常/RTTI/SIMD/bulk-memory，`throw` 全换 `__builtin_trap()`，`realloc` 必须是复制语义，i64 返回值是 BigInt。HDiffPatch 只按大小使用旧文件，**同尺寸内容不同不会报错**，只能靠 SHA-1 比对发现。测试走真实生成→下载→还原，覆盖空新文件、非法补丁、旧文件大小不匹配。
 - **文本对比器**：打开文件时按 BOM / 严格 UTF-8 校验 / 字符分布推断编码（UTF-8、UTF-16、GBK、Big5、Shift_JIS、Win-1252），每栏的编码下拉可手动重读原始字节；行级 diff，末尾换行和 CRLF/LF 差异不参与比较，三种换行混排都能正常分行；超大差异会退化为整段删除 + 新增。顶栏「Aa 行内对比」开关对成对修改的行做字符级高亮：先裁公共前后缀，中间用 Myers（上限受控），失败后改用线性空间的 Hirschberg 补齐；单行最多比较 400 万对字符、一次渲染 800 万对，超出就保留整行高亮，避免超长行卡死页面。测试覆盖增删统计、仅差异视图、间隙折叠、布局、编码切换、文件读取、行内开关与长行降级。
 
 ## 11. 踩坑清单
@@ -501,7 +504,7 @@ gh release edit v1.13.0 --repo llllllllqq/hellohtml --notes-file notes.md
 - [ ] 子项目 README 更新（功能、限制、兼容、测试）
 - [ ] 根 README 的表格/数量/测试覆盖/版本示例同步
 - [ ] CHANGELOG.md 顶部已记录本次版本（新增/变更/修复/测试）
-- [ ] `npm run version:set -- X.Y.Z` 后 `npm run version:check` 通过，所有页面都变（当前 12 个；新增页面后以实际数量为准）
+- [ ] `npm run version:set -- X.Y.Z` 后 `npm run version:check` 通过，所有页面都变（当前 13 个；新增页面后以实际数量为准）
 - [ ] 推 main 后 CI 全绿（0 failed）
 - [ ] 需要发版时：标签 = 页面版本，Release 附件是 HTML-only zip，notes 为中文且版本正确
 - [ ] 对用户的汇报是中文，包含改动摘要、测试数字、Release/CI 链接
