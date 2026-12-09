@@ -27,9 +27,9 @@ async function pick(page, selector, name, bytes) {
 }
 
 /** 生成补丁，并把下载到的补丁字节读出来。 */
-async function generate(page, oldBytes, newBytes) {
+async function generate(page, oldBytes, newBytes, newName = 'new.bin') {
   await pick(page, '#genOld', 'old.bin', oldBytes);
-  await pick(page, '#genNew', 'new.bin', newBytes);
+  await pick(page, '#genNew', newName, newBytes);
   await page.locator('#btnGen').click();
   await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 30_000 });
 
@@ -40,7 +40,7 @@ async function generate(page, oldBytes, newBytes) {
   return fs.readFileSync(await download.path());
 }
 
-/** 应用补丁，返回下载到的新文件字节。 */
+/** 应用补丁，返回下载到的新文件字节和浏览器采用的下载文件名。 */
 async function apply(page, oldBytes, patchBytes) {
   await pick(page, '#appOld', 'old.bin', oldBytes);
   await pick(page, '#appPatch', 'patch.hdiff', patchBytes);
@@ -51,7 +51,18 @@ async function apply(page, oldBytes, patchBytes) {
     page.waitForEvent('download'),
     page.locator('#appDl').click(),
   ]);
-  return fs.readFileSync(await download.path());
+  return { bytes: fs.readFileSync(await download.path()), name: download.suggestedFilename() };
+}
+
+/** 把 HDX2 补丁降级成旧版 HDX1（只有 magic、大小和 diff），用来验证向后兼容。 */
+function toHdx1(patch) {
+  const nameLen = patch[8] | (patch[9] << 8);
+  const diff = patch.subarray(10 + nameLen);
+  const out = Buffer.alloc(8 + diff.length);
+  out.write('HDX1', 0, 'latin1');
+  out.writeUInt32LE(patch.readUInt32LE(4), 4);
+  diff.copy(out, 8);
+  return out;
 }
 
 test.describe('差分补丁器', () => {
@@ -88,17 +99,17 @@ test.describe('差分补丁器', () => {
     for (let i = 100 * 1024; i < 100 * 1024 + 300; i += 1) newBytes[i] ^= 0xff;
 
     const patch = await generate(page, oldBytes, newBytes);
-    expect(patch.length).toBeGreaterThan(8);
-    // 8 字节外壳 + diff 数据，魔数是 HDX1
-    expect(patch.subarray(0, 4).toString('latin1')).toBe('HDX1');
+    expect(patch.length).toBeGreaterThan(10);
+    // 外壳魔数 HDX2：magic + 新文件大小 + 文件名长度 + 文件名
+    expect(patch.subarray(0, 4).toString('latin1')).toBe('HDX2');
 
     const digest = sha1(Buffer.from(newBytes));
     await expect(page.locator('#genOut .digest')).toHaveText(`新文件 SHA-1: ${digest}`);
     await expect(page.locator('#appExpect')).toHaveValue(digest);
 
     const restored = await apply(page, oldBytes, patch);
-    expect(restored.length).toBe(newBytes.length);
-    expect(sha1(restored)).toBe(digest);
+    expect(restored.bytes.length).toBe(newBytes.length);
+    expect(sha1(restored.bytes)).toBe(digest);
     await expect(page.locator('#appOut .digest')).toHaveText(`新文件 SHA-1: ${digest}`);
     await expect(page.locator('#appOut')).toContainText('与预期 SHA-1 一致');
     await expect(page.locator('#appOut')).not.toContainText('不一致');
@@ -106,12 +117,85 @@ test.describe('差分补丁器', () => {
     expect(errors).toEqual([]);
   });
 
-  test('空新文件生成 8 字节补丁，还原得到空文件', async ({ page }) => {
+  test('还原时用补丁里保存的新文件名，中文名也能保留', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(8192, 11);
+    const newBytes = makeBytes(8192, 12);
+    const patch = await generate(page, oldBytes, newBytes, '季度报告 v2.txt');
+
+    await expect(page.locator('#genOut .fname')).toHaveText('文件名（已写入补丁）: 季度报告 v2.txt');
+
+    const restored = await apply(page, oldBytes, patch);
+    expect(restored.name).toBe('季度报告 v2.txt');
+    await expect(page.locator('#appOut .fname')).toHaveText('文件名: 季度报告 v2.txt');
+    expect(sha1(restored.bytes)).toBe(sha1(Buffer.from(newBytes)));
+  });
+
+  test('补丁里的恶意文件名会被清洗', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(2048, 21);
+    const newBytes = makeBytes(2048, 22);
+    const patch = await generate(page, oldBytes, newBytes, '发票:2026?.exe');
+
+    const restored = await apply(page, oldBytes, patch);
+    // Windows 非法字符换成下划线
+    expect(restored.name).toBe('发票_2026_.exe');
+    await expect(page.locator('#appOut .fname')).toHaveText('文件名: 发票_2026_.exe');
+  });
+
+  test('文件名清洗规则：剥路径、去控制字符、避开保留名、限长', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const cleaned = await page.evaluate(() => {
+      const long = 'x'.repeat(300) + '.txt';
+      return {
+        path: safeName('../../evil:name?.exe'),
+        backslash: safeName('..\\..\\evil.txt'),
+        reserved: safeName('CON'),
+        dotfile: safeName('.hidden'),
+        control: safeName('a\nb.txt'),
+        bidi: safeName('invoice\u202Egnp.exe'),
+        blank: safeName('   '),
+        empty: safeName(''),
+        long: safeName(long),
+        longBytes: new TextEncoder().encode(safeName(long)).length,
+      };
+    });
+
+    expect(cleaned.path).toBe('evil_name_.exe');
+    expect(cleaned.backslash).toBe('evil.txt');
+    expect(cleaned.reserved).toBe('_CON');
+    expect(cleaned.dotfile).toBe('hidden');
+    expect(cleaned.control).toBe('ab.txt');
+    expect(cleaned.bidi).toBe('invoicegnp.exe');
+    expect(cleaned.blank).toBe('');
+    expect(cleaned.empty).toBe('');
+    expect(cleaned.long).toMatch(/\.txt$/);
+    expect(cleaned.longBytes).toBeLessThanOrEqual(180);
+  });
+
+  test('旧版 HDX1 补丁仍能还原，文件名回退为 newfile.bin', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(4096, 31);
+    const newBytes = makeBytes(4096, 32);
+    const patch = await generate(page, oldBytes, newBytes, '新名字.bin');
+
+    const restored = await apply(page, oldBytes, toHdx1(patch));
+    expect(restored.name).toBe('newfile.bin');
+    expect(sha1(restored.bytes)).toBe(sha1(Buffer.from(newBytes)));
+    await expect(page.locator('#appOut .fname')).toHaveText('文件名: newfile.bin');
+  });
+
+  test('空新文件生成带文件名的短补丁，还原得到空文件', async ({ page }) => {
     await page.goto(PAGE);
 
     const oldBytes = makeBytes(4096, 5);
-    const patch = await generate(page, oldBytes, new Uint8Array(0));
-    expect(patch.length).toBe(8);
+    const patch = await generate(page, oldBytes, new Uint8Array(0), 'empty.txt');
+    expect(patch.length).toBe(10 + Buffer.byteLength('empty.txt'));
+    expect(patch.subarray(0, 4).toString('latin1')).toBe('HDX2');
 
     await expect(page.locator('#appExpect')).toHaveValue(sha1(Buffer.alloc(0)));
 
@@ -121,6 +205,7 @@ test.describe('差分补丁器', () => {
     await expect(page.locator('#appOut')).toContainText('合并完成', { timeout: 30_000 });
     await expect(page.locator('#appOut')).toContainText('新文件大小 0 B');
     await expect(page.locator('#appOut')).toContainText('与预期 SHA-1 一致');
+    await expect(page.locator('#appOut .fname')).toHaveText('文件名: empty.txt');
   });
 
   test('不是本工具生成的补丁：给出明确错误且按钮恢复可用', async ({ page }) => {
