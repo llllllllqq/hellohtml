@@ -24,6 +24,17 @@ button{padding:6px 14px;cursor:pointer;max-width:100%}
 .out{margin-top:10px;padding:10px;background:#f6f6f6;border:1px solid #e3e3e3;min-height:24px;overflow-wrap:anywhere}
 .digest{font-family:Consolas,Monaco,monospace;word-break:break-all;font-size:13px;margin-top:4px}
 .fname{font-family:Consolas,Monaco,monospace;word-break:break-all;font-size:13px;margin-top:4px;color:#444}
+.pickers{display:flex;margin:8px 0}
+.picker{position:relative;flex:1 1 0;min-width:0;margin-right:8px;padding:10px;border:2px dashed #c8c8c8;border-radius:6px;background:#fafafa;cursor:pointer;text-align:center;min-height:66px;display:flex;flex-direction:column;justify-content:center}
+.picker:last-child{margin-right:0}
+.picker:hover,.picker:focus{border-color:#7aa7e0;background:#f4f8ff;outline:none;box-shadow:0 0 0 3px rgba(21,88,176,.12)}
+.picker.over{border-color:#1558b0;background:#e8f1ff}
+.picker.filled{border-style:solid;border-color:#a9c7ea;background:#f7fbff}
+.pk-label{font-size:12px;color:#666}
+.pk-name{font-size:13px;margin-top:4px;word-break:break-all;color:#1558b0}
+.picker:not(.filled) .pk-name{color:#888}
+.pk-input{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.pname{font-family:Consolas,Monaco,monospace;word-break:break-all;font-size:13px;margin-top:4px;color:#444}
 .ok{color:#0a7a25}.err{color:#c62828}
 a{color:#1558b0;margin-right:14px}
 small{color:#666}
@@ -35,19 +46,39 @@ summary{cursor:pointer;color:#1558b0}
 </style>
 </head>
 <body>
-<h1>HDiffPatch 差分补丁 <span class="ver">v1.15.0</span></h1>
+<h1>HDiffPatch 差分补丁 <span class="ver">v1.16.0</span></h1>
 <p class="tagline">极低内存版：生成补丁时新旧文件都留在浏览器侧，WebAssembly 工作区只需要约 16MB。</p>
 <p><small>纯本地运行，文件不会上传。内置 HDiffPatch 5.1.3。补丁是本工具专用格式，需要用本工具还原；校验使用浏览器内置 SHA-1。</small></p>
 
 <h2>1. 生成补丁</h2>
-<div class="row"><label>旧文件（作为字典）</label><input id="genOld" type="file"></div>
-<div class="row"><label>新文件</label><input id="genNew" type="file"></div>
+<div class="pickers">
+  <div class="picker" id="genOldBox" role="button" tabindex="0" aria-label="旧文件：点击选择或拖入">
+    <div class="pk-label">旧文件（作为字典）</div>
+    <div class="pk-name" id="genOldName">点击选择，或拖入文件</div>
+    <input id="genOld" type="file" class="pk-input" tabindex="-1" aria-hidden="true">
+  </div>
+  <div class="picker" id="genNewBox" role="button" tabindex="0" aria-label="新文件：点击选择或拖入">
+    <div class="pk-label">新文件</div>
+    <div class="pk-name" id="genNewName">点击选择，或拖入文件</div>
+    <input id="genNew" type="file" class="pk-input" tabindex="-1" aria-hidden="true">
+  </div>
+</div>
 <div class="row"><button id="btnGen">生成补丁并计算新文件 SHA-1</button> <a id="genDl" style="display:none"></a></div>
 <div class="out" id="genOut">结果会显示在这里。</div>
 
 <h2>2. 应用补丁</h2>
-<div class="row"><label>旧文件（作为字典）</label><input id="appOld" type="file"></div>
-<div class="row"><label>补丁文件</label><input id="appPatch" type="file"></div>
+<div class="pickers">
+  <div class="picker" id="appOldBox" role="button" tabindex="0" aria-label="旧文件：点击选择或拖入">
+    <div class="pk-label">旧文件（作为字典）</div>
+    <div class="pk-name" id="appOldName">点击选择，或拖入文件</div>
+    <input id="appOld" type="file" class="pk-input" tabindex="-1" aria-hidden="true">
+  </div>
+  <div class="picker" id="appPatchBox" role="button" tabindex="0" aria-label="补丁文件：点击选择或拖入">
+    <div class="pk-label">补丁文件</div>
+    <div class="pk-name" id="appPatchName">点击选择，或拖入文件</div>
+    <input id="appPatch" type="file" class="pk-input" tabindex="-1" aria-hidden="true">
+  </div>
+</div>
 <div class="row"><label>预期新文件 SHA-1（可选，用于比对）</label><input id="appExpect" type="text" placeholder="粘贴生成时得到的 SHA-1"></div>
 <div class="row"><button id="btnApply">合并出新文件并计算 SHA-1</button> <a id="appDl" style="display:none"></a></div>
 <div class="out" id="appOut">结果会显示在这里。</div>
@@ -167,13 +198,53 @@ function getHd(){
   return hdPromise;
 }
 
+/* ============ 文件选择框：点击选择 + 拖入 ============ */
+var picked={genOld:null,genNew:null,appOld:null,appPatch:null};
+var PICK_HINT='点击选择，或拖入文件';
+function showPicked(id,file){
+  var box=$(id+'Box'),name=$(id+'Name');
+  if(!box||!name)return;
+  if(file){name.textContent=(file.name||'未命名文件')+' · '+fmtSize(file.size);box.className='picker filled';}
+  else{name.textContent=PICK_HINT;box.className='picker';}
+}
+function setPicked(id,file){
+  picked[id]=file||null;
+  if(!file){var input=$(id);try{if(input)input.value='';}catch(e){}}
+  showPicked(id,picked[id]);
+}
+function initPicker(id){
+  var box=$(id+'Box'),input=$(id);
+  if(!box||!input)return;
+  box.addEventListener('click',function(e){if(e.target!==input)input.click();});
+  box.addEventListener('keydown',function(e){
+    var k=e.key||e.keyCode;
+    if(k==='Enter'||k===' '||k==='Spacebar'||k===13||k===32){e.preventDefault();input.click();}
+  });
+  input.addEventListener('change',function(){setPicked(id,input.files&&input.files[0]);});
+  box.addEventListener('dragenter',function(e){e.preventDefault();e.stopPropagation();box.className='picker over';});
+  box.addEventListener('dragover',function(e){
+    e.preventDefault();e.stopPropagation();
+    if(box.className.indexOf('over')<0)box.className=(picked[id]?'picker filled over':'picker over');
+  });
+  box.addEventListener('dragleave',function(e){e.preventDefault();e.stopPropagation();showPicked(id,picked[id]);});
+  box.addEventListener('drop',function(e){
+    e.preventDefault();e.stopPropagation();
+    var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+    if(f)setPicked(id,f);else showPicked(id,picked[id]);
+  });
+}
+['genOld','genNew','appOld','appPatch'].forEach(initPicker);
+/* 拖到页面其他位置时不要让浏览器直接打开文件 */
+document.addEventListener('dragover',function(e){e.preventDefault();});
+document.addEventListener('drop',function(e){e.preventDefault();});
+
 /* ============ 页面交互 ============ */
 function setDownload(a,url,name,text){if(a.dataset.url)URL.revokeObjectURL(a.dataset.url);a.dataset.url=url;a.href=url;a.download=name;a.textContent=text;a.style.display='inline';}
 function setBusy(btn,busy,text){btn.disabled=busy;btn.textContent=busy?(text||'处理中…'):(btn.dataset.label||btn.textContent);}
 $('btnGen').dataset.label=$('btnGen').textContent;
 $('btnApply').dataset.label=$('btnApply').textContent;
 $('btnGen').onclick=function(){
-  var btn=this,out=$('genOut'),oldF=$('genOld').files[0],newF=$('genNew').files[0];
+  var btn=this,out=$('genOut'),oldF=picked.genOld,newF=picked.genNew;
   if(!oldF||!newF){out.innerHTML='<span class="err">请先选择旧文件和新文件。</span>';return;}
   setBusy(btn,true,'正在处理…');out.textContent='正在读取文件…';
   Promise.all([readFile(oldF),readFile(newF)]).then(function(arr){
@@ -182,18 +253,20 @@ $('btnGen').onclick=function(){
       out.textContent='正在生成补丁（JS 流回调低内存）…';
       return makePatch(arr[0],arr[1],newF.name).then(function(patch){
         var url=URL.createObjectURL(new Blob([patch],{type:'application/octet-stream'}));
-        setDownload($('genDl'),url,'patch.hdiff','下载补丁 ('+fmtSize(patch.length)+')');
+        var base=safeName(oldF.name||''),patchName=base?safeName(base+'.hdiff'):'patch.hdiff';
+        setDownload($('genDl'),url,patchName,'下载补丁 ('+fmtSize(patch.length)+')');
         out.innerHTML='';
         var h=document.createElement('div');h.innerHTML='<span class="ok">补丁生成完成。</span> 新文件 '+fmtSize(arr[1].length)+' → 补丁 '+fmtSize(patch.length)+'。';
+        var p=document.createElement('div');p.className='pname';p.textContent='补丁文件名: '+patchName;
         var l=document.createElement('div');l.className='digest';l.textContent='新文件 SHA-1: '+digest;
         var f=document.createElement('div');f.className='fname';f.textContent='文件名（已写入补丁）: '+(safeName(newF.name)||'newfile.bin');
-        out.appendChild(h);out.appendChild(l);out.appendChild(f);$('appExpect').value=digest;
+        out.appendChild(h);out.appendChild(p);out.appendChild(l);out.appendChild(f);$('appExpect').value=digest;
       });
     });
   }).catch(function(e){out.innerHTML='<span class="err">失败：'+errText(e)+'</span>';}).then(function(){setBusy(btn,false);});
 };
 $('btnApply').onclick=function(){
-  var btn=this,out=$('appOut'),oldF=$('appOld').files[0],patchF=$('appPatch').files[0];
+  var btn=this,out=$('appOut'),oldF=picked.appOld,patchF=picked.appPatch;
   if(!oldF||!patchF){out.innerHTML='<span class="err">请先选择旧文件和补丁文件。</span>';return;}
   setBusy(btn,true,'正在处理…');out.textContent='正在读取文件…';
   Promise.all([readFile(oldF),readFile(patchF)]).then(function(arr){

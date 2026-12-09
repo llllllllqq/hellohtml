@@ -26,9 +26,9 @@ async function pick(page, selector, name, bytes) {
   });
 }
 
-/** 生成补丁，并把下载到的补丁字节读出来。 */
-async function generate(page, oldBytes, newBytes, newName = 'new.bin') {
-  await pick(page, '#genOld', 'old.bin', oldBytes);
+/** 生成补丁，返回下载到的补丁字节和浏览器采用的补丁文件名。 */
+async function generate(page, oldBytes, newBytes, newName = 'new.bin', oldName = 'old.bin') {
+  await pick(page, '#genOld', oldName, oldBytes);
   await pick(page, '#genNew', newName, newBytes);
   await page.locator('#btnGen').click();
   await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 30_000 });
@@ -37,7 +37,20 @@ async function generate(page, oldBytes, newBytes, newName = 'new.bin') {
     page.waitForEvent('download'),
     page.locator('#genDl').click(),
   ]);
-  return fs.readFileSync(await download.path());
+  return { bytes: fs.readFileSync(await download.path()), name: download.suggestedFilename() };
+}
+
+/** 模拟把一个文件拖到选择框上：只构造 drop 事件，页面只读 dataTransfer.files[0]。 */
+async function dropFile(page, selector, name, bytes) {
+  await page.evaluate(
+    ({ selector, name, data }) => {
+      const file = new File([new Uint8Array(data)], name, { type: 'application/octet-stream' });
+      const event = new Event('drop', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { files: [file] } });
+      document.querySelector(selector).dispatchEvent(event);
+    },
+    { selector, name, data: Array.from(bytes) },
+  );
 }
 
 /** 应用补丁，返回下载到的新文件字节和浏览器采用的下载文件名。 */
@@ -88,6 +101,55 @@ test.describe('差分补丁器', () => {
     expect(errors).toEqual([]);
   });
 
+  test('文件框：两列并排，既能点击选择也能拖入', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBox = await page.locator('#genOldBox').boundingBox();
+    const newBox = await page.locator('#genNewBox').boundingBox();
+    expect(oldBox, '旧文件框应可见').not.toBeNull();
+    expect(newBox, '新文件框应可见').not.toBeNull();
+    // 同一行、左旧右新、各占一半左右
+    expect(Math.abs(oldBox.y - newBox.y)).toBeLessThan(2);
+    expect(oldBox.x).toBeLessThan(newBox.x);
+    expect(oldBox.width).toBeGreaterThan(80);
+    expect(Math.abs(oldBox.width - newBox.width)).toBeLessThan(2);
+
+    await expect(page.locator('#genOldName')).toHaveText('点击选择，或拖入文件');
+    await expect(page.locator('#genNewName')).toHaveText('点击选择，或拖入文件');
+
+    await dropFile(page, '#genOldBox', '拖入的旧文件.bin', makeBytes(1024, 51));
+    await expect(page.locator('#genOldName')).toContainText('拖入的旧文件.bin');
+    await expect(page.locator('#genOldName')).toContainText('1.0 KB');
+    await expect(page.locator('#genOldBox')).toHaveClass(/filled/);
+  });
+
+  test('拖入文件即可生成补丁，补丁名是旧文件名加 .hdiff', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(6000, 61);
+    const newBytes = makeBytes(6000, 62);
+    await dropFile(page, '#genOldBox', '版本A.bin', oldBytes);
+    await dropFile(page, '#genNewBox', '版本B.bin', newBytes);
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 30_000 });
+    await expect(page.locator('#genOut .pname')).toHaveText('补丁文件名: 版本A.bin.hdiff');
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#genDl').click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('版本A.bin.hdiff');
+    const patch = fs.readFileSync(await download.path());
+
+    // 应用区同样支持拖入
+    await dropFile(page, '#appOldBox', '版本A.bin', oldBytes);
+    await dropFile(page, '#appPatchBox', '版本A.bin.hdiff', patch);
+    await page.locator('#btnApply').click();
+    await expect(page.locator('#appOut')).toContainText('合并完成', { timeout: 30_000 });
+    await expect(page.locator('#appOut .fname')).toHaveText('文件名: 版本B.bin');
+    await expect(page.locator('#appOut')).toContainText('与预期 SHA-1 一致');
+  });
+
   test('生成补丁再还原：下载字节与 SHA-1 都一致', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -98,7 +160,9 @@ test.describe('差分补丁器', () => {
     const newBytes = oldBytes.slice();
     for (let i = 100 * 1024; i < 100 * 1024 + 300; i += 1) newBytes[i] ^= 0xff;
 
-    const patch = await generate(page, oldBytes, newBytes);
+    const { bytes: patch, name: patchName } = await generate(page, oldBytes, newBytes);
+    // 补丁下载名 = 旧文件名 + .hdiff
+    expect(patchName).toBe('old.bin.hdiff');
     expect(patch.length).toBeGreaterThan(10);
     // 外壳魔数 HDX2：magic + 新文件大小 + 文件名长度 + 文件名
     expect(patch.subarray(0, 4).toString('latin1')).toBe('HDX2');
@@ -122,7 +186,7 @@ test.describe('差分补丁器', () => {
 
     const oldBytes = makeBytes(8192, 11);
     const newBytes = makeBytes(8192, 12);
-    const patch = await generate(page, oldBytes, newBytes, '季度报告-v2.txt');
+    const { bytes: patch } = await generate(page, oldBytes, newBytes, '季度报告-v2.txt');
 
     await expect(page.locator('#genOut .fname')).toHaveText('文件名（已写入补丁）: 季度报告-v2.txt');
 
@@ -137,7 +201,7 @@ test.describe('差分补丁器', () => {
 
     const oldBytes = makeBytes(2048, 21);
     const newBytes = makeBytes(2048, 22);
-    const patch = await generate(page, oldBytes, newBytes, '发票:2026?.exe');
+    const { bytes: patch } = await generate(page, oldBytes, newBytes, '发票:2026?.exe');
 
     const restored = await apply(page, oldBytes, patch);
     // Windows 非法字符换成下划线
@@ -181,7 +245,7 @@ test.describe('差分补丁器', () => {
 
     const oldBytes = makeBytes(4096, 31);
     const newBytes = makeBytes(4096, 32);
-    const patch = await generate(page, oldBytes, newBytes, '新名字.bin');
+    const { bytes: patch } = await generate(page, oldBytes, newBytes, '新名字.bin');
 
     const restored = await apply(page, oldBytes, toHdx1(patch));
     expect(restored.name).toBe('newfile.bin');
@@ -193,7 +257,7 @@ test.describe('差分补丁器', () => {
     await page.goto(PAGE);
 
     const oldBytes = makeBytes(4096, 5);
-    const patch = await generate(page, oldBytes, new Uint8Array(0), 'empty.txt');
+    const { bytes: patch } = await generate(page, oldBytes, new Uint8Array(0), 'empty.txt');
     expect(patch.length).toBe(10 + Buffer.byteLength('empty.txt'));
     expect(patch.subarray(0, 4).toString('latin1')).toBe('HDX2');
 
@@ -231,7 +295,7 @@ test.describe('差分补丁器', () => {
 
     const oldBytes = makeBytes(8192, 6);
     const newBytes = makeBytes(8192, 7);
-    const patch = await generate(page, oldBytes, newBytes);
+    const { bytes: patch } = await generate(page, oldBytes, newBytes);
 
     await pick(page, '#appOld', 'wrong.bin', makeBytes(4096, 8));
     await pick(page, '#appPatch', 'patch.hdiff', patch);
