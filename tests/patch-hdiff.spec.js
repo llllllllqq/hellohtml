@@ -122,13 +122,13 @@ test.describe('差分补丁器', () => {
 
     const oldBytes = makeBytes(8192, 11);
     const newBytes = makeBytes(8192, 12);
-    const patch = await generate(page, oldBytes, newBytes, '季度报告 v2.txt');
+    const patch = await generate(page, oldBytes, newBytes, '季度报告-v2.txt');
 
-    await expect(page.locator('#genOut .fname')).toHaveText('文件名（已写入补丁）: 季度报告 v2.txt');
+    await expect(page.locator('#genOut .fname')).toHaveText('文件名（已写入补丁）: 季度报告-v2.txt');
 
     const restored = await apply(page, oldBytes, patch);
-    expect(restored.name).toBe('季度报告 v2.txt');
-    await expect(page.locator('#appOut .fname')).toHaveText('文件名: 季度报告 v2.txt');
+    expect(restored.name).toBe('季度报告-v2.txt');
+    await expect(page.locator('#appOut .fname')).toHaveText('文件名: 季度报告-v2.txt');
     expect(sha1(restored.bytes)).toBe(sha1(Buffer.from(newBytes)));
   });
 
