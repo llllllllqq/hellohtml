@@ -2,7 +2,7 @@
 
 本文件写给在本仓库工作的 AI 代理（也适用于人类贡献者），记录这个项目**怎么做、为什么这样做、哪里容易踩坑**。产品介绍、用法和功能细节在根 [README.md](README.md) 与各子项目的 README 里，这里不重复。
 
-当前基线：**v1.17.0**，11 个子项目、13 个 HTML 页面。数字会随项目变化，下面这些规则不变。
+当前基线：**v1.18.0**，11 个子项目、13 个 HTML 页面。数字会随项目变化，下面这些规则不变。
 
 动手前建议按顺序读：
 
@@ -49,12 +49,12 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 | 目的 | 命令 |
 | --- | --- |
 | 检查所有页面版本号是否一致 | `npm run version:check` |
-| 把所有页面统一升到新版本 | `npm run version:set -- 1.17.0` |
+| 把所有页面统一升到新版本 | `npm run version:set -- 1.18.0` |
 | 动手前确认本地是否落后远端 | `git fetch origin && git rev-list --left-right --count main...origin/main` |
 | 看最近的 CI / Release 运行 | `gh run list --repo llllllllqq/hellohtml --limit 5` |
 | 看某次运行的结果 | `gh run view <run-id> --repo llllllllqq/hellohtml` |
 | 只看失败日志 | `gh run view <run-id> --repo llllllllqq/hellohtml --log-failed` |
-| 看某个 Release 的附件 | `gh release view v1.17.0 --repo llllllllqq/hellohtml --json assets` |
+| 看某个 Release 的附件 | `gh release view v1.18.0 --repo llllllllqq/hellohtml --json assets` |
 | 校验内嵌 HDiffPatch 是否落后上游 | `node scripts/upstream.js check`（发版时 CI 自动跑） |
 | 本地单跑一个 spec（仅当已装好浏览器） | `npx playwright test tests/xxx.spec.js --project=desktop-chromium` |
 
@@ -101,7 +101,7 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 ### 4.2 套页面规范
 
 - 补 `lang="zh-CN"`、`<meta charset>`、viewport、`color-scheme`。
-- 在页面可见标题里加**恰好一个**版本标记：`<span class="ver">v1.17.0</span>`。
+- 在页面可见标题里加**恰好一个**版本标记：`<span class="ver">v1.18.0</span>`。
 - `<title>` 只写功能名，不带版本号。
 - 详细清单见第 5 节。
 
@@ -127,13 +127,13 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 - “项目结构”表格加一行 `[子项目](子项目/)`
 - 正文里的子项目数量（当前“十一个子项目”）和页面数量（当前“十三个页面”）
 - “测试覆盖”列表加上新子项目
-- 版本示例（`git tag v1.17.0`、`npm run version:set -- 1.17.0`）按当前版本更新
+- 版本示例（`git tag v1.18.0`、`npm run version:set -- 1.18.0`）按当前版本更新
 - 如果新增了测试文件，补一条覆盖说明
 
 ### 4.6 统一版本并验证
 
 ```bash
-npm run version:set -- 1.17.0
+npm run version:set -- 1.18.0
 npm run version:check
 ```
 
@@ -158,7 +158,7 @@ npm run version:check
 <style>/* 全部内联 */</style>
 </head>
 <body>
-  <h1>功能名 <span class="ver">v1.17.0</span></h1>
+  <h1>功能名 <span class="ver">v1.18.0</span></h1>
   <!-- 页面内容 -->
 <script>/* 全部内联 */</script>
 </body>
@@ -174,7 +174,7 @@ npm run version:check
 - 每页**有且只有一个** `class="ver"` 的元素，内容是 `vX.Y.Z`。
 - 位置在页面可见的标题区域（`h1` 里或页面标题容器里），不要只写在注释或 `<title>` 里。
 - 不要用 `id="ver"`、`data-version` 等其它写法，`scripts/versions.js` 只认 `class="ver">vX.Y.Z<`。
-- 测试里断言版本号用正则 `/^v\d+\.\d+\.\d+$/`，**不要写死 `v1.17.0`**，否则下次统一升版会误报。
+- 测试里断言版本号用正则 `/^v\d+\.\d+\.\d+$/`，**不要写死 `v1.18.0`**，否则下次统一升版会误报。
 
 ### 5.3 离线与 `file://`
 
@@ -247,7 +247,7 @@ npm run version:check
 - 统一升版只用脚本，不要手改十三个文件：
 
 ```bash
-npm run version:set -- 1.17.0
+npm run version:set -- 1.18.0
 npm run version:check
 git diff --stat   # 首次升版应看到全部 13 个页面都变了；已是目标版本的页面不变属正常
 ```
@@ -324,7 +324,7 @@ test.describe('音频发生器', () => {
 ### 7.5 运行与判读
 
 - CI 固定跑三个 project：`desktop-chromium`、`mobile-chrome`、`mobile-safari`；移动端会跳过桌面专属用例，所以有大量 skipped 是正常的。
-- v1.17.0 的基线是 **366 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
+- v1.18.0 的基线是 **366 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
 - 失败时先看 `gh run view <id> --log-failed`；需要细节再下载 `playwright-report` artifact，看 trace / screenshot。
 - 不要为了让测试变绿而放宽断言、加无理由的 `waitForTimeout` 或把真实 bug 标成 skip；如果只是环境差异，写清楚原因。
 - 修 bug 时先加一条能复现的回归用例，再修；用例名写清症状（例如“另一个标签页接管后，原页面不再响铃”）。
@@ -381,7 +381,7 @@ test.describe('音频发生器', () => {
 ```bash
 # 1. 改代码 + 测试 + README
 # 2. 所有页面统一升版
-npm run version:set -- 1.17.0
+npm run version:set -- 1.18.0
 npm run version:check
 
 # 3. 在 CHANGELOG.md 顶部补本次版本记录
@@ -390,12 +390,12 @@ npm run version:check
 # 4. 提交并推 main
 git status --short
 git add -A
-git commit -m "Add <功能>; bump to v1.17.0"
+git commit -m "Add <功能>; bump to v1.18.0"
 git push origin main
 
 # 5. 等 main 的 CI 绿（见第 2 节命令），再打标签
-git tag v1.17.0
-git push origin v1.17.0
+git tag v1.18.0
+git push origin v1.18.0
 ```
 
 - 从 v1.6.0 起，**每次发版都必须更新 CHANGELOG.md**：在顶部新增 `## [x.y.z] - YYYY-MM-DD`，列出新增、变更、修复和测试结果；只改代码不改日志视为未完成。
@@ -433,7 +433,7 @@ CI：X passed / Y skipped，三种环境全绿。
 Release 已创建时用：
 
 ```bash
-gh release edit v1.17.0 --repo llllllllqq/hellohtml --notes-file notes.md
+gh release edit v1.18.0 --repo llllllllqq/hellohtml --notes-file notes.md
 ```
 
 ### 9.4 发布后验收
@@ -454,7 +454,7 @@ gh release edit v1.17.0 --repo llllllllqq/hellohtml --notes-file notes.md
 - **提醒器**：IndexedDB 优先、localStorage 降级；假时钟测试规则推算、到点弹层、稍后再说、补提醒、多标签页接管；睡眠/冻结用 `freeze`/`resume` + `visibilitychange` + 定时器间隔兜底。涉及 `window.confirm`、音频手势、标签页所有权，改动后务必跑回归。到点提醒走队列（`alarmQueue`）：弹层开着时新到点的提醒直接抢占（停旧声音、重置闪烁、弹层闪一下、标注「已被这条顶替」），同一批同时到点的每条展示 8 秒（`BATCH_HOLD_MS`）后自动切下一条，还没展示过的旧条目排在新批次后面；`alarms` 只保存当前那一条供「稍后再说」使用，队列空了才落库；`stepDown` 会清空队列和 `alarmSwitchTimer` / `batchTimer`。规则引擎用 `makeLocal` 把本地墙上时间换成时间戳（夏令时春季跳变时取跳变时刻，不晚半小时）；每月规则在缺该日的月份直接跳过；补提醒窗口只用于挂起/关页期间的漏提醒，页面内正常到点不受窗口影响；已确认的记录在 `lastFiredAt`，刷新时不会重复补弹；过期的一次性提醒会标记完成。
 - **音频发生器**：全部由 Web Audio 实时合成，不加载音频文件；播放必须用户手势；切波形会重建音源，切噪声用 BufferSource；高频/超过 Nyquist 要有提示；示波器用 canvas，后台标签页会降频。
 - **文本编辑器**：编码识别和保存依赖 `TextDecoder` / `TextEncoder`；保存是 Blob 下载，不是写回原文件；未保存修改用 `confirm`；`?selftest` 会跑编码往返、BOM 和换行自检。测试覆盖 UTF-8 BOM、GBK + CRLF 的下载字节、查找替换和偏好持久化。
-- **差分补丁器**：单文件内联 HDiffPatch 5.1.3 的 wasm（Base64，约 106 KB 页面）。生成端把 `hpatch_TStreamInput/Output` 的函数指针换成 4 个 wasm 导入函数（`hd_read_new` / `hd_read_old` / `hd_write_diff` / `hd_read_diff`，另两个旧回调本 wasm 未导入），新旧文件留在 JS 堆，wasm 只要 16 MB 工作区；应用端仍是内存版 `hd_patch_stream`（旧文件 + 补丁 + 输出进 wasm，这也是它最大的内存限制）。补丁格式 `HDX3` + 4 字节新文件大小 + 2 字节文件名长度 + 文件名(UTF-8) + 20 字节新文件 SHA-1 + HDiffPatch `HDIFFSF20` 流式 diff，与官方 CLI / bsdiff 不通用；读取时兼容 `HDX2`（有名字无哈希）和 `HDX1`（都没有）。生成端把两个 `File` 交给 Worker，用 `FileReaderSync` 按 1 MB 分块读，wasm 只留算法工作区（200 MB 文件 wasm 峰值 47 MB、主线程约 3 MB）；SHA-1 在 Worker 里流式计算并写进补丁，还原端用 Web Crypto 重算比对，不一致就不给下载。自实现 SHA-1 的补零必须按「长度字段永远在最后 8 字节」写（旧写法在 size%64=56~63 时少补一块，约 12.5% 文件会算错）。Worker 源里的 wasm Base64 用 `__WASM_B64__` 占位符在运行时注入，避免 82 KB 存两份；Worker 构造/运行失败时回退主线程生成（兼容模式，补丁仍带 SHA-1）。文件名来自补丁、不可信，`safeName()` 在生成和还原时各清洗一次（剥路径、去控制字符与双向控制符、非法字符换 `_`、去首尾点和空格、`CON` 类保留名加 `_`、按 UTF-8 限 180 字节并保留扩展名、空名回退 `newfile.bin`）。HDiffPatch 写补丁会回退改写头部，JS 侧回读必须按字节覆盖而不是数命中字节。wasm 编译禁用异常/RTTI/SIMD/bulk-memory，`throw` 全换 `__builtin_trap()`，`realloc` 必须是复制语义，i64 返回值是 BigInt。HDiffPatch 只按大小使用旧文件，**同尺寸内容不同不会报错**，只能靠 SHA-1 比对发现。测试走真实生成→下载→还原，覆盖两列文件框（点击/拖入）、空新文件、非法补丁、旧文件大小不匹配。文件框是 `div role="button"` + 隐藏 `input`，点击或键盘 Enter/Space 触发 `input.click()`；拖入只读 `dataTransfer.files[0]` 存进 `picked`，不去写 `input.files`（个别浏览器对 FileList 赋值行为不一致），生成/应用都从 `picked` 取文件。补丁下载名 = `safeName(旧文件名 + ".hdiff")`。界面只用 flex `1 1 0` + margin，不用 flex `gap` / `aspect-ratio` / `:has()` / `<dialog>`，保持 Chrome 89 可用。上游版本记录在 `upstream.json`，发版时 `scripts/upstream.js` 会比对上游最新 release（不相等就拦下），同类“手工编译内联”的第三方代码都可以套这个做法。
+- **差分补丁器**：单文件内联 HDiffPatch 5.1.3 的 wasm（Base64，约 107 KB 页面）。生成端把 `hpatch_TStreamInput/Output` 的函数指针换成 4 个 wasm 导入函数（`hd_read_new` / `hd_read_old` / `hd_write_diff` / `hd_read_diff`，另两个旧回调本 wasm 未导入），新旧文件留在 JS 堆，wasm 只要 16 MB 工作区；应用端仍是内存版 `hd_patch_stream`（旧文件 + 补丁 + 输出进 wasm，这也是它最大的内存限制）。补丁格式 `HDX3` + 4 字节新文件大小 + 2 字节文件名长度 + 文件名(UTF-8) + 20 字节新文件 SHA-1 + HDiffPatch `HDIFFSF20` 流式 diff，与官方 CLI / bsdiff 不通用；读取时兼容 `HDX2`（有名字无哈希）和 `HDX1`（都没有）。生成端把两个 `File` 交给 Worker，用 `FileReaderSync` 按 1 MB 分块读，wasm 只留算法工作区（200 MB 文件 wasm 峰值 47 MB、主线程约 3 MB）；SHA-1 在 Worker 里流式计算并写进补丁，还原端用 Web Crypto 重算比对，不一致就不给下载。生成端会检查 `hd_diff_jsstream` 返回值，失败即报错；生成期间锁定两个文件框，`finishGen` 使用启动时捕获的文件，避免中途换文件导致命名错位；新文件超过 4 GiB 直接拒绝（`HDX3` 只有 4 字节大小字段）。自实现 SHA-1 的补零必须按「长度字段永远在最后 8 字节」写（旧写法在 size%64=56~63 时少补一块，约 12.5% 文件会算错），`update` 按整 64 字节块直接处理，只有尾部才拷进缓冲。Worker 源里的 wasm Base64 用 `__WASM_B64__` 占位符在运行时注入，避免 82 KB 存两份；Worker 构造/运行失败时回退主线程生成（兼容模式，补丁仍带 SHA-1）。文件名来自补丁、不可信，`safeName()` 在生成和还原时各清洗一次（剥路径、去控制字符与双向控制符、非法字符换 `_`、去首尾点和空格、`CON` 类保留名加 `_`、按 UTF-8 限 180 字节并保留扩展名、空名回退 `newfile.bin`）。HDiffPatch 写补丁会回退改写头部，JS 侧回读必须按字节覆盖而不是数命中字节。wasm 编译禁用异常/RTTI/SIMD/bulk-memory，`throw` 全换 `__builtin_trap()`，`realloc` 必须是复制语义，i64 返回值是 BigInt。HDiffPatch 只按大小使用旧文件，**同尺寸内容不同不会报错**，只能靠 SHA-1 比对发现。测试走真实生成→下载→还原，覆盖两列文件框（点击/拖入）、空新文件、非法补丁、旧文件大小不匹配。文件框是 `div role="button"` + 隐藏 `input`，点击或键盘 Enter/Space 触发 `input.click()`；拖入只读 `dataTransfer.files[0]` 存进 `picked`，不去写 `input.files`（个别浏览器对 FileList 赋值行为不一致），生成/应用都从 `picked` 取文件。补丁下载名 = `safeName(旧文件名 + ".hdiff")`。界面只用 flex `1 1 0` + margin，不用 flex `gap` / `aspect-ratio` / `:has()` / `<dialog>`，保持 Chrome 89 可用。上游版本记录在 `upstream.json`，发版时 `scripts/upstream.js` 会比对上游最新 release（不相等就拦下），同类“手工编译内联”的第三方代码都可以套这个做法。
 - **文本对比器**：打开文件时按 BOM / 严格 UTF-8 校验 / 字符分布推断编码（UTF-8、UTF-16、GBK、Big5、Shift_JIS、Win-1252），每栏的编码下拉可手动重读原始字节；行级 diff，末尾换行和 CRLF/LF 差异不参与比较，三种换行混排都能正常分行；超大差异会退化为整段删除 + 新增。顶栏「Aa 行内对比」开关对成对修改的行做字符级高亮：先裁公共前后缀，中间用 Myers（上限受控），失败后改用线性空间的 Hirschberg 补齐；单行最多比较 400 万对字符、一次渲染 800 万对，超出就保留整行高亮，避免超长行卡死页面。测试覆盖增删统计、仅差异视图、间隙折叠、布局、编码切换、文件读取、行内开关与长行降级。
 
 ## 11. 踩坑清单

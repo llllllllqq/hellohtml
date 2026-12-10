@@ -30,6 +30,8 @@ button{padding:6px 14px;cursor:pointer;max-width:100%}
 .picker:hover,.picker:focus{border-color:#7aa7e0;background:#f4f8ff;outline:none;box-shadow:0 0 0 3px rgba(21,88,176,.12)}
 .picker.over{border-color:#1558b0;background:#e8f1ff}
 .picker.filled{border-style:solid;border-color:#a9c7ea;background:#f7fbff}
+.picker.locked{opacity:.55;cursor:default}
+.picker.locked:hover{border-color:#c8c8c8;background:#fafafa;box-shadow:none}
 .pk-label{font-size:12px;color:#666}
 .pk-name{font-size:13px;margin-top:4px;word-break:break-all;color:#1558b0}
 .picker:not(.filled) .pk-name{color:#888}
@@ -46,7 +48,7 @@ summary{cursor:pointer;color:#1558b0}
 </style>
 </head>
 <body>
-<h1>HDiffPatch 差分补丁 <span class="ver">v1.17.0</span></h1>
+<h1>HDiffPatch 差分补丁 <span class="ver">v1.18.0</span></h1>
 <p class="tagline">极低内存版（流式）：生成补丁时用 Worker 按需读取文件，不再把整份文件载入主线程内存，WebAssembly 工作区只需要约 16MB。</p>
 <p><small>纯本地运行，文件不会上传。内置 HDiffPatch 5.1.3。补丁是本工具专用格式（HDX3），需要用本工具还原；生成时把新文件 SHA-1 嵌入补丁，还原后自动校验，无需手动比对。</small></p>
 
@@ -86,7 +88,7 @@ summary{cursor:pointer;color:#1558b0}
 <script>
 
 /* ===== 流式 Worker（生成补丁用）：内联脚本，避免单文件依赖外部 worker 文件 ===== */
-var WORKER_SRC = "\n/* ===== Worker：流式生成补丁，文件不整份进内存 ===== */\nvar WASM_B64='__WASM_B64__';\n\n/* 增量 SHA-1（Worker 内流式计算，避免整份文件进内存）*/\nfunction SHA1(){\n  this.h=[0x67452301,0xefcdab89,0x98badcfe,0x10325476,0xc3d2e1f0];\n  this.buf=new Uint8Array(64);this.bufLen=0;this.lenLow=0;this.lenHigh=0;this.fin=false;this.w=new Int32Array(80);\n}\nSHA1.prototype.block=function(b){\n  var w=this.w,i;\n  for(i=0;i<16;i++)w[i]=(b[i*4]<<24)|(b[i*4+1]<<16)|(b[i*4+2]<<8)|b[i*4+3];\n  for(i=16;i<80;i++)w[i]=this._rot(w[i-3]^w[i-8]^w[i-14]^w[i-16],1);\n  var a=this.h[0],bb=this.h[1],c=this.h[2],d=this.h[3],e=this.h[4],t,f,k;\n  for(i=0;i<80;i++){\n    if(i<20){f=(bb&c)|((~bb)&d);k=0x5a827999;}\n    else if(i<40){f=bb^c^d;k=0x6ed9eba1;}\n    else if(i<60){f=(bb&c)|(bb&d)|(c&d);k=0x8f1bbcdc;}\n    else{f=bb^c^d;k=0xca62c1d6;}\n    t=(this._rot(a,5)+f+e+k+w[i])|0;\n    e=d;d=c;c=this._rot(bb,30);bb=a;a=t;\n  }\n  this.h[0]=(this.h[0]+a)|0;this.h[1]=(this.h[1]+bb)|0;this.h[2]=(this.h[2]+c)|0;\n  this.h[3]=(this.h[3]+d)|0;this.h[4]=(this.h[4]+e)|0;\n};\nSHA1.prototype._rot=function(x,n){return ((x<<n)|(x>>>(32-n)))|0;};\nSHA1.prototype.update=function(data){\n  var off=0,n=data.length;\n  this.lenLow=(this.lenLow+n)>>>0;if(this.lenLow<n>>>0)this.lenHigh=(this.lenHigh+1)>>>0;\n  while(n>0){\n    var take=Math.min(n,64-this.bufLen),i;\n    for(i=0;i<take;i++)this.buf[this.bufLen+i]=data[off+i];\n    this.bufLen+=take;off+=take;n-=take;\n    if(this.bufLen===64){this.block(this.buf);this.bufLen=0;}\n  }\n  return this;\n};\nSHA1.prototype.digest=function(){\n  if(this.fin)return this.hex;\n  var bitLow=(this.lenLow<<3)>>>0;\n  var bitHigh=((this.lenHigh<<3)|(this.lenLow>>>29))>>>0;\n  /* 正确补零：剩 56 字节以上要跨一块，长度字段永远在最后 8 字节。\n     旧实现用 63-bufLen 少补了 64 字节，56~63 字节余数时哈希全错。 */\n  var bl=this.bufLen;\n  var tail=new Uint8Array(bl<56?64:128);\n  tail.set(this.buf.subarray(0,bl));\n  tail[bl]=0x80;\n  var p=tail.length-8;\n  tail[p++]=(bitHigh>>>24)&255;tail[p++]=(bitHigh>>>16)&255;tail[p++]=(bitHigh>>>8)&255;tail[p++]=bitHigh&255;\n  tail[p++]=(bitLow>>>24)&255;tail[p++]=(bitLow>>>16)&255;tail[p++]=(bitLow>>>8)&255;tail[p++]=bitLow&255;\n  this.block(tail.subarray(0,64));\n  if(tail.length===128)this.block(tail.subarray(64,128));\n  var s='';\n  for(var i=0;i<5;i++){var v=this.h[i]>>>0;s+=('00000000'+v.toString(16)).slice(-8);}\n  this.hex=s;this.fin=true;return s;\n};\n\nfunction decodeB64(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}\nvar E=null,oldF=null,newF=null,diffWrites=[],fr=new FileReaderSync();\nfunction vm(){return new Uint8Array(E.memory.buffer);}\nfunction readFrom(chunks,pos,dst,len){\n  var tmp=new Uint8Array(len),filled=new Uint8Array(len),i;\n  for(var k=0;k<chunks.length;k++){\n    var c=chunks[k];\n    if(c.pos+c.data.length<=pos)continue;\n    if(c.pos>=pos+len)break;\n    var s=Math.max(0,pos-c.pos),e=Math.min(c.data.length,pos+len-c.pos);\n    for(i=s;i<e;i++){tmp[i-s]=c.data[i];filled[i-s]=1;}\n  }\n  for(i=0;i<len;i++)if(!filled[i])return 0;\n  vm().set(tmp,dst);return 1;\n}\n/* 分块流式计算文件 SHA-1（不整份载入）*/\nfunction sha1File(file){\n  var h=new SHA1(),CHUNK=1<<20,pos=0;\n  while(pos<file.size){\n    var end=Math.min(file.size,pos+CHUNK);\n    var buf=fr.readAsArrayBuffer(file.slice(pos,end));\n    h.update(new Uint8Array(buf));\n    pos=end;\n  }\n  return h.digest();\n}\nfunction importsFor(){\n  return {env:{\n    hd_read_new:function(pos,dst,len){\n      pos=Number(pos);len=Number(len);\n      if(!newF||pos+len>newF.size)return 0;\n      var buf=fr.readAsArrayBuffer(newF.slice(pos,pos+len));\n      vm().set(new Uint8Array(buf),dst);return 1;\n    },\n    hd_read_old:function(pos,dst,len){\n      pos=Number(pos);len=Number(len);\n      if(!oldF||pos+len>oldF.size)return 0;\n      var buf=fr.readAsArrayBuffer(oldF.slice(pos,pos+len));\n      vm().set(new Uint8Array(buf),dst);return 1;\n    },\n    hd_write_diff:function(pos,src,len){\n      pos=Number(pos);len=Number(len);\n      diffWrites.push({pos:pos,data:new Uint8Array(vm().subarray(src,src+len))});return 1;\n    },\n    hd_read_diff:function(pos,dst,len){pos=Number(pos);len=Number(len);return readFrom(diffWrites,pos,dst,len);}\n  }};\n}\nonmessage=function(ev){\n  var d=ev.data;\n  try{\n    if(d.cmd==='gen'){\n      oldF=d.old;newF=d.new;diffWrites=[];\n      /* 先流式算新文件 SHA-1 */\n      var digest=sha1File(newF);\n      /* 空新文件：wasm 仍会写出 24 字节 diff 头，还原端会判「大小 0 却带 diff」而拒绝，这里直接给空 diff */\n      if(!newF.size){postMessage({cmd:'done',patch:new ArrayBuffer(0),digest:digest,mem:0});return;}\n      WebAssembly.instantiate(decodeB64(WASM_B64),importsFor()).then(function(r){\n        E=r.instance.exports;E.hd_set_heap(E.hd_heap_base());\n        E.hd_diff_jsstream(BigInt(newF.size),BigInt(oldF.size),64);\n        var total=0;for(var k=0;k<diffWrites.length;k++)total=Math.max(total,diffWrites[k].pos+diffWrites[k].data.length);\n        var raw=new Uint8Array(total);for(var k=0;k<diffWrites.length;k++)raw.set(diffWrites[k].data,diffWrites[k].pos);\n        postMessage({cmd:'done',patch:raw.buffer,digest:digest,mem:Math.round(E.memory.buffer.byteLength/1048576)});\n      }).catch(function(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});});\n    }\n  }catch(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});}\n};\n";
+var WORKER_SRC = "\n/* ===== Worker：流式生成补丁，文件不整份进内存 ===== */\nvar WASM_B64='__WASM_B64__';\n\n/* 增量 SHA-1（Worker 内流式计算，避免整份文件进内存）*/\nfunction SHA1(){\n  this.h=[0x67452301,0xefcdab89,0x98badcfe,0x10325476,0xc3d2e1f0];\n  this.buf=new Uint8Array(64);this.bufLen=0;this.lenLow=0;this.lenHigh=0;this.fin=false;this.w=new Int32Array(80);\n}\nSHA1.prototype.block=function(b,off){\n  var w=this.w,i;\n  for(i=0;i<16;i++)w[i]=(b[off+i*4]<<24)|(b[off+i*4+1]<<16)|(b[off+i*4+2]<<8)|b[off+i*4+3];\n  for(i=16;i<80;i++)w[i]=this._rot(w[i-3]^w[i-8]^w[i-14]^w[i-16],1);\n  var a=this.h[0],bb=this.h[1],c=this.h[2],d=this.h[3],e=this.h[4],t,f,k;\n  for(i=0;i<80;i++){\n    if(i<20){f=(bb&c)|((~bb)&d);k=0x5a827999;}\n    else if(i<40){f=bb^c^d;k=0x6ed9eba1;}\n    else if(i<60){f=(bb&c)|(bb&d)|(c&d);k=0x8f1bbcdc;}\n    else{f=bb^c^d;k=0xca62c1d6;}\n    t=(this._rot(a,5)+f+e+k+w[i])|0;\n    e=d;d=c;c=this._rot(bb,30);bb=a;a=t;\n  }\n  this.h[0]=(this.h[0]+a)|0;this.h[1]=(this.h[1]+bb)|0;this.h[2]=(this.h[2]+c)|0;\n  this.h[3]=(this.h[3]+d)|0;this.h[4]=(this.h[4]+e)|0;\n};\nSHA1.prototype._rot=function(x,n){return ((x<<n)|(x>>>(32-n)))|0;};\nSHA1.prototype.update=function(data){\n  var off=0,n=data.length;\n  this.lenLow=(this.lenLow+n)>>>0;if(this.lenLow<n>>>0)this.lenHigh=(this.lenHigh+1)>>>0;\n  if(this.bufLen){\n    var take=Math.min(n,64-this.bufLen);\n    this.buf.set(data.subarray(off,off+take),this.bufLen);\n    this.bufLen+=take;off+=take;n-=take;\n    if(this.bufLen===64){this.block(this.buf,0);this.bufLen=0;}\n  }\n  while(n>=64){\n    this.block(data,off);\n    off+=64;n-=64;\n  }\n  if(n){this.buf.set(data.subarray(off,off+n),0);this.bufLen=n;}\n  return this;\n};\nSHA1.prototype.digest=function(){\n  if(this.fin)return this.hex;\n  var bitLow=(this.lenLow<<3)>>>0;\n  var bitHigh=((this.lenHigh<<3)|(this.lenLow>>>29))>>>0;\n  /* 正确补零：剩 56 字节以上要跨一块，长度字段永远在最后 8 字节。\n     旧实现用 63-bufLen 少补了 64 字节，56~63 字节余数时哈希全错。 */\n  var bl=this.bufLen;\n  var tail=new Uint8Array(bl<56?64:128);\n  tail.set(this.buf.subarray(0,bl));\n  tail[bl]=0x80;\n  var p=tail.length-8;\n  tail[p++]=(bitHigh>>>24)&255;tail[p++]=(bitHigh>>>16)&255;tail[p++]=(bitHigh>>>8)&255;tail[p++]=bitHigh&255;\n  tail[p++]=(bitLow>>>24)&255;tail[p++]=(bitLow>>>16)&255;tail[p++]=(bitLow>>>8)&255;tail[p++]=bitLow&255;\n  this.block(tail,0);\n  if(tail.length===128)this.block(tail,64);\n  var s='';\n  for(var i=0;i<5;i++){var v=this.h[i]>>>0;s+=('00000000'+v.toString(16)).slice(-8);}\n  this.hex=s;this.fin=true;return s;\n};\n\nfunction decodeB64(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}\nvar E=null,oldF=null,newF=null,diffWrites=[],fr=new FileReaderSync();\nfunction vm(){return new Uint8Array(E.memory.buffer);}\nfunction readFrom(chunks,pos,dst,len){\n  var tmp=new Uint8Array(len),filled=new Uint8Array(len),i;\n  for(var k=0;k<chunks.length;k++){\n    var c=chunks[k];\n    if(c.pos+c.data.length<=pos)continue;\n    if(c.pos>=pos+len)break;\n    var s=Math.max(0,pos-c.pos),e=Math.min(c.data.length,pos+len-c.pos);\n    for(i=s;i<e;i++){tmp[i-s]=c.data[i];filled[i-s]=1;}\n  }\n  for(i=0;i<len;i++)if(!filled[i])return 0;\n  vm().set(tmp,dst);return 1;\n}\n/* 分块流式计算文件 SHA-1（不整份载入）*/\nfunction sha1File(file){\n  var h=new SHA1(),CHUNK=1<<20,pos=0;\n  while(pos<file.size){\n    var end=Math.min(file.size,pos+CHUNK);\n    var buf=fr.readAsArrayBuffer(file.slice(pos,end));\n    h.update(new Uint8Array(buf));\n    pos=end;\n  }\n  return h.digest();\n}\nfunction importsFor(){\n  return {env:{\n    hd_read_new:function(pos,dst,len){\n      pos=Number(pos);len=Number(len);\n      if(!newF||pos+len>newF.size)return 0;\n      var buf=fr.readAsArrayBuffer(newF.slice(pos,pos+len));\n      vm().set(new Uint8Array(buf),dst);return 1;\n    },\n    hd_read_old:function(pos,dst,len){\n      pos=Number(pos);len=Number(len);\n      if(!oldF||pos+len>oldF.size)return 0;\n      var buf=fr.readAsArrayBuffer(oldF.slice(pos,pos+len));\n      vm().set(new Uint8Array(buf),dst);return 1;\n    },\n    hd_write_diff:function(pos,src,len){\n      pos=Number(pos);len=Number(len);\n      diffWrites.push({pos:pos,data:new Uint8Array(vm().subarray(src,src+len))});return 1;\n    },\n    hd_read_diff:function(pos,dst,len){pos=Number(pos);len=Number(len);return readFrom(diffWrites,pos,dst,len);}\n  }};\n}\nonmessage=function(ev){\n  var d=ev.data;\n  try{\n    if(d.cmd==='gen'){\n      oldF=d.old;newF=d.new;diffWrites=[];\n      /* 先流式算新文件 SHA-1 */\n      var digest=sha1File(newF);\n      /* 空新文件：wasm 仍会写出 24 字节 diff 头，还原端会判「大小 0 却带 diff」而拒绝，这里直接给空 diff */\n      if(!newF.size){postMessage({cmd:'done',patch:new ArrayBuffer(0),digest:digest,mem:0});return;}\n      WebAssembly.instantiate(decodeB64(WASM_B64),importsFor()).then(function(r){\n        E=r.instance.exports;E.hd_set_heap(E.hd_heap_base());\n        if(!E.hd_diff_jsstream(BigInt(newF.size),BigInt(oldF.size),64))throw new Error('差分计算失败（可能是文件读取失败或内存不足）');\n        var total=0;for(var k=0;k<diffWrites.length;k++)total=Math.max(total,diffWrites[k].pos+diffWrites[k].data.length);\n        var raw=new Uint8Array(total);for(var k=0;k<diffWrites.length;k++)raw.set(diffWrites[k].data,diffWrites[k].pos);\n        postMessage({cmd:'done',patch:raw.buffer,digest:digest,mem:Math.round(E.memory.buffer.byteLength/1048576)});\n      }).catch(function(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});});\n    }\n  }catch(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});}\n};\n";
 var genWorkerUrl=null, genWorker=null;
 function getGenWorker(onMsg,onErr){
   /* Worker 源里只留 __WASM_B64__ 占位符，避免把同一份 82KB base64 存两遍 */
@@ -120,6 +122,7 @@ function bytesToHex(b){
   var s='';for(var i=0;i<b.length;i++)s+=('0'+b[i].toString(16)).slice(-2);return s;
 }
 function wrapPatch(raw,n,name,sha1){
+  if(n>0xFFFFFFFF)throw new Error('新文件超过 4 GiB：HDX3 补丁头只有 4 字节大小字段，无法生成');
   var nb=[];name=safeName(name);
   if(name)try{nb=new TextEncoder().encode(name);}catch(e){nb=[];}
   var sb=hexToBytes(sha1),hasSha=!!sb;
@@ -197,7 +200,7 @@ function makePatch(oldBytes,newBytes,name,sha1){
   return WebAssembly.instantiate(bytes,imports).then(function(r){
     hdExports=r.instance.exports;
     hdExports.hd_set_heap(hdExports.hd_heap_base());
-    hdExports.hd_diff_jsstream(BigInt(newBytes.length),BigInt(oldBytes.length),64);
+    if(!hdExports.hd_diff_jsstream(BigInt(newBytes.length),BigInt(oldBytes.length),64))throw new Error('差分计算失败（可能是文件读取失败或内存不足）');
     var total=0;for(var k=0;k<diffWrites.length;k++)total=Math.max(total,diffWrites[k].pos+diffWrites[k].data.length);
     var raw=new Uint8Array(total);for(var k=0;k<diffWrites.length;k++)raw.set(diffWrites[k].data,diffWrites[k].pos);
     return wrapPatch(raw,newBytes.length,name,sha1);
@@ -236,6 +239,15 @@ function getHd(){
 
 /* ============ 文件选择框：点击选择 + 拖入 ============ */
 var picked={genOld:null,genNew:null,appOld:null,appPatch:null};
+var genLocked=false;
+function lockGenPickers(on){
+  genLocked=on;
+  ['genOld','genNew'].forEach(function(id){
+    var b=$(id+'Box'),i=$(id);
+    if(b){if(on)b.classList.add('locked');else b.classList.remove('locked');}
+    if(i)i.disabled=on;
+  });
+}
 var PICK_HINT='点击选择，或拖入文件';
 function showPicked(id,file){
   var box=$(id+'Box'),name=$(id+'Name');
@@ -248,23 +260,27 @@ function setPicked(id,file){
   if(!file){var input=$(id);try{if(input)input.value='';}catch(e){}}
   showPicked(id,picked[id]);
 }
+function pickerLocked(id){return genLocked&&(id==='genOld'||id==='genNew');}
 function initPicker(id){
   var box=$(id+'Box'),input=$(id);
   if(!box||!input)return;
-  box.addEventListener('click',function(e){if(e.target!==input)input.click();});
+  box.addEventListener('click',function(e){if(pickerLocked(id))return;if(e.target!==input)input.click();});
   box.addEventListener('keydown',function(e){
+    if(pickerLocked(id))return;
     var k=e.key||e.keyCode;
     if(k==='Enter'||k===' '||k==='Spacebar'||k===13||k===32){e.preventDefault();input.click();}
   });
   input.addEventListener('change',function(){setPicked(id,input.files&&input.files[0]);});
-  box.addEventListener('dragenter',function(e){e.preventDefault();e.stopPropagation();box.className='picker over';});
+  box.addEventListener('dragenter',function(e){e.preventDefault();e.stopPropagation();if(pickerLocked(id))return;box.className='picker over';});
   box.addEventListener('dragover',function(e){
     e.preventDefault();e.stopPropagation();
+    if(pickerLocked(id))return;
     if(box.className.indexOf('over')<0)box.className=(picked[id]?'picker filled over':'picker over');
   });
-  box.addEventListener('dragleave',function(e){e.preventDefault();e.stopPropagation();showPicked(id,picked[id]);});
+  box.addEventListener('dragleave',function(e){e.preventDefault();e.stopPropagation();if(pickerLocked(id))return;showPicked(id,picked[id]);});
   box.addEventListener('drop',function(e){
     e.preventDefault();e.stopPropagation();
+    if(pickerLocked(id))return;
     var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
     if(f)setPicked(id,f);else showPicked(id,picked[id]);
   });
@@ -279,8 +295,8 @@ function setDownload(a,url,name,text){if(a.dataset.url)URL.revokeObjectURL(a.dat
 function setBusy(btn,busy,text){btn.disabled=busy;btn.textContent=busy?(text||'处理中…'):(btn.dataset.label||btn.textContent);}
 $('btnGen').dataset.label=$('btnGen').textContent;
 $('btnApply').dataset.label=$('btnApply').textContent;
-function finishGen(out,btn,patch,digest,note){
-  var oldF=picked.genOld,newF=picked.genNew;
+function finishGen(out,btn,patch,digest,note,oldF,newF){
+  oldF=oldF||picked.genOld;newF=newF||picked.genNew;
   var url=URL.createObjectURL(new Blob([patch],{type:'application/octet-stream'}));
   var base=safeName((oldF&&oldF.name)||''),patchName=base?safeName(base+'.hdiff'):'patch.hdiff';
   setDownload($('genDl'),url,patchName,'下载补丁 ('+fmtSize(patch.length)+')');
@@ -290,39 +306,41 @@ function finishGen(out,btn,patch,digest,note){
   var l=document.createElement('div');l.id='genDigest';l.className='digest';l.textContent='新文件 SHA-1: '+digest+'（已嵌入补丁，还原时自动校验）';
   var f=document.createElement('div');f.className='fname';f.textContent='文件名（已写入补丁）: '+(safeName(newF.name)||'newfile.bin');
   out.appendChild(h);out.appendChild(p);out.appendChild(l);out.appendChild(f);
+  lockGenPickers(false);
   setBusy(btn,false);
 }
 /* Worker 不可用（个别浏览器对 file:// 下的 Blob Worker 有限制）时回退主线程，补丁仍带内嵌 SHA-1 */
-function genFallback(out,btn){
-  var oldF=picked.genOld,newF=picked.genNew;
+function genFallback(out,btn,oldF,newF){
   out.textContent='正在计算新文件 SHA-1（兼容模式）…';
   return Promise.all([readFile(oldF),readFile(newF)]).then(function(arr){
     return sha1Hex(arr[1]).then(function(digest){
       out.textContent='正在生成补丁（兼容模式，未使用 Worker）…';
       return makePatch(arr[0],arr[1],newF.name,digest).then(function(patch){
-        finishGen(out,btn,patch,digest,'兼容模式：未使用 Worker');
+        finishGen(out,btn,patch,digest,'兼容模式：未使用 Worker',oldF,newF);
       });
     });
-  }).catch(function(e){out.innerHTML='<span class="err">失败：'+errText(e)+'</span>';setBusy(btn,false);});
+  }).catch(function(e){out.innerHTML='<span class="err">失败：'+errText(e)+'</span>';setBusy(btn,false);lockGenPickers(false);});
 }
 $('btnGen').onclick=function(){
   var btn=this,out=$('genOut'),oldF=picked.genOld,newF=picked.genNew;
   if(!oldF||!newF){out.innerHTML='<span class="err">请先选择旧文件和新文件。</span>';return;}
+  if(newF.size>0xFFFFFFFF){out.innerHTML='<span class="err">新文件超过 4 GiB：HDX3 补丁头只有 4 字节大小字段，无法生成。</span>';return;}
+  lockGenPickers(true);
   setBusy(btn,true,'正在处理…');
   var settled=false,w=null;
   function stop(){try{if(w)w.terminate();}catch(e){}}
-  function fallback(){if(settled)return;settled=true;stop();genFallback(out,btn);}
+  function fallback(){if(settled)return;settled=true;stop();genFallback(out,btn,oldF,newF);}
   if(!window.Worker||!window.Blob||!window.URL){fallback();return;}
   out.textContent='正在流式读取并计算新文件 SHA-1…';
   try{
     w=getGenWorker(function(ev){
       var d=ev.data;
       if(settled)return;
-      if(d.cmd==='error'){settled=true;stop();out.innerHTML='<span class="err">失败：'+errText(d.msg)+'</span>';setBusy(btn,false);return;}
+      if(d.cmd==='error'){settled=true;stop();out.innerHTML='<span class="err">失败：'+errText(d.msg)+'</span>';setBusy(btn,false);lockGenPickers(false);return;}
       if(d.cmd!=='done')return;
       settled=true;
-      try{finishGen(out,btn,wrapPatch(new Uint8Array(d.patch),newF.size,newF.name,d.digest),d.digest,'流式');}
-      catch(e){out.innerHTML='<span class="err">失败：'+errText(e)+'</span>';setBusy(btn,false);}
+      try{finishGen(out,btn,wrapPatch(new Uint8Array(d.patch),newF.size,newF.name,d.digest),d.digest,'流式',oldF,newF);}
+      catch(e){out.innerHTML='<span class="err">失败：'+errText(e)+'</span>';setBusy(btn,false);lockGenPickers(false);}
       stop();
     },function(){fallback();});
   }catch(e){fallback();return;}

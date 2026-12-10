@@ -360,6 +360,26 @@ test.describe('差分补丁器', () => {
     await expect(page.locator('#appOut .fname')).toHaveText('文件名: empty.txt');
   });
 
+  test('新文件超过 4 GiB：明确拒绝，不启动生成且按钮保持可用', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.goto(PAGE);
+
+    // HDX3 的新文件大小只有 4 字节；这里用假 File 覆盖 size，避免真的造 4 GiB 文件
+    await page.evaluate(() => {
+      window.picked.genOld = { name: 'old.bin', size: 1 };
+      window.picked.genNew = { name: 'big.bin', size: 4294967296 };
+    });
+    await page.locator('#btnGen').click();
+
+    await expect(page.locator('#genOut')).toContainText('新文件超过 4 GiB', { timeout: 5_000 });
+    await expect(page.locator('#btnGen')).toBeEnabled();
+    await expect(page.locator('#genDl')).toBeHidden();
+    await expect(page.locator('#genOldBox')).not.toHaveClass(/locked/);
+    expect(errors).toEqual([]);
+  });
+
   test('Worker 不可用时回退兼容模式，补丁仍带内嵌校验', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(window, 'Worker', { value: undefined, configurable: true });
