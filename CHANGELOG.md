@@ -4,6 +4,28 @@
 
 > 从 v1.2.1 起，所有页面共用一个版本号，发布标签必须与页面版本完全一致。发布包只包含 HTML 成品（保留子目录结构），不含 README、测试和 `21点游戏/bg.jpg`。
 
+## [1.20.0] - 2026-12-10
+
+### 性能 / 内存
+
+- **还原端改成 Worker 流式**：之前应用补丁要把旧文件、补丁、新文件整份读进主线程并拷进 wasm（`hd_patch_stream`），峰值约「旧文件 + 补丁 + 2 份新文件 + 32 MB」；现在旧文件通过 `hd_read_old` 随机读、补丁通过 `hd_read_diff` 顺序读、新文件通过新增的 `hd_write_new` 顺序写回 Worker，wasm 只保留 16 MB 工作区，主线程只读补丁前 256 字节外壳 + 接收一个 Blob 句柄，正常路径连主线程 wasm 实例都不再创建
+- **旧文件随机读用 HDiffPatch 自带缓存抹平**：`patch_onDiffInfo` 按旧文件大小分配 4～12 MB 缓存（旧文件 < 约 11.9 MB 整份缓存，更大的走 `_patch_step_cache_old` 按 256 KB step 缓存），把随机读压成最多约 128 KB 的块；20 MB 旧文件、少量修改实测 200 次旧读、单次最大约 131 KB，wasm 始终 16 MB
+- **输出分块成 Blob**：新文件按 4 MB 一块写进 Worker，块满就 `new Blob([chunk])` 并释放 chunk，最后拼成复合 Blob（只引用分块句柄，不再复制整份新文件）；SHA-1 在 Worker 里随输出流式计算，主线程不再需要整份 `Uint8Array` 走 Web Crypto
+- **新增 wasm 导出/导入**：导出 `hd_patch_jsstream(oldSize, patchSize, newSize, cacheBytes)`，新增第 5 个导入 `hd_write_new`；`hpatch_TStreamInput` 与 `hpatch_TStreamOutput` 的 read 函数指针类型不同，补丁读取单独包了一层 `s_read_patch`
+- **进度与回退**：还原时按百分比显示进度；Worker 不可用仍回退原内存版 `hd_patch_stream`（兼容模式），补丁格式、`HDX1` / `HDX2` / `HDX3` 兼容、自动校验和下载行为都不变
+
+### 变更
+
+- 全部 **13 个页面、11 个子项目**统一升级到 `v1.20.0`；其余 12 个页面只同步版本号
+- 差分补丁器页面约 107 KB（内嵌 wasm 从 58 KB 降到 52 KB，Base64 约 68 KB）
+
+### 测试
+
+- 新增 5 MB 大文件还原用例：走 Worker 流式、输出跨过 4 MB 分块边界，校验 wasm 保持 16 MB、下载字节与 SHA-1 一致、页面显示「流式还原」
+- 现有 200 KB 往返、空新文件、SHA-1 56 / 120 字节边界、HDX2 / HDX1 兼容、篡改哈希、Worker 回退兼容模式、非法补丁、旧文件大小不匹配全部保留
+- Node 侧额外验证（`.build/wasm/test-stream.js`）：流式还原与内存版输出逐字节一致；20 MB 相似文件 200 次旧读、12 MB 86 次、200 KB 1 次，wasm 均保持 16 MB；`.build/wasm/test-worker.js` 用假 File/FileReaderSync 跑 Worker 源码，覆盖多块输出、进度和错误分支
+- CI：**372 passed / 204 skipped / 0 failed**，桌面 Chrome、Pixel 5、iPhone 13 全绿
+
 ## [1.19.0] - 2026-12-10
 
 ### 性能 / 内存

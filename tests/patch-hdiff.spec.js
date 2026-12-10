@@ -207,6 +207,34 @@ test.describe('差分补丁器', () => {
     expect(errors).toEqual([]);
   });
 
+  test('大文件还原走 Worker 流式：wasm 保持 16MB，分块输出后 SHA-1 仍一致', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.goto(PAGE);
+
+    // 5 MB 文件：输出会跨过 Worker 的 4 MB 块，覆盖「分块 Blob + 复合 Blob」路径
+    const oldBytes = makeBytes(5 * 1024 * 1024, 101);
+    const newBytes = Buffer.from(oldBytes);
+    for (let k = 0; k < 600; k += 1) {
+      const at = (k * 104729 + 13) % (newBytes.length - 16);
+      newBytes[at] ^= 0xff;
+      newBytes[at + 7] ^= 0x5a;
+    }
+
+    const { bytes: patch } = await generate(page, oldBytes, newBytes, 'big-new.bin');
+    const restored = await apply(page, oldBytes, patch);
+    const digest = sha1(Buffer.from(newBytes));
+    expect(restored.bytes.length).toBe(newBytes.length);
+    expect(sha1(restored.bytes)).toBe(digest);
+
+    await expect(page.locator('#appOut')).toContainText('流式还原');
+    await expect(page.locator('#appOut')).toContainText('wasm 16 MB');
+    await expect(page.locator('#appOut')).toContainText('自动校验通过');
+    await expect(page.locator('#restoredDigest')).toHaveText(`还原后 SHA-1: ${digest}`);
+    expect(errors).toEqual([]);
+  });
+
   test('还原时用补丁里保存的新文件名，中文名也能保留', async ({ page }) => {
     await page.goto(PAGE);
 

@@ -2,7 +2,7 @@
 
 纯前端的差分补丁工具：选一个旧文件和新文件，生成只记录差别的补丁；把补丁和旧文件交给别人，就能还原出新文件。全部计算在浏览器里完成，文件不会上传。
 
-页面是单文件 [hdiffpatch-ultralow.html](差分补丁器/hdiffpatch-ultralow.html)（约 109 KB，含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
+页面是单文件 [hdiffpatch-ultralow.html](差分补丁器/hdiffpatch-ultralow.html)（约 107 KB，含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
 
 ## 功能
 
@@ -11,7 +11,8 @@
 - **两列文件框**：旧文件 / 新文件（应用区是旧文件 / 补丁）并排两列，点一下打开选择框，也可以直接把文件拖进对应的框
 - **应用补丁**：选旧文件 + 补丁 → 还原新文件；`HDX3` 自动校验，`HDX1` / `HDX2` 旧补丁仍可还原、可手填「预期 SHA-1」比对
 - **还原时带回文件名**：生成时把新文件名写进补丁（中文也可以），还原时清洗后还原成原名
-- **极低生成内存**：wasm 只做算法工作区（16 MB 起步），200 MB 文件的 wasm 峰值约 47 MB，主线程 JS 堆约 3 MB；补丁字节不再走「chunks → raw → 克隆 → wrap」4 份，Worker 预留外壳头、diff 直接写最终 buffer 并 transfer，峰值 2 份（chunks + 最终 buffer），稳定后只剩 1 份 Blob
+- **生成端极低内存**：wasm 只做算法工作区（16 MB 起步），200 MB 文件的 wasm 峰值约 47 MB，主线程 JS 堆约 3 MB；补丁字节不再走「chunks → raw → 克隆 → wrap」4 份，Worker 预留外壳头、diff 直接写最终 buffer 并 transfer，峰值 2 份（chunks + 最终 buffer），稳定后只剩 1 份 Blob
+- **还原端同样流式**：旧文件、补丁通过 wasm 导入回调按需读取，新文件由 `hd_write_new` 顺序交给 Worker，攒成 4 MB 一块的小 Blob 后拼成复合 Blob；wasm 只留 16 MB 工作区（旧文件整份或按 step 缓存），主线程只拿一个 Blob 句柄。200 MB 新文件的还原峰值约「新文件大小 + 16 MB」，不再需要「旧文件 + 补丁 + 新文件 + 32 MB」同时驻留
 - **本工具专用补丁格式**：`HDX3` / `HDX2` / `HDX1` 三代，还原端全部兼容
 - **生成期间文件框锁定**：开始生成后两个文件框暂时不能点选/拖入，结果按启动时捕获的文件命名，避免生成到一半换文件导致「补丁内容是 A/B、文件名却是 C/D」
 - **超限明确报错**：新文件超过 4 GiB 时直接提示，不生成大小字段被截断的坏补丁（`HDX3` 只存 4 字节新文件大小）
@@ -82,11 +83,11 @@
 - 下载用 `Blob` + `URL.createObjectURL` + `<a download>`，换文件时 `revokeObjectURL` 回收上一个 URL
 - 结果区用 `textContent` / `createElement` 拼装，不把用户输入拼进 `innerHTML`
 
-### 生成端：Worker 流式读取
+### 生成端与还原端：Worker 流式读取
 
 - 生成时把两个 `File` 交给 Worker，Worker 用 `FileReaderSync` 按 1 MB 分块读，不把整份文件搬进主线程
 - 补丁 diff 仍走 wasm 的 JS 回调流（`hd_read_new` / `hd_read_old` / `hd_write_diff` / `hd_read_diff` 四个导入函数），wasm 工作区 16 MB 起步
-- Worker 源内联成字符串、用 Blob URL 创建，页面还是单文件；wasm 的 Base64 只在主脚本存一份，创建 Worker 时用占位符注入，避免 82 KB 存两遍
+- Worker 源内联成字符串、用 Blob URL 创建，页面还是单文件；wasm 的 Base64 只在主脚本存一份，创建 Worker 时用占位符注入，避免约 68 KB 存两遍
 - `hd_diff_jsstream` 现在检查返回值：差分失败（读回调失败、内存不足等）立即报错，不再拿半截 `diffWrites` 拼一个“生成完成”的坏补丁
 - **补丁字节只保留 2 份**：主线程先算好外壳头长度 `headroom = 10 + 文件名 UTF-8 长度 + 20`，Worker 分配 `headroom + total`，把 `diffWrites` 直接落到 `headroom + pos`，不再先拼 `raw`；收尾 `postMessage(..., [out.buffer])` 把所有权转移给主线程，不产生结构化克隆的第三份；主线程只调用 `fillShell()` 写外壳头，不再 `wrapPatch` 整份复制。峰值是「chunks + 最终 buffer」2 份，转移后主线程是「buffer + Blob」2 份，稳定后只剩 1 份 Blob
 - 兼容模式（`makePatch`）同样预留 `headroom`，chunks 直接落到最终 buffer，省掉 `raw` 和 `wrapPatch` 两次复制；空新文件也返回 `headroom` 大小的 buffer，由主线程填外壳头
@@ -107,18 +108,17 @@ extern hpatch_BOOL js_read_old(hpatch_StreamPos_t pos, unsigned char* dst, hpatc
 
 再把 `js_read_old` 的地址赋给 `hpatch_TStreamInput.read`。这样 wasm 里只留算法工作区（16 MB 起步），旧文件和新文件都还躺在 JS 的 `Uint8Array` 里，需要哪块读哪块。
 
-已验证 clang 能正确生成 wasm import：解析 wasm 的 import section 能看到 4 个导入函数，模块名都是 `env`。
+已验证 clang 能正确生成 wasm import：解析 wasm 的 import section 能看到 5 个导入函数，模块名都是 `env`。
 
-### JS 回调（本 wasm 实际导入 4 个）
+### JS 回调（本 wasm 实际导入 5 个）
 
 | 回调 | 用途 |
 | --- | --- |
-| `hd_read_new` | 按 `pos/len` 从 JS 的 `newBytes` 读新文件 |
-| `hd_read_old` | 按 `pos/len` 从 JS 的 `oldBytes` 读旧文件 |
-| `hd_write_diff` | 把补丁块写到 JS 侧的收集数组 |
-| `hd_read_diff` | 从已写出的补丁块回读（生成端回退改写头部用） |
-| `hd_read_patch` | 从补丁块回读（应用端用；本 wasm 未导入，回调保留） |
-| `hd_write_new` | 还原输出（当前版本不启用，本 wasm 未导入） |
+| `hd_read_new` | 生成端：按 `pos/len` 从 JS 读取新文件（Worker 里是 `FileReaderSync`） |
+| `hd_read_old` | 生成端和还原端：按 `pos/len` 读旧文件；还原端是随机读，HDiffPatch 会先做整份 / step 缓存 |
+| `hd_write_diff` | 生成端：把补丁块写到 JS 侧的收集数组 |
+| `hd_read_diff` | 生成端回读（HDiffPatch 会回头改补丁头）；还原端：顺序读补丁文件 |
+| `hd_write_new` | 还原端：把新文件按顺序写回 JS，Worker 攒块成 Blob |
 
 读回调都要做边界检查：`pos + len > bytes.length` 直接返回 0（失败），不能读越界。
 
@@ -134,14 +134,21 @@ HDiffPatch 写补丁时不是一路往后追加，它会**回头改已经写过�
 
 当前实现是：每次写入记下 `{pos, data}`，回读时先按块填到一个临时数组，同时用另一个「已填充」标记数组记录哪些字节有了；只要有一个字节没被覆盖就返回失败，而不是返回部分数据。
 
-### 混合方案：生成端低内存，应用端仍用内存版
+### 还原端：流式 patch
 
-- 生成端：Worker 分块读 + JS 回调流，内存极低（200 MB 文件 wasm 峰值 47 MB）
-- 应用端：仍然把旧文件、补丁、输出一起放进 wasm，用内存版 `hd_patch_stream`
+生成端只用到 diff 流，还原端才是难点：HDiffPatch 的 patch 需要**随机读旧文件**，而且补丁本身也要顺序读。现在新增第 5 个导入 `hd_write_new` 和导出 `hd_patch_jsstream(oldSize, patchSize, newSize, cacheBytes)`，把三端都接成流：
 
-原因很直接：JS 回调版的 patch 端在调试时 `getSingleCompressedDiffInfo` 一直返回失败（`hd_read_patch` 只被调用一次就退出），当时没有定位到根因。工具的主要诉求是「生成补丁不要吃掉几个 G 内存」，而应用补丁通常发生在接收方、文件更小，所以先用已验证的内存版保证还原正确。
+- 旧文件：`hpatch_TStreamInput.read = js_read_old`，按 cover 随机读
+- 补丁：`hpatch_TStreamInput.read = js_read_patch`（`hpatch_TStreamInput` 和 `hpatch_TStreamOutput` 的 read 函数指针类型不同，必须单独包一层；之前调试失败就是这里只包了 `TStreamOutput` 版本）
+- 新文件：`hpatch_TStreamOutput.write = js_write_new`，顺序写回 JS
 
-这也是当前最大的已知限制：**应用补丁仍然需要 旧文件 + 补丁 + 新文件 + 32 MB 的内存**。
+**随机读的代价用 HDiffPatch 自带的旧数据缓存抹平**：`patch_onDiffInfo` 现在给 patch 分配 4 MB ~ 12 MB 的缓存（按旧文件大小自适应，旧文件 < 约 11.9 MB 时整份缓存）。小文件一次 `FileReaderSync` 读完整份旧文件；大文件走 `_patch_step_cache_old`，按 256 KB 的 step 缓存该段需要的旧数据，内部读块被限制在 `kMinSkipSpaceLen>>1`（约 128 KB）。20 MB 旧文件只改少量字节时，实测旧文件读取 200 次、单次最大约 131 KB，总读取量仍是一遍旧文件；不会退化成「每个 cover 一次同步读」。
+
+**输出分块**：`hd_write_new` 每次写进 4 MB 的 JS 块，块满就 `new Blob([chunk])` 并丢掉 chunk；全部写完后 `new Blob(parts)` 拼成复合 Blob。Chromium / WebKit 的复合 Blob 只引用各分块的 blob 句柄，不会再把整份新文件复制一遍；Worker 只 postMessage 这个 Blob，主线程拿到的是一个句柄，不需要再分配「新文件大小」的内存。
+
+**SHA-1 在 Worker 里随输出流式计算**：每写一块就 `SHA1.update()`，补丁应用完成时直接拿到摘要，与补丁里内嵌的 20 字节比对；主线程不再需要先拿完整 `Uint8Array` 再走 Web Crypto。
+
+**主线程只读补丁头**：正常路径主线程只读补丁前 256 字节解析外壳，然后把两个 `File` 和头信息交给 Worker；连 wasm 实例都不在主线程创建（以前 `getHd()` 会在主线程留一个 16 MB 起步的常驻实例）。只有 Worker 不可用时才回退到内存版 `hd_patch_stream`（兼容模式）。
 
 ### wasm 编译
 
@@ -170,13 +177,16 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 
 ```
 [wasm 线性内存] 16MB 起步，只有算法工作区
-[JS 堆] 旧文件 + 新文件 + 补丁块
+[Worker JS] 补丁块（chunks）+ 最终补丁 buffer
+[主线程 JS] 最终补丁 buffer（transfer 后）+ Blob
 ```
 
-应用端（内存版）：
+还原端（Worker 流式）：
 
 ```
-[wasm heap_base][旧文件][补丁][新文件输出][32MB 预留]
+[wasm 线性内存] 16MB 起步：算法工作区 + 旧文件缓存（≤12MB；小旧文件整份，大文件按 step）
+[Worker JS] 4MB 输出块 + 累计 Blob（≈新文件大小）+ 旧文件读取瞬时缓冲（整份缓存时最多约旧文件大小）
+[主线程 JS] 补丁头 256 字节 + 一个 Blob 句柄
 ```
 
 生成补丁的 wasm 内存峰值（MB）：
@@ -192,6 +202,17 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 生成耗时（200 MB）：HDiff 低内存版 9.1 s；本页 Worker 流式（含一遍 SHA-1）约 7.5 s，整份载入方案约 1.5 s——慢是省内存的代价。
 
 补丁大小（21 MB 结构化文件，改动约 10 KB）：HDiff 两个版本都是 **4.0 KB**（zstd 低内存版 2.7 KB）。
+
+还原端的 wasm 内存与旧文件读取次数（Node 里用 `hd_patch_jsstream` 跑出的数据；浏览器里读取走 `FileReaderSync`，次数比单次字节数更重要）：
+
+| 用例 | wasm 内存 | 旧文件读取次数 | 单次最大读 |
+| --- | ---: | ---: | ---: |
+| 200 KB，改 200 字节 | 16 MB | 1（整份缓存） | 200 KB |
+| 20 MB，改 200 处 | 16 MB | 200（step 缓存） | 约 131 KB |
+| 12 MB，改 120 处 | 16 MB | 86（step 缓存） | 约 189 KB |
+| 5 MB 随机 vs 随机 | 16 MB | 0（无 cover） | 0 |
+
+也就是说：还原时 wasm 内存固定 16 MB，不会再随文件大小线性增长；真正占内存的是输出的那一个 Blob（≈新文件大小）。
 
 ### 验证清单
 
@@ -227,6 +248,7 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 - 新文件超过 4 GiB：页面直接提示「新文件超过 4 GiB」，不启动生成、按钮保持可用、文件框不被锁定（用假 `File.size` 覆盖，不实际造 4 GiB 文件）
 - Worker 不可用：页面回退兼容模式（`window.Worker` 置空模拟），补丁仍是 `HDX3` 且自动校验通过
 - 非法补丁：提示「无法识别补丁格式」，按钮恢复可用，不抛未捕获异常
+- 5 MB 大文件还原：走 Worker 流式，输出跨过 4 MB 分块边界，wasm 保持 16 MB，下载字节和 SHA-1 一致，页面显示「流式还原」
 - 旧文件大小不匹配：提示「补丁应用失败」，不给出下载链接
 
 ## 已知限制
@@ -235,10 +257,12 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 - **新文件不能超过 4 GiB**：`HDX3` 的大小字段只有 4 字节，超过会直接报错，不会生成截断的坏补丁；生成期间两个文件框锁定，要换文件需等本次结束
 - **旧页面打不开新补丁**：v1.16.0 及更早的页面只认 `HDX1` / `HDX2`，遇到 `HDX3` 会提示「无法识别补丁格式」；还原方需要用本版或更新的页面
 - **SHA-1 只防损坏，不防伪造**：它能发现旧文件不匹配或补丁损坏，但补丁制作者可以同时改 diff 和哈希；不要把它当成来源签名
-- **兼容模式会失去内存优势**：Worker 不可用时回退主线程生成，整份新文件会读进主线程 JS 堆（功能不变，内存不再是「极低」）
-- **应用端内存高**：还原仍然把旧文件、补丁、新文件整份放进 wasm，内存约「旧文件 + 补丁 + 新文件 + 32 MB」；200 MB 旧文件需要几百 MB 空闲内存，32 位浏览器可能直接失败
+- **兼容模式会失去内存优势**：Worker 不可用时会回退主线程，生成会整份读新文件，还原会整份读旧文件 + 补丁并走内存版 patch；功能不变，内存不再是「极低」
+- **还原仍要留一份输出**：下载需要 Blob，浏览器里这仍是「新文件大小」的一份内存（Chromium 大 Blob 可能落到磁盘），页面无法把输出直接写到磁盘；所以 200 MB 新文件仍建议留出几百 MB 空闲内存
+- **旧文件读取有同步开销**：还原在 Worker 里用 `FileReaderSync` 随机读旧文件，大文件按 128 KB 块读（20 MB 约 200 次）。补丁碎片特别多、旧数据局部性差时会读更多次，耗时会上升，但 wasm 内存不变
+- **小旧文件会整份缓存**：旧文件小于约 11.9 MB 时，还原会在 wasm 缓存里放一整份旧文件（仍在 16 MB 初始内存内），峰值比「只缓存 step」高一份旧文件大小
+- **进度只能显示百分比**：还原在 Worker 里同步跑 patch，主线程只能收到进度消息，无法中途取消；页面不会卡死，但大文件需要等它跑完
 - **不校验旧文件内容（旧格式）**：HDiffPatch 只按大小使用旧文件；`HDX3` 能通过内嵌哈希发现「还原结果不对」，但 `HDX1` / `HDX2` 只能靠手填预期值发现
-- **还原时页面会挡住**：patch 是同步 wasm 调用，200 MB 级别几秒内无响应；生成已经移到 Worker，不再卡界面
 - **受浏览器 wasm 内存上限约束**：初始 16 MB、上限 2 GB，超大文件会在 `memory.grow` 处失败并给出「失败」提示
 - **Safari 会把文件名里的空格换成下划线**：iOS / macOS 的 WebKit 在下载时自己改名（`报告 v2.txt` → `报告_v2.txt`），页面显示的仍是原名，这不是补丁的问题
 - **文件名只做字符清洗**：补丁名沿用旧文件名再做一次清洗，超长时按 180 字节截断；名字安全不代表内容可信
@@ -254,7 +278,7 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 | Firefox | 89 | 按特性支持推算（wasm i64 + Web Crypto），**未实测**；CI 矩阵不含 Firefox |
 | Safari（桌面 / iOS） | 15 | 需要 wasm 的 i64 支持与 `crypto.subtle`；CI 用 Playwright WebKit 模拟 iPhone 13 跑通，真机大文件未实测 |
 
-页面需要 `WebAssembly`、`crypto.subtle.digest`、`Blob` / `URL.createObjectURL`、HTML5 拖放（`dragenter` / `dragover` / `drop`），生成端还需要 Worker + `FileReaderSync`（Worker 不可用时自动回退主线程，功能不受影响）；两列布局用 `flex: 1 1 0` + 子元素 `margin`，没有用 flex `gap`、`aspect-ratio`、`:has()`、`<dialog>` 这些会抬高门槛的特性。拖入时只读 `dataTransfer.files[0]`，不写 `input.files`，避免个别浏览器对 `FileList` 赋值的差异。
+页面需要 `WebAssembly`、`crypto.subtle.digest`、`Blob` / `URL.createObjectURL`、HTML5 拖放（`dragenter` / `dragover` / `drop`），生成端和还原端都需要 Worker + `FileReaderSync`（Worker 不可用时自动回退主线程，功能不受影响）；两列布局用 `flex: 1 1 0` + 子元素 `margin`，没有用 flex `gap`、`aspect-ratio`、`:has()`、`<dialog>` 这些会抬高门槛的特性。拖入时只读 `dataTransfer.files[0]`，不写 `input.files`，避免个别浏览器对 `FileList` 赋值的差异。
 
 ## 上游版本与发版校验
 
