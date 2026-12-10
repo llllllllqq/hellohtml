@@ -23,7 +23,7 @@
 
 - 新增 5 MB 大文件还原用例：走 Worker 流式、输出跨过 4 MB 分块边界，校验 wasm 保持 16 MB、下载字节与 SHA-1 一致、页面显示「流式还原」
 - 现有 200 KB 往返、空新文件、SHA-1 56 / 120 字节边界、HDX2 / HDX1 兼容、篡改哈希、Worker 回退兼容模式、非法补丁、旧文件大小不匹配全部保留
-- Node 侧额外验证（`.build/wasm/test-stream.js`）：流式还原与内存版输出逐字节一致；20 MB 相似文件 200 次旧读、12 MB 86 次、200 KB 1 次，wasm 均保持 16 MB；`.build/wasm/test-worker.js` 用假 File/FileReaderSync 跑 Worker 源码，覆盖多块输出、进度和错误分支
+- Node 侧额外验证（现已整理进 `差分补丁器/wasm-build/tests/`）：流式还原与内存版输出逐字节一致；20 MB 相似文件 200 次旧读、12 MB 86 次、200 KB 1 次，wasm 均保持 16 MB；`test-worker.js` 用假 File/FileReaderSync 跑 Worker 源码，覆盖多块输出、进度和错误分支
 - CI：**372 passed / 204 skipped / 0 failed**，桌面 Chrome、Pixel 5、iPhone 13 全绿
 
 ## [1.19.0] - 2026-12-10
