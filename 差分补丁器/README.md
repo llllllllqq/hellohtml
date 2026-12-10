@@ -280,6 +280,17 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 
 页面需要 `WebAssembly`、`crypto.subtle.digest`、`Blob` / `URL.createObjectURL`、HTML5 拖放（`dragenter` / `dragover` / `drop`），生成端和还原端都需要 Worker + `FileReaderSync`（Worker 不可用时自动回退主线程，功能不受影响）；两列布局用 `flex: 1 1 0` + 子元素 `margin`，没有用 flex `gap`、`aspect-ratio`、`:has()`、`<dialog>` 这些会抬高门槛的特性。拖入时只读 `dataTransfer.files[0]`，不写 `input.files`，避免个别浏览器对 `FileList` 赋值的差异。
 
+## 从源码重编译 wasm
+
+页面里的 wasm 不是从二进制反推的，源码、编译脚本和 Node 回归测试都在 [wasm-build/](wasm-build/)：
+
+- `prepare-upstream.sh`：按固定 URL + SHA-256 下载 HDiffPatch 5.1.3 源码，裁出编译需要的四个子目录，并把 `throw std::runtime_error(...)` 换成 `__builtin_trap()`（裸 wasm32 没有 C++ 异常）
+- `build.sh`：用 clang / wasm-ld 编译裸 `wasm32`；每个编译参数为什么这样写在 [wasm-build/README.md](wasm-build/README.md)
+- `verify.sh`：一键编译 + 检查页面内嵌 Base64 / Worker 源是否与本地构建一致 + 跑三个 Node 回归（生成端 diff 字节、还原端流式 patch 对照、Worker 多块输出/进度/错误分支）
+- `embed.js`：把新 wasm 和 `worker-src.js` 写回本页面
+
+当前产物是 52,089 字节的 `hdiffpatch-stripped.wasm`（SHA-256 `d1ece656…`），页面内嵌 Base64 解码后应与它逐字节一致；换 clang / wasm-ld 版本后字节会变，此时用 `verify.sh`（不带 `--strict`）验证行为等价，发版前再按同一工具链跑 `--strict`。`wasm-build/` 只是开发目录，不进发布包（release zip 只含 `*.html`）。
+
 ## 上游版本与发版校验
 
 页面内嵌的 wasm 对应上游 **HDiffPatch v5.1.3**，版本记录在 [upstream.json](差分补丁器/upstream.json)：
@@ -302,7 +313,7 @@ node scripts/upstream.js check
 注意：
 
 - 这是**发版硬校验**，不是定时任务：仓库两个月没有提交，也不会像 GitHub 定时工作流那样被自动停用；代价是平时不会有提醒，只有发版时才会拦
-- 它只回答「上游有没有新版」，不会自动重编译 wasm；重编译需要 C/C++ 工具链和那套手写 STL stub，是人工步骤
+- 它只回答「上游有没有新版」，不会自动重编译 wasm；重编译步骤见 [wasm-build/README.md](wasm-build/README.md)（仍需要 clang + 那套手写 STL stub，是人工步骤）
 - 校验要访问 `api.github.com`；CI 里用 `GITHUB_TOKEN`，本地未认证时每小时 60 次限额，够用
 
 升级到上游新版的步骤：

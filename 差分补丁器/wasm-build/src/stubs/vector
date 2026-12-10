@@ -1,0 +1,169 @@
+#pragma once
+#include <stddef.h>
+#include <stdlib.h>
+#include <new>
+#include <utility>
+
+namespace std {
+
+template<class T>
+class vector {
+public:
+    typedef T value_type;
+    typedef size_t size_type;
+    typedef T* iterator;
+    typedef const T* const_iterator;
+
+    vector():m_begin(0),m_end(0),m_cap(0) {}
+    explicit vector(size_type n):m_begin(0),m_end(0),m_cap(0){ resize(n); }
+    vector(size_type n,const T& v):m_begin(0),m_end(0),m_cap(0){ resize(n,v); }
+    template<class It>
+    vector(It first,It last):m_begin(0),m_end(0),m_cap(0){ insert(end(),first,last); }
+    vector(const vector& o):m_begin(0),m_end(0),m_cap(0){ insert(end(),o.begin(),o.end()); }
+    vector(vector&& o):m_begin(o.m_begin),m_end(o.m_end),m_cap(o.m_cap){ o.m_begin=o.m_end=o.m_cap=0; }
+    ~vector(){ clear(); if(m_begin) ::free(m_begin); }
+
+    vector& operator=(const vector& o){
+        if(this!=&o){ clear(); insert(end(),o.begin(),o.end()); }
+        return *this;
+    }
+    vector& operator=(vector&& o){
+        if(this!=&o){
+            clear(); if(m_begin) ::free(m_begin);
+            m_begin=o.m_begin; m_end=o.m_end; m_cap=o.m_cap;
+            o.m_begin=o.m_end=o.m_cap=0;
+        }
+        return *this;
+    }
+
+    iterator begin(){ return m_begin; }
+    iterator end(){ return m_end; }
+    const_iterator begin() const { return m_begin; }
+    const_iterator end() const { return m_end; }
+    size_type size() const { return (size_type)(m_end-m_begin); }
+    size_type capacity() const { return (size_type)(m_cap-m_begin); }
+    bool empty() const { return m_end==m_begin; }
+    T* data(){ return m_begin; }
+    const T* data() const { return m_begin; }
+    T& operator[](size_type i){ return m_begin[i]; }
+    const T& operator[](size_type i) const { return m_begin[i]; }
+    T& front(){ return *m_begin; }
+    const T& front() const { return *m_begin; }
+    T& back(){ return *(m_end-1); }
+    const T& back() const { return *(m_end-1); }
+
+    void clear(){
+        for(T* p=m_begin;p<m_end;++p) p->~T();
+        m_end=m_begin;
+    }
+
+    void reserve(size_type n){ if(n>capacity()) grow(n); }
+
+    void resize(size_type n){
+        if(n<size()){
+            for(T* p=m_begin+n;p<m_end;++p) p->~T();
+            m_end=m_begin+n;
+        }else if(n>size()){
+            if(n>capacity()) grow(n);
+            for(T* p=m_end;p<m_begin+n;++p) new(p) T();
+            m_end=m_begin+n;
+        }
+    }
+    void resize(size_type n,const T& v){
+        if(n<size()){
+            for(T* p=m_begin+n;p<m_end;++p) p->~T();
+            m_end=m_begin+n;
+        }else if(n>size()){
+            if(n>capacity()) grow(n);
+            for(T* p=m_end;p<m_begin+n;++p) new(p) T(v);
+            m_end=m_begin+n;
+        }
+    }
+
+    void push_back(const T& v){
+        if(m_end==m_cap) grow(size()+1);
+        new(m_end) T(v);
+        ++m_end;
+    }
+    void push_back(T&& v){
+        if(m_end==m_cap) grow(size()+1);
+        new(m_end) T(static_cast<T&&>(v));
+        ++m_end;
+    }
+    template<class... Args>
+    void emplace_back(Args&&... args){
+        if(m_end==m_cap) grow(size()+1);
+        new(m_end) T(static_cast<Args&&>(args)...);
+        ++m_end;
+    }
+    void pop_back(){ --m_end; m_end->~T(); }
+
+    iterator insert(iterator pos,const T& v){
+        size_type idx=(size_type)(pos-m_begin);
+        if(m_end==m_cap) grow(size()+1);
+        pos=m_begin+idx;
+        if(pos==m_end){
+            new(m_end) T(v); ++m_end; return pos;
+        }
+        new(m_end) T(*(m_end-1));
+        for(T* p=m_end-1;p>pos;--p) *p=*(p-1);
+        *pos=v; ++m_end;
+        return pos;
+    }
+
+    template<class It>
+    iterator insert(iterator pos,It first,It last){
+        size_type cnt=(size_type)(last-first);
+        if(cnt==0) return pos;
+        size_type idx=(size_type)(pos-m_begin);
+        T* tmp=(T*)::malloc(cnt*sizeof(T));
+        for(size_type i=0;i<cnt;++i) new(tmp+i) T(*(first+i));
+        if(size()+cnt>capacity()) grow(size()+cnt);
+        pos=m_begin+idx;
+        size_type old=size();
+        if(pos==m_end){
+            for(size_type i=0;i<cnt;++i) new(m_end+i) T(tmp[i]);
+            m_end+=cnt;
+        }else{
+            for(size_type i=old;i>idx;--i){
+                new(m_begin+i+cnt-1) T(*(m_begin+i-1));
+            }
+            for(size_type i=0;i<cnt;++i) m_begin[idx+i]=tmp[i];
+            m_end=m_begin+old+cnt;
+        }
+        for(size_type i=0;i<cnt;++i) tmp[i].~T();
+        ::free(tmp);
+        return m_begin+idx;
+    }
+
+    iterator erase(iterator pos){
+        for(T* p=pos;p+1<m_end;++p) *p=*(p+1);
+        --m_end; m_end->~T();
+        return pos;
+    }
+
+    void swap(vector& o){
+        T* b=m_begin; T* e=m_end; T* c=m_cap;
+        m_begin=o.m_begin; m_end=o.m_end; m_cap=o.m_cap;
+        o.m_begin=b; o.m_end=e; o.m_cap=c;
+    }
+
+private:
+    static T* alloc(size_type n){ return n? (T*)::malloc(n*sizeof(T)) : 0; }
+    void grow(size_type need){
+        size_type old=size();
+        size_type newcap=capacity()? capacity()*2 : 8;
+        if(newcap<need) newcap=need;
+        T* nb=alloc(newcap);
+        for(size_type i=0;i<old;++i) new(nb+i) T(*(m_begin+i));
+        for(T* p=m_begin;p<m_end;++p) p->~T();
+        if(m_begin) ::free(m_begin);
+        m_begin=nb; m_end=nb+old; m_cap=nb+newcap;
+    }
+
+    T* m_begin;
+    T* m_end;
+    T* m_cap;
+};
+
+}

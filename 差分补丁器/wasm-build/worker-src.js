@@ -1,0 +1,210 @@
+
+/* ===== Worker：流式生成补丁 + 流式还原，文件不整份进内存 ===== */
+var WASM_B64='__WASM_B64__';
+
+/* 增量 SHA-1（Worker 内流式计算，避免整份文件进内存）*/
+function SHA1(){
+  this.h=[0x67452301,0xefcdab89,0x98badcfe,0x10325476,0xc3d2e1f0];
+  this.buf=new Uint8Array(64);this.bufLen=0;this.lenLow=0;this.lenHigh=0;this.fin=false;this.w=new Int32Array(80);
+}
+SHA1.prototype.block=function(b,off){
+  var w=this.w,i;
+  for(i=0;i<16;i++)w[i]=(b[off+i*4]<<24)|(b[off+i*4+1]<<16)|(b[off+i*4+2]<<8)|b[off+i*4+3];
+  for(i=16;i<80;i++)w[i]=this._rot(w[i-3]^w[i-8]^w[i-14]^w[i-16],1);
+  var a=this.h[0],bb=this.h[1],c=this.h[2],d=this.h[3],e=this.h[4],t,f,k;
+  for(i=0;i<80;i++){
+    if(i<20){f=(bb&c)|((~bb)&d);k=0x5a827999;}
+    else if(i<40){f=bb^c^d;k=0x6ed9eba1;}
+    else if(i<60){f=(bb&c)|(bb&d)|(c&d);k=0x8f1bbcdc;}
+    else{f=bb^c^d;k=0xca62c1d6;}
+    t=(this._rot(a,5)+f+e+k+w[i])|0;
+    e=d;d=c;c=this._rot(bb,30);bb=a;a=t;
+  }
+  this.h[0]=(this.h[0]+a)|0;this.h[1]=(this.h[1]+bb)|0;this.h[2]=(this.h[2]+c)|0;
+  this.h[3]=(this.h[3]+d)|0;this.h[4]=(this.h[4]+e)|0;
+};
+SHA1.prototype._rot=function(x,n){return ((x<<n)|(x>>>(32-n)))|0;};
+SHA1.prototype.update=function(data){
+  var off=0,n=data.length;
+  this.lenLow=(this.lenLow+n)>>>0;if(this.lenLow<n>>>0)this.lenHigh=(this.lenHigh+1)>>>0;
+  if(this.bufLen){
+    var take=Math.min(n,64-this.bufLen);
+    this.buf.set(data.subarray(off,off+take),this.bufLen);
+    this.bufLen+=take;off+=take;n-=take;
+    if(this.bufLen===64){this.block(this.buf,0);this.bufLen=0;}
+  }
+  while(n>=64){
+    this.block(data,off);
+    off+=64;n-=64;
+  }
+  if(n){this.buf.set(data.subarray(off,off+n),0);this.bufLen=n;}
+  return this;
+};
+SHA1.prototype.digest=function(){
+  if(this.fin)return this.hex;
+  var bitLow=(this.lenLow<<3)>>>0;
+  var bitHigh=((this.lenHigh<<3)|(this.lenLow>>>29))>>>0;
+  /* 正确补零：剩 56 字节以上要跨一块，长度字段永远在最后 8 字节。
+     旧实现用 63-bufLen 少补了 64 字节，56~63 字节余数时哈希全错。 */
+  var bl=this.bufLen;
+  var tail=new Uint8Array(bl<56?64:128);
+  tail.set(this.buf.subarray(0,bl));
+  tail[bl]=0x80;
+  var p=tail.length-8;
+  tail[p++]=(bitHigh>>>24)&255;tail[p++]=(bitHigh>>>16)&255;tail[p++]=(bitHigh>>>8)&255;tail[p++]=bitHigh&255;
+  tail[p++]=(bitLow>>>24)&255;tail[p++]=(bitLow>>>16)&255;tail[p++]=(bitLow>>>8)&255;tail[p++]=bitLow&255;
+  this.block(tail,0);
+  if(tail.length===128)this.block(tail,64);
+  var s='';
+  for(var i=0;i<5;i++){var v=this.h[i]>>>0;s+=('00000000'+v.toString(16)).slice(-8);}
+  this.hex=s;this.fin=true;return s;
+};
+
+function decodeB64(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}
+
+/* ---------- 生成补丁：文件留在 JS，wasm 只拿算法工作区 ---------- */
+var E=null,oldF=null,newF=null,diffWrites=[],fr=new FileReaderSync();
+function vm(){return new Uint8Array(E.memory.buffer);}
+function readFrom(chunks,pos,dst,len){
+  var tmp=new Uint8Array(len),filled=new Uint8Array(len),i;
+  for(var k=0;k<chunks.length;k++){
+    var c=chunks[k];
+    if(c.pos+c.data.length<=pos)continue;
+    if(c.pos>=pos+len)break;
+    var s=Math.max(0,pos-c.pos),e=Math.min(c.data.length,pos+len-c.pos);
+    for(i=s;i<e;i++){tmp[i-s]=c.data[i];filled[i-s]=1;}
+  }
+  for(i=0;i<len;i++)if(!filled[i])return 0;
+  vm().set(tmp,dst);return 1;
+}
+/* 分块流式计算文件 SHA-1（不整份载入）*/
+function sha1File(file){
+  var h=new SHA1(),CHUNK=1<<20,pos=0;
+  while(pos<file.size){
+    var end=Math.min(file.size,pos+CHUNK);
+    var buf=fr.readAsArrayBuffer(file.slice(pos,end));
+    h.update(new Uint8Array(buf));
+    pos=end;
+  }
+  return h.digest();
+}
+function genImports(){
+  return {env:{
+    hd_read_new:function(pos,dst,len){
+      pos=Number(pos);len=Number(len);
+      if(!newF||pos+len>newF.size)return 0;
+      var buf=fr.readAsArrayBuffer(newF.slice(pos,pos+len));
+      vm().set(new Uint8Array(buf),dst);return 1;
+    },
+    hd_read_old:function(pos,dst,len){
+      pos=Number(pos);len=Number(len);
+      if(!oldF||pos+len>oldF.size)return 0;
+      var buf=fr.readAsArrayBuffer(oldF.slice(pos,pos+len));
+      vm().set(new Uint8Array(buf),dst);return 1;
+    },
+    hd_write_diff:function(pos,src,len){
+      pos=Number(pos);len=Number(len);
+      diffWrites.push({pos:pos,data:new Uint8Array(vm().subarray(src,src+len))});return 1;
+    },
+    hd_read_diff:function(pos,dst,len){pos=Number(pos);len=Number(len);return readFrom(diffWrites,pos,dst,len);},
+    hd_write_new:function(){return 0;}
+  }};
+}
+
+/* ---------- 流式还原：旧文件随机读、补丁顺序读、新文件顺序写给 JS ---------- */
+var patchF=null,patchOff=0,outSize=0,outParts=null,outBuf=null,outLen=0,outWrote=0,outSHA=null,lastProgress=0;
+var OUT_CHUNK=4<<20; // 4MB：每次 flushed 成一个小 Blob，最后拼成复合 Blob，避免再复制整份新文件
+function flushOut(){
+  if(!outLen)return;
+  outParts.push(new Blob([outBuf.subarray(0,outLen)]));
+  outBuf=null;outLen=0;
+}
+function applyReadOld(pos,dst,len){
+  pos=Number(pos);len=Number(len);
+  if(!oldF||pos<0||pos+len>oldF.size)return 0;
+  var buf=fr.readAsArrayBuffer(oldF.slice(pos,pos+len));
+  vm().set(new Uint8Array(buf),dst);return 1;
+}
+function applyReadPatch(pos,dst,len){
+  pos=Number(pos);len=Number(len);
+  var p=patchOff+pos;
+  if(!patchF||p<0||p+len>patchF.size)return 0;
+  var buf=fr.readAsArrayBuffer(patchF.slice(p,p+len));
+  vm().set(new Uint8Array(buf),dst);return 1;
+}
+function applyWriteNew(pos,src,len){
+  pos=Number(pos);len=Number(len);
+  if(pos!==outWrote||outWrote+len>outSize)return 0;
+  var view=vm();
+  outSHA.update(view.subarray(src,src+len));
+  var off=0;
+  while(off<len){
+    var n=Math.min(len-off,OUT_CHUNK-outLen);
+    if(!outBuf)outBuf=new Uint8Array(OUT_CHUNK);
+    outBuf.set(view.subarray(src+off,src+off+n),outLen);
+    outLen+=n;off+=n;
+    if(outLen===OUT_CHUNK)flushOut();
+  }
+  outWrote+=len;
+  var step=Math.max(4<<20,outSize>>5);
+  if(outWrote-lastProgress>=step||outWrote===outSize){
+    lastProgress=outWrote;
+    postMessage({cmd:'progress',pct:Math.floor(outWrote*100/outSize)});
+  }
+  return 1;
+}
+function applyImports(){
+  return {env:{
+    hd_read_new:function(){return 0;},
+    hd_read_old:applyReadOld,
+    hd_read_diff:applyReadPatch,
+    hd_write_diff:function(){return 0;},
+    hd_write_new:applyWriteNew
+  }};
+}
+
+onmessage=function(ev){
+  var d=ev.data;
+  try{
+    if(d.cmd==='gen'){
+      oldF=d.old;newF=d.new;diffWrites=[];
+      var headroom=Number(d.headroom)||0;
+      if(headroom<30)throw new Error('补丁头预留空间无效');
+      /* 先流式算新文件 SHA-1 */
+      var digest=sha1File(newF);
+      /* 空新文件：wasm 仍会写出 24 字节 diff 头，还原端会判「大小 0 却带 diff」而拒绝，这里直接给空 diff */
+      if(!newF.size){
+        var empty=new Uint8Array(headroom);
+        postMessage({cmd:'done',patch:empty.buffer,rawLen:0,digest:digest,mem:0},[empty.buffer]);
+        return;
+      }
+      WebAssembly.instantiate(decodeB64(WASM_B64),genImports()).then(function(r){
+        E=r.instance.exports;E.hd_set_heap(E.hd_heap_base());
+        if(!E.hd_diff_jsstream(BigInt(newF.size),BigInt(oldF.size),64))throw new Error('差分计算失败（可能是文件读取失败或内存不足）');
+        var total=0;for(var k=0;k<diffWrites.length;k++)total=Math.max(total,diffWrites[k].pos+diffWrites[k].data.length);
+        /* 补丁壳头的位置先空出来，diff 直接写在 headroom 之后；不再先拼 raw 再复制 */
+        var out=new Uint8Array(headroom+total);
+        for(var k=0;k<diffWrites.length;k++)out.set(diffWrites[k].data,headroom+diffWrites[k].pos);
+        diffWrites.length=0;
+        /* 所有权转移给主线程：不产生结构化克隆的额外一份 */
+        postMessage({cmd:'done',patch:out.buffer,rawLen:total,digest:digest,mem:Math.round(E.memory.buffer.byteLength/1048576)},[out.buffer]);
+      }).catch(function(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});});
+      return;
+    }
+    if(d.cmd==='apply'){
+      oldF=d.old;patchF=d.patch;patchOff=Number(d.off)||0;outSize=Number(d.size)||0;
+      outParts=[];outBuf=null;outLen=0;outWrote=0;outSHA=new SHA1();lastProgress=0;
+      if(!oldF||!patchF)throw new Error('文件无效');
+      WebAssembly.instantiate(decodeB64(WASM_B64),applyImports()).then(function(r){
+        E=r.instance.exports;E.hd_set_heap(E.hd_heap_base());
+        if(!E.hd_patch_jsstream(BigInt(oldF.size),BigInt(patchF.size-patchOff),BigInt(outSize),0))
+          throw new Error('补丁应用失败（旧文件不匹配或补丁损坏）');
+        if(outWrote!==outSize)throw new Error('合并结果大小与补丁头不一致');
+        flushOut();
+        var blob=outParts.length===1?outParts[0]:new Blob(outParts);
+        postMessage({cmd:'done',blob:blob,digest:outSHA.digest(),wrote:outWrote,mem:Math.round(E.memory.buffer.byteLength/1048576)});
+      }).catch(function(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});});
+      return;
+    }
+  }catch(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});}
+};

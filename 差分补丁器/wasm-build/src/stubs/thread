@@ -1,0 +1,2 @@
+#pragma once
+namespace std { class thread { public: thread(){} template<class F,class... A> explicit thread(F,A...){} void join(){} }; }

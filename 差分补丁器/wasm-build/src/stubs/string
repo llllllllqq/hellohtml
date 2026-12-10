@@ -1,0 +1,14 @@
+#pragma once
+#include <stddef.h>
+namespace std {
+class string {
+    const char* m_data;
+    size_t m_size;
+public:
+    string():m_data(""),m_size(0){}
+    string(const char* s):m_data(s?s:""),m_size(0){ while(m_data[m_size]) ++m_size; }
+    const char* c_str() const { return m_data; }
+    size_t size() const { return m_size; }
+    bool empty() const { return m_size==0; }
+};
+}

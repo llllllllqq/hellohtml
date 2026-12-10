@@ -1,0 +1,2 @@
+#pragma once
+namespace std { template<class T> struct atomic { T v; atomic():v(){ } T load() const { return v; } void store(T x){ v=x; } T fetch_or(T x){ T o=v; v=(T)(v|x); return o; } }; }

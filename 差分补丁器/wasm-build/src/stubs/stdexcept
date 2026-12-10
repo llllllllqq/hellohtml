@@ -1,0 +1,11 @@
+#pragma once
+namespace std {
+class runtime_error {
+public:
+    explicit runtime_error(const char*) {}
+};
+class exception {
+public:
+    virtual ~exception() {}
+};
+}

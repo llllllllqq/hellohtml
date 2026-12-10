@@ -1,0 +1,2 @@
+#pragma once
+namespace std { namespace execution { struct parallel_policy{}; static const parallel_policy par_unseq={}; } }
