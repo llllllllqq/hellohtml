@@ -2,7 +2,7 @@
 
 纯前端的差分补丁工具：选一个旧文件和新文件，生成只记录差别的补丁；把补丁和旧文件交给别人，就能还原出新文件。全部计算在浏览器里完成，文件不会上传。
 
-页面是单文件 [hdiffpatch-ultralow.html](差分补丁器/hdiffpatch-ultralow.html)（约 107 KB，含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
+页面是单文件 [hdiffpatch-ultralow.html](差分补丁器/hdiffpatch-ultralow.html)（约 109 KB，含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
 
 ## 功能
 
@@ -11,7 +11,7 @@
 - **两列文件框**：旧文件 / 新文件（应用区是旧文件 / 补丁）并排两列，点一下打开选择框，也可以直接把文件拖进对应的框
 - **应用补丁**：选旧文件 + 补丁 → 还原新文件；`HDX3` 自动校验，`HDX1` / `HDX2` 旧补丁仍可还原、可手填「预期 SHA-1」比对
 - **还原时带回文件名**：生成时把新文件名写进补丁（中文也可以），还原时清洗后还原成原名
-- **极低生成内存**：wasm 只做算法工作区（16 MB 起步），200 MB 文件的 wasm 峰值约 47 MB，主线程 JS 堆约 3 MB
+- **极低生成内存**：wasm 只做算法工作区（16 MB 起步），200 MB 文件的 wasm 峰值约 47 MB，主线程 JS 堆约 3 MB；补丁字节不再走「chunks → raw → 克隆 → wrap」4 份，Worker 预留外壳头、diff 直接写最终 buffer 并 transfer，峰值 2 份（chunks + 最终 buffer），稳定后只剩 1 份 Blob
 - **本工具专用补丁格式**：`HDX3` / `HDX2` / `HDX1` 三代，还原端全部兼容
 - **生成期间文件框锁定**：开始生成后两个文件框暂时不能点选/拖入，结果按启动时捕获的文件命名，避免生成到一半换文件导致「补丁内容是 A/B、文件名却是 C/D」
 - **超限明确报错**：新文件超过 4 GiB 时直接提示，不生成大小字段被截断的坏补丁（`HDX3` 只存 4 字节新文件大小）
@@ -88,6 +88,8 @@
 - 补丁 diff 仍走 wasm 的 JS 回调流（`hd_read_new` / `hd_read_old` / `hd_write_diff` / `hd_read_diff` 四个导入函数），wasm 工作区 16 MB 起步
 - Worker 源内联成字符串、用 Blob URL 创建，页面还是单文件；wasm 的 Base64 只在主脚本存一份，创建 Worker 时用占位符注入，避免 82 KB 存两遍
 - `hd_diff_jsstream` 现在检查返回值：差分失败（读回调失败、内存不足等）立即报错，不再拿半截 `diffWrites` 拼一个“生成完成”的坏补丁
+- **补丁字节只保留 2 份**：主线程先算好外壳头长度 `headroom = 10 + 文件名 UTF-8 长度 + 20`，Worker 分配 `headroom + total`，把 `diffWrites` 直接落到 `headroom + pos`，不再先拼 `raw`；收尾 `postMessage(..., [out.buffer])` 把所有权转移给主线程，不产生结构化克隆的第三份；主线程只调用 `fillShell()` 写外壳头，不再 `wrapPatch` 整份复制。峰值是「chunks + 最终 buffer」2 份，转移后主线程是「buffer + Blob」2 份，稳定后只剩 1 份 Blob
+- 兼容模式（`makePatch`）同样预留 `headroom`，chunks 直接落到最终 buffer，省掉 `raw` 和 `wrapPatch` 两次复制；空新文件也返回 `headroom` 大小的 buffer，由主线程填外壳头
 - 生成开始后锁定两个生成文件框（点击、键盘、拖入都忽略），`finishGen` 使用点击时捕获的 `oldF` / `newF`，中途换文件不会影响补丁内容和命名
 - Worker 不可用（个别浏览器对 `file://` 下的 Blob Worker 有限制）时自动回退主线程生成，补丁仍带内嵌 SHA-1，页面标注「兼容模式」
 - 代价：文件被读两遍（SHA-1 一遍、diff 一遍），200 MB 约 7.5 s；整份载入方案约 1.5 s

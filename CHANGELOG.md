@@ -4,6 +4,25 @@
 
 > 从 v1.2.1 起，所有页面共用一个版本号，发布标签必须与页面版本完全一致。发布包只包含 HTML 成品（保留子目录结构），不含 README、测试和 `21点游戏/bg.jpg`。
 
+## [1.19.0] - 2026-12-10
+
+### 性能 / 内存
+
+- **生成端补丁字节从 4 份降到 2 份峰值**：之前 Worker 里 `diffWrites` 一份、拼出的 `raw` 一份、`postMessage` 结构化克隆一份、主线程 `wrapPatch` 再一份，最后 Blob 还一份；现在主线程先算好外壳头长度 `headroom = 10 + 文件名 UTF-8 长度 + 20`，Worker 分配 `headroom + total` 并把 `diffWrites` 直接落到 `headroom + pos`，不再生成 `raw`；收尾 `postMessage({...}, [out.buffer])` 把所有权转移给主线程，不再克隆；主线程只调用 `fillShell()` 写外壳头，不再 `wrapPatch` 整份复制
+- **峰值 2 份、稳定 1 份**：Worker 内是「chunks + 最终 buffer」，转移后主线程是「buffer + Blob」，`Blob` 构造只复制一次；稳定后只剩 1 份 Blob。补丁格式和字节完全不变，还原端、SHA-1 校验逻辑都没动
+- **兼容模式同样处理**：`makePatch` 预留 `headroom`，chunks 直接落到最终 buffer，省掉 `raw` + `wrapPatch` 两次复制；空新文件也返回 `headroom` 大小的 buffer，由主线程填外壳头
+- **兜底防错**：`fillShell()` 检查缓冲区长度，主线程校验 `shell === headroom` 且 `buf.length === headroom + rawLen`；`diffWrites` 复制完立即清空，让 chunks 尽早可回收
+
+### 变更
+
+- 全部 **13 个页面、11 个子项目**统一升级到 `v1.19.0`；其余 12 个页面只同步版本号
+- 差分补丁器页面约 109 KB
+
+### 测试
+
+- 回归：现有 200 KB 往返、空新文件、SHA-1 56 / 120 字节边界、HDX2 / HDX1 兼容、篡改哈希、Worker 回退兼容模式全部保留；补丁字节与 v1.18.0 完全一致
+- CI：**369 passed / 204 skipped / 0 failed**，桌面 Chrome、Pixel 5、iPhone 13 全绿
+
 ## [1.18.0] - 2026-12-10
 
 ### 修复
