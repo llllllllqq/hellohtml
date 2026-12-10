@@ -46,9 +46,9 @@ summary{cursor:pointer;color:#1558b0}
 </style>
 </head>
 <body>
-<h1>HDiffPatch 差分补丁 <span class="ver">v1.16.0</span></h1>
-<p class="tagline">极低内存版：生成补丁时新旧文件都留在浏览器侧，WebAssembly 工作区只需要约 16MB。</p>
-<p><small>纯本地运行，文件不会上传。内置 HDiffPatch 5.1.3。补丁是本工具专用格式，需要用本工具还原；校验使用浏览器内置 SHA-1。</small></p>
+<h1>HDiffPatch 差分补丁 <span class="ver">v1.17.0</span></h1>
+<p class="tagline">极低内存版（流式）：生成补丁时用 Worker 按需读取文件，不再把整份文件载入主线程内存，WebAssembly 工作区只需要约 16MB。</p>
+<p><small>纯本地运行，文件不会上传。内置 HDiffPatch 5.1.3。补丁是本工具专用格式（HDX3），需要用本工具还原；生成时把新文件 SHA-1 嵌入补丁，还原后自动校验，无需手动比对。</small></p>
 
 <h2>1. 生成补丁</h2>
 <div class="pickers">
@@ -79,11 +79,24 @@ summary{cursor:pointer;color:#1558b0}
     <input id="appPatch" type="file" class="pk-input" tabindex="-1" aria-hidden="true">
   </div>
 </div>
-<div class="row"><label>预期新文件 SHA-1（可选，用于比对）</label><input id="appExpect" type="text" placeholder="粘贴生成时得到的 SHA-1"></div>
-<div class="row"><button id="btnApply">合并出新文件并计算 SHA-1</button> <a id="appDl" style="display:none"></a></div>
+<div class="row"><label>预期新文件 SHA-1（可选，仅旧版 HDX1 / HDX2 补丁使用）</label><input id="appExpect" type="text" placeholder="旧版补丁才需要粘贴"></div>
+<div class="row"><button id="btnApply">合并出新文件并自动校验 SHA-1</button> <a id="appDl" style="display:none"></a></div>
 <div class="out" id="appOut">结果会显示在这里。</div>
 
 <script>
+
+/* ===== 流式 Worker（生成补丁用）：内联脚本，避免单文件依赖外部 worker 文件 ===== */
+var WORKER_SRC = "\n/* ===== Worker：流式生成补丁，文件不整份进内存 ===== */\nvar WASM_B64='__WASM_B64__';\n\n/* 增量 SHA-1（Worker 内流式计算，避免整份文件进内存）*/\nfunction SHA1(){\n  this.h=[0x67452301,0xefcdab89,0x98badcfe,0x10325476,0xc3d2e1f0];\n  this.buf=new Uint8Array(64);this.bufLen=0;this.lenLow=0;this.lenHigh=0;this.fin=false;this.w=new Int32Array(80);\n}\nSHA1.prototype.block=function(b){\n  var w=this.w,i;\n  for(i=0;i<16;i++)w[i]=(b[i*4]<<24)|(b[i*4+1]<<16)|(b[i*4+2]<<8)|b[i*4+3];\n  for(i=16;i<80;i++)w[i]=this._rot(w[i-3]^w[i-8]^w[i-14]^w[i-16],1);\n  var a=this.h[0],bb=this.h[1],c=this.h[2],d=this.h[3],e=this.h[4],t,f,k;\n  for(i=0;i<80;i++){\n    if(i<20){f=(bb&c)|((~bb)&d);k=0x5a827999;}\n    else if(i<40){f=bb^c^d;k=0x6ed9eba1;}\n    else if(i<60){f=(bb&c)|(bb&d)|(c&d);k=0x8f1bbcdc;}\n    else{f=bb^c^d;k=0xca62c1d6;}\n    t=(this._rot(a,5)+f+e+k+w[i])|0;\n    e=d;d=c;c=this._rot(bb,30);bb=a;a=t;\n  }\n  this.h[0]=(this.h[0]+a)|0;this.h[1]=(this.h[1]+bb)|0;this.h[2]=(this.h[2]+c)|0;\n  this.h[3]=(this.h[3]+d)|0;this.h[4]=(this.h[4]+e)|0;\n};\nSHA1.prototype._rot=function(x,n){return ((x<<n)|(x>>>(32-n)))|0;};\nSHA1.prototype.update=function(data){\n  var off=0,n=data.length;\n  this.lenLow=(this.lenLow+n)>>>0;if(this.lenLow<n>>>0)this.lenHigh=(this.lenHigh+1)>>>0;\n  while(n>0){\n    var take=Math.min(n,64-this.bufLen),i;\n    for(i=0;i<take;i++)this.buf[this.bufLen+i]=data[off+i];\n    this.bufLen+=take;off+=take;n-=take;\n    if(this.bufLen===64){this.block(this.buf);this.bufLen=0;}\n  }\n  return this;\n};\nSHA1.prototype.digest=function(){\n  if(this.fin)return this.hex;\n  var bitLow=(this.lenLow<<3)>>>0;\n  var bitHigh=((this.lenHigh<<3)|(this.lenLow>>>29))>>>0;\n  /* 正确补零：剩 56 字节以上要跨一块，长度字段永远在最后 8 字节。\n     旧实现用 63-bufLen 少补了 64 字节，56~63 字节余数时哈希全错。 */\n  var bl=this.bufLen;\n  var tail=new Uint8Array(bl<56?64:128);\n  tail.set(this.buf.subarray(0,bl));\n  tail[bl]=0x80;\n  var p=tail.length-8;\n  tail[p++]=(bitHigh>>>24)&255;tail[p++]=(bitHigh>>>16)&255;tail[p++]=(bitHigh>>>8)&255;tail[p++]=bitHigh&255;\n  tail[p++]=(bitLow>>>24)&255;tail[p++]=(bitLow>>>16)&255;tail[p++]=(bitLow>>>8)&255;tail[p++]=bitLow&255;\n  this.block(tail.subarray(0,64));\n  if(tail.length===128)this.block(tail.subarray(64,128));\n  var s='';\n  for(var i=0;i<5;i++){var v=this.h[i]>>>0;s+=('00000000'+v.toString(16)).slice(-8);}\n  this.hex=s;this.fin=true;return s;\n};\n\nfunction decodeB64(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}\nvar E=null,oldF=null,newF=null,diffWrites=[],fr=new FileReaderSync();\nfunction vm(){return new Uint8Array(E.memory.buffer);}\nfunction readFrom(chunks,pos,dst,len){\n  var tmp=new Uint8Array(len),filled=new Uint8Array(len),i;\n  for(var k=0;k<chunks.length;k++){\n    var c=chunks[k];\n    if(c.pos+c.data.length<=pos)continue;\n    if(c.pos>=pos+len)break;\n    var s=Math.max(0,pos-c.pos),e=Math.min(c.data.length,pos+len-c.pos);\n    for(i=s;i<e;i++){tmp[i-s]=c.data[i];filled[i-s]=1;}\n  }\n  for(i=0;i<len;i++)if(!filled[i])return 0;\n  vm().set(tmp,dst);return 1;\n}\n/* 分块流式计算文件 SHA-1（不整份载入）*/\nfunction sha1File(file){\n  var h=new SHA1(),CHUNK=1<<20,pos=0;\n  while(pos<file.size){\n    var end=Math.min(file.size,pos+CHUNK);\n    var buf=fr.readAsArrayBuffer(file.slice(pos,end));\n    h.update(new Uint8Array(buf));\n    pos=end;\n  }\n  return h.digest();\n}\nfunction importsFor(){\n  return {env:{\n    hd_read_new:function(pos,dst,len){\n      pos=Number(pos);len=Number(len);\n      if(!newF||pos+len>newF.size)return 0;\n      var buf=fr.readAsArrayBuffer(newF.slice(pos,pos+len));\n      vm().set(new Uint8Array(buf),dst);return 1;\n    },\n    hd_read_old:function(pos,dst,len){\n      pos=Number(pos);len=Number(len);\n      if(!oldF||pos+len>oldF.size)return 0;\n      var buf=fr.readAsArrayBuffer(oldF.slice(pos,pos+len));\n      vm().set(new Uint8Array(buf),dst);return 1;\n    },\n    hd_write_diff:function(pos,src,len){\n      pos=Number(pos);len=Number(len);\n      diffWrites.push({pos:pos,data:new Uint8Array(vm().subarray(src,src+len))});return 1;\n    },\n    hd_read_diff:function(pos,dst,len){pos=Number(pos);len=Number(len);return readFrom(diffWrites,pos,dst,len);}\n  }};\n}\nonmessage=function(ev){\n  var d=ev.data;\n  try{\n    if(d.cmd==='gen'){\n      oldF=d.old;newF=d.new;diffWrites=[];\n      /* 先流式算新文件 SHA-1 */\n      var digest=sha1File(newF);\n      /* 空新文件：wasm 仍会写出 24 字节 diff 头，还原端会判「大小 0 却带 diff」而拒绝，这里直接给空 diff */\n      if(!newF.size){postMessage({cmd:'done',patch:new ArrayBuffer(0),digest:digest,mem:0});return;}\n      WebAssembly.instantiate(decodeB64(WASM_B64),importsFor()).then(function(r){\n        E=r.instance.exports;E.hd_set_heap(E.hd_heap_base());\n        E.hd_diff_jsstream(BigInt(newF.size),BigInt(oldF.size),64);\n        var total=0;for(var k=0;k<diffWrites.length;k++)total=Math.max(total,diffWrites[k].pos+diffWrites[k].data.length);\n        var raw=new Uint8Array(total);for(var k=0;k<diffWrites.length;k++)raw.set(diffWrites[k].data,diffWrites[k].pos);\n        postMessage({cmd:'done',patch:raw.buffer,digest:digest,mem:Math.round(E.memory.buffer.byteLength/1048576)});\n      }).catch(function(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});});\n    }\n  }catch(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});}\n};\n";
+var genWorkerUrl=null, genWorker=null;
+function getGenWorker(onMsg,onErr){
+  /* Worker 源里只留 __WASM_B64__ 占位符，避免把同一份 82KB base64 存两遍 */
+  if(!genWorkerUrl)genWorkerUrl=URL.createObjectURL(new Blob([WORKER_SRC.replace('__WASM_B64__',function(){return WASM_B64;})],{type:'application/javascript'}));
+  var w=new Worker(genWorkerUrl);
+  w.onmessage=onMsg;
+  if(onErr)w.onerror=function(e){onErr(e);};
+  return w;
+}
+
 /* ============ 基础工具 ============ */
 function $(id){return document.getElementById(id);}
 function fmtSize(n){if(n<1024)return n+' B';if(n<1048576)return(n/1024).toFixed(1)+' KB';if(n<1073741824)return(n/1048576).toFixed(2)+' MB';return(n/1073741824).toFixed(2)+' GB';}
@@ -92,25 +105,47 @@ function errText(e){return(e&&e.message)?e.message:String(e);}
 function align16(n){return(n+15)&~15;}
 function sha1Hex(bytes){if(!window.crypto||!crypto.subtle)return Promise.reject(new Error('不支持 Web Crypto SHA-1'));return crypto.subtle.digest('SHA-1',bytes).then(ab=>{var v=new Uint8Array(ab),s='';for(var i=0;i<v.length;i++)s+=('0'+v[i].toString(16)).slice(-2);return s;});}
 
-/* 补丁外壳：HDX2 = magic + 4字节新文件大小 + 2字节文件名长度 + 文件名(UTF-8) + diff
-   同时兼容旧版 HDX1（没有文件名，还原成 newfile.bin）。 */
-function wrapPatch(raw,n,name){
+/* 补丁外壳：
+   HDX3 = "HDX3" + 4字节新文件大小 + 2字节文件名长度 + 文件名(UTF-8) + 20字节新文件 SHA-1 + diff
+   HDX2 = "HDX2" + 4字节新文件大小 + 2字节文件名长度 + 文件名(UTF-8) + diff（旧版，无内嵌校验值）
+   HDX1 = "HDX1" + 4字节新文件大小 + diff（更早，无文件名、无校验值）
+   还原端三种都兼容；只有 HDX3 能在还原时自动校验。 */
+function hexToBytes(hex){
+  if(typeof hex!=='string'||!/^[0-9a-fA-F]{40}$/.test(hex))return null;
+  var b=new Uint8Array(20);
+  for(var i=0;i<20;i++)b[i]=parseInt(hex.substr(i*2,2),16);
+  return b;
+}
+function bytesToHex(b){
+  var s='';for(var i=0;i<b.length;i++)s+=('0'+b[i].toString(16)).slice(-2);return s;
+}
+function wrapPatch(raw,n,name,sha1){
   var nb=[];name=safeName(name);
   if(name)try{nb=new TextEncoder().encode(name);}catch(e){nb=[];}
-  var o=new Uint8Array(10+nb.length+raw.length);
-  o[0]=72;o[1]=68;o[2]=88;o[3]=50;o[4]=n&255;o[5]=(n>>>8)&255;o[6]=(n>>>16)&255;o[7]=(n>>>24)&255;
-  o[8]=nb.length&255;o[9]=(nb.length>>>8)&255;o.set(nb,10);o.set(raw,10+nb.length);return o;
+  var sb=hexToBytes(sha1),hasSha=!!sb;
+  var o=new Uint8Array(10+nb.length+(hasSha?20:0)+raw.length);
+  o[0]=72;o[1]=68;o[2]=88;o[3]=hasSha?51:50;
+  o[4]=n&255;o[5]=(n>>>8)&255;o[6]=(n>>>16)&255;o[7]=(n>>>24)&255;
+  o[8]=nb.length&255;o[9]=(nb.length>>>8)&255;o.set(nb,10);
+  var off=10+nb.length;
+  if(hasSha){o.set(sb,off);off+=20;}
+  o.set(raw,off);return o;
 }
 function unwrapPatch(p){
   if(p.length<8||p[0]!==72||p[1]!==68||p[2]!==88)return null;
   var size=(p[4]|(p[5]<<8)|(p[6]<<16)|(p[7]<<24))>>>0;
-  if(p[3]===49)return{size:size,name:'',raw:p.subarray(8)};
-  if(p[3]!==50||p.length<10)return null;
+  if(p[3]===49)return{size:size,name:'',raw:p.subarray(8),sha1:null};
+  if((p[3]!==50&&p[3]!==51)||p.length<10)return null;
   var len=p[8]|(p[9]<<8);
   if(10+len>p.length)return null;
   var name='';
   try{name=new TextDecoder('utf-8').decode(p.subarray(10,10+len));}catch(e){name='';}
-  return{size:size,name:safeName(name),raw:p.subarray(10+len)};
+  var off=10+len,sha1=null;
+  if(p[3]===51){
+    if(off+20>p.length)return null;
+    sha1=bytesToHex(p.subarray(off,off+20));off+=20;
+  }
+  return{size:size,name:safeName(name),raw:p.subarray(off),sha1:sha1};
 }
 /* 文件名来自补丁，分享者可以伪造：生成时清洗一次，还原时再清洗一次。规则见子项目 README。 */
 function safeName(raw){
@@ -135,8 +170,8 @@ var hdExports=null,hdPromise=null;
 function decodeB64(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}
 
 /* 生成补丁：文件全留 JS 侧，通过回调喂给 wasm，wasm 只需 16MB 工作区 */
-function makePatch(oldBytes,newBytes,name){
-  if(!newBytes.length)return Promise.resolve(wrapPatch(new Uint8Array(0),0,name));
+function makePatch(oldBytes,newBytes,name,sha1){
+  if(!newBytes.length)return Promise.resolve(wrapPatch(new Uint8Array(0),0,name,sha1));
   var diffWrites=[];
   function readFrom(chunks,pos,dst,len){
     var m=new Uint8Array(hdExports.memory.buffer),tmp=new Uint8Array(len),filled=new Uint8Array(len),i;
@@ -165,7 +200,7 @@ function makePatch(oldBytes,newBytes,name){
     hdExports.hd_diff_jsstream(BigInt(newBytes.length),BigInt(oldBytes.length),64);
     var total=0;for(var k=0;k<diffWrites.length;k++)total=Math.max(total,diffWrites[k].pos+diffWrites[k].data.length);
     var raw=new Uint8Array(total);for(var k=0;k<diffWrites.length;k++)raw.set(diffWrites[k].data,diffWrites[k].pos);
-    return wrapPatch(raw,newBytes.length,name);
+    return wrapPatch(raw,newBytes.length,name,sha1);
   });
 }
 /* 应用补丁：用内存版 patch（已验证），old+patch+输出放 wasm */
@@ -173,7 +208,8 @@ function applyPatch(oldBytes,patchBytes){
   var u=unwrapPatch(patchBytes);
   if(!u)return Promise.reject(new Error('无法识别补丁格式（不是本工具生成的补丁）'));
   var newSize=u.size,raw=u.raw;
-  if(!newSize)return raw.length?Promise.reject(new Error('补丁数据损坏：声明的新文件大小为 0，却带有 diff 数据')):Promise.resolve({bytes:new Uint8Array(0),name:u.name});
+  /* 声明新文件大小为 0 时输出必然是空文件：忽略 diff 字节，兼容旧版把 24 字节头也写进补丁的情况 */
+  if(!newSize)return Promise.resolve({bytes:new Uint8Array(0),name:u.name,sha1:u.sha1});
   return getHd().then(function(e){
     var H=e.hd_heap_base(),dp=align16(H+oldBytes.length),op=align16(dp+raw.length);
     var cur=e.memory.buffer.byteLength;
@@ -183,7 +219,7 @@ function applyPatch(oldBytes,patchBytes){
     e.hd_set_heap(align16(op+newSize+1024));
     var ol=e.hd_patch_stream(op,newSize,H,oldBytes.length,dp,raw.length);
     if(!ol)throw new Error('补丁应用失败（旧文件不匹配或补丁损坏）');
-    return {bytes:new Uint8Array(e.memory.buffer.slice(op,op+ol)),name:u.name};
+    return {bytes:new Uint8Array(e.memory.buffer.slice(op,op+ol)),name:u.name,sha1:u.sha1};
   });
 }
 function getHd(){
@@ -243,27 +279,54 @@ function setDownload(a,url,name,text){if(a.dataset.url)URL.revokeObjectURL(a.dat
 function setBusy(btn,busy,text){btn.disabled=busy;btn.textContent=busy?(text||'处理中…'):(btn.dataset.label||btn.textContent);}
 $('btnGen').dataset.label=$('btnGen').textContent;
 $('btnApply').dataset.label=$('btnApply').textContent;
+function finishGen(out,btn,patch,digest,note){
+  var oldF=picked.genOld,newF=picked.genNew;
+  var url=URL.createObjectURL(new Blob([patch],{type:'application/octet-stream'}));
+  var base=safeName((oldF&&oldF.name)||''),patchName=base?safeName(base+'.hdiff'):'patch.hdiff';
+  setDownload($('genDl'),url,patchName,'下载补丁 ('+fmtSize(patch.length)+')');
+  out.innerHTML='';
+  var h=document.createElement('div');h.innerHTML='<span class="ok">补丁生成完成'+(note?'（'+note+'）':'')+'。</span> 新文件 '+fmtSize(newF.size)+' → 补丁 '+fmtSize(patch.length)+'。';
+  var p=document.createElement('div');p.className='pname';p.textContent='补丁文件名: '+patchName;
+  var l=document.createElement('div');l.id='genDigest';l.className='digest';l.textContent='新文件 SHA-1: '+digest+'（已嵌入补丁，还原时自动校验）';
+  var f=document.createElement('div');f.className='fname';f.textContent='文件名（已写入补丁）: '+(safeName(newF.name)||'newfile.bin');
+  out.appendChild(h);out.appendChild(p);out.appendChild(l);out.appendChild(f);
+  setBusy(btn,false);
+}
+/* Worker 不可用（个别浏览器对 file:// 下的 Blob Worker 有限制）时回退主线程，补丁仍带内嵌 SHA-1 */
+function genFallback(out,btn){
+  var oldF=picked.genOld,newF=picked.genNew;
+  out.textContent='正在计算新文件 SHA-1（兼容模式）…';
+  return Promise.all([readFile(oldF),readFile(newF)]).then(function(arr){
+    return sha1Hex(arr[1]).then(function(digest){
+      out.textContent='正在生成补丁（兼容模式，未使用 Worker）…';
+      return makePatch(arr[0],arr[1],newF.name,digest).then(function(patch){
+        finishGen(out,btn,patch,digest,'兼容模式：未使用 Worker');
+      });
+    });
+  }).catch(function(e){out.innerHTML='<span class="err">失败：'+errText(e)+'</span>';setBusy(btn,false);});
+}
 $('btnGen').onclick=function(){
   var btn=this,out=$('genOut'),oldF=picked.genOld,newF=picked.genNew;
   if(!oldF||!newF){out.innerHTML='<span class="err">请先选择旧文件和新文件。</span>';return;}
-  setBusy(btn,true,'正在处理…');out.textContent='正在读取文件…';
-  Promise.all([readFile(oldF),readFile(newF)]).then(function(arr){
-    out.textContent='正在计算新文件 SHA-1…';
-    return sha1Hex(arr[1]).then(function(digest){
-      out.textContent='正在生成补丁（JS 流回调低内存）…';
-      return makePatch(arr[0],arr[1],newF.name).then(function(patch){
-        var url=URL.createObjectURL(new Blob([patch],{type:'application/octet-stream'}));
-        var base=safeName(oldF.name||''),patchName=base?safeName(base+'.hdiff'):'patch.hdiff';
-        setDownload($('genDl'),url,patchName,'下载补丁 ('+fmtSize(patch.length)+')');
-        out.innerHTML='';
-        var h=document.createElement('div');h.innerHTML='<span class="ok">补丁生成完成。</span> 新文件 '+fmtSize(arr[1].length)+' → 补丁 '+fmtSize(patch.length)+'。';
-        var p=document.createElement('div');p.className='pname';p.textContent='补丁文件名: '+patchName;
-        var l=document.createElement('div');l.className='digest';l.textContent='新文件 SHA-1: '+digest;
-        var f=document.createElement('div');f.className='fname';f.textContent='文件名（已写入补丁）: '+(safeName(newF.name)||'newfile.bin');
-        out.appendChild(h);out.appendChild(p);out.appendChild(l);out.appendChild(f);$('appExpect').value=digest;
-      });
-    });
-  }).catch(function(e){out.innerHTML='<span class="err">失败：'+errText(e)+'</span>';}).then(function(){setBusy(btn,false);});
+  setBusy(btn,true,'正在处理…');
+  var settled=false,w=null;
+  function stop(){try{if(w)w.terminate();}catch(e){}}
+  function fallback(){if(settled)return;settled=true;stop();genFallback(out,btn);}
+  if(!window.Worker||!window.Blob||!window.URL){fallback();return;}
+  out.textContent='正在流式读取并计算新文件 SHA-1…';
+  try{
+    w=getGenWorker(function(ev){
+      var d=ev.data;
+      if(settled)return;
+      if(d.cmd==='error'){settled=true;stop();out.innerHTML='<span class="err">失败：'+errText(d.msg)+'</span>';setBusy(btn,false);return;}
+      if(d.cmd!=='done')return;
+      settled=true;
+      try{finishGen(out,btn,wrapPatch(new Uint8Array(d.patch),newF.size,newF.name,d.digest),d.digest,'流式');}
+      catch(e){out.innerHTML='<span class="err">失败：'+errText(e)+'</span>';setBusy(btn,false);}
+      stop();
+    },function(){fallback();});
+  }catch(e){fallback();return;}
+  w.postMessage({cmd:'gen',old:oldF,new:newF});
 };
 $('btnApply').onclick=function(){
   var btn=this,out=$('appOut'),oldF=picked.appOld,patchF=picked.appPatch;
@@ -273,17 +336,37 @@ $('btnApply').onclick=function(){
     out.textContent='正在合并补丁…';
     return applyPatch(arr[0],arr[1]).then(function(res){
       var newBytes=res.bytes,fileName=res.name||'newfile.bin';
-      out.textContent='正在计算新文件 SHA-1…';
+      out.textContent='正在计算新文件 SHA-1 并校验…';
       return sha1Hex(newBytes).then(function(digest){
-        var url=URL.createObjectURL(new Blob([newBytes],{type:'application/octet-stream'}));
-        setDownload($('appDl'),url,fileName,'下载新文件 ('+fmtSize(newBytes.length)+')');
+        var embedded=res.sha1||null;
+        var autoOk=embedded?embedded===digest:null;
         out.innerHTML='';
-        var h=document.createElement('div');h.innerHTML='<span class="ok">合并完成。</span> 新文件大小 '+fmtSize(newBytes.length)+'。';
-        var l=document.createElement('div');l.className='digest';l.textContent='新文件 SHA-1: '+digest;
-        out.appendChild(h);out.appendChild(l);
+        var h=document.createElement('div');
+        h.innerHTML=(autoOk===false?'<span class="err">合并完成，但自动校验失败。</span>':'<span class="ok">合并完成。</span>')+' 新文件大小 '+fmtSize(newBytes.length)+'。';
+        out.appendChild(h);
+        var l=document.createElement('div');l.id='restoredDigest';l.className='digest';l.textContent='还原后 SHA-1: '+digest;
+        out.appendChild(l);
+        if(embedded){
+          var e2=document.createElement('div');e2.id='embeddedDigest';e2.className='digest';e2.textContent='补丁内记录的 SHA-1: '+embedded;
+          out.appendChild(e2);
+          var c=document.createElement('div');
+          if(autoOk){c.className='ok';c.textContent='✓ 自动校验通过：与补丁内嵌的 SHA-1 一致';}
+          else{c.className='err';c.textContent='✗ 自动校验失败：还原结果与补丁内记录的 SHA-1 不一致，旧文件可能不匹配或补丁已损坏，此结果不可信';}
+          out.appendChild(c);
+        }else{
+          /* 旧版 HDX1 / HDX2 没有内嵌校验值，才看手填的预期值 */
+          var ex=($('appExpect').value||'').trim().toLowerCase();
+          if(ex){var c2=document.createElement('div');if(ex===digest){c2.className='ok';c2.textContent='✓ 与手动预期 SHA-1 一致';}else{c2.className='err';c2.textContent='✗ 与手动预期 SHA-1 不一致';}out.appendChild(c2);}
+        }
         var f=document.createElement('div');f.className='fname';f.textContent='文件名: '+fileName;out.appendChild(f);
-        var ex=($('appExpect').value||'').trim().toLowerCase();
-        if(ex){var c=document.createElement('div');if(ex===digest){c.className='ok';c.textContent='✓ 与预期 SHA-1 一致';}else{c.className='err';c.textContent='✗ 与预期 SHA-1 不一致';}out.appendChild(c);}
+        /* HDX3 自动校验失败时不提供下载，避免误用错误结果 */
+        if(autoOk!==false){
+          var url=URL.createObjectURL(new Blob([newBytes],{type:'application/octet-stream'}));
+          setDownload($('appDl'),url,fileName,'下载新文件 ('+fmtSize(newBytes.length)+')');
+        }else{
+          if($('appDl').dataset.url){URL.revokeObjectURL($('appDl').dataset.url);$('appDl').dataset.url='';}
+          $('appDl').style.display='none';
+        }
       });
     });
   }).catch(function(e){out.innerHTML='<span class="err">失败：'+errText(e)+'</span>';}).then(function(){setBusy(btn,false);});

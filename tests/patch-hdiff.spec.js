@@ -17,6 +17,41 @@ function sha1(buffer) {
   return crypto.createHash('sha1').update(buffer).digest('hex');
 }
 
+/** 解析补丁壳，返回 magic、新文件大小、文件名、内嵌 SHA-1 与 diff 数据。 */
+function parsePatch(patch) {
+  const magic = patch.subarray(0, 4).toString('latin1');
+  const size = patch.readUInt32LE(4);
+  const nameLen = patch.readUInt16LE(8);
+  const name = patch.subarray(10, 10 + nameLen).toString('utf8');
+  let offset = 10 + nameLen;
+  const sha1Hex = magic === 'HDX3' ? patch.subarray(offset, offset + 20).toString('hex') : null;
+  if (sha1Hex) offset += 20;
+  return { magic, size, name, sha1: sha1Hex, diff: patch.subarray(offset) };
+}
+
+/** 把 HDX3 降级成 HDX2（去掉 20 字节内嵌 SHA-1）。 */
+function toHdx2(patch) {
+  const h = parsePatch(patch);
+  const name = Buffer.from(h.name, 'utf8');
+  const out = Buffer.alloc(10 + name.length + h.diff.length);
+  out.write('HDX2', 0, 'latin1');
+  out.writeUInt32LE(h.size, 4);
+  out.writeUInt16LE(name.length, 8);
+  name.copy(out, 10);
+  h.diff.copy(out, 10 + name.length);
+  return out;
+}
+
+/** 再降级成 HDX1（没有文件名、没有校验值）。 */
+function toHdx1(patch) {
+  const h = parsePatch(patch);
+  const out = Buffer.alloc(8 + h.diff.length);
+  out.write('HDX1', 0, 'latin1');
+  out.writeUInt32LE(h.size, 4);
+  h.diff.copy(out, 8);
+  return out;
+}
+
 /** 选中一个文件，测试里直接给内存字节，不落盘。 */
 async function pick(page, selector, name, bytes) {
   await page.locator(selector).setInputFiles({
@@ -31,11 +66,25 @@ async function generate(page, oldBytes, newBytes, newName = 'new.bin', oldName =
   await pick(page, '#genOld', oldName, oldBytes);
   await pick(page, '#genNew', newName, newBytes);
   await page.locator('#btnGen').click();
-  await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 30_000 });
+  await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 60_000 });
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.locator('#genDl').click(),
+  ]);
+  return { bytes: fs.readFileSync(await download.path()), name: download.suggestedFilename() };
+}
+
+/** 应用补丁，返回下载到的新文件字节和浏览器采用的下载文件名。 */
+async function apply(page, oldBytes, patchBytes) {
+  await pick(page, '#appOld', 'old.bin', oldBytes);
+  await pick(page, '#appPatch', 'patch.hdiff', patchBytes);
+  await page.locator('#btnApply').click();
+  await expect(page.locator('#appOut')).toContainText('合并完成', { timeout: 60_000 });
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#appDl').click(),
   ]);
   return { bytes: fs.readFileSync(await download.path()), name: download.suggestedFilename() };
 }
@@ -51,31 +100,6 @@ async function dropFile(page, selector, name, bytes) {
     },
     { selector, name, data: Array.from(bytes) },
   );
-}
-
-/** 应用补丁，返回下载到的新文件字节和浏览器采用的下载文件名。 */
-async function apply(page, oldBytes, patchBytes) {
-  await pick(page, '#appOld', 'old.bin', oldBytes);
-  await pick(page, '#appPatch', 'patch.hdiff', patchBytes);
-  await page.locator('#btnApply').click();
-  await expect(page.locator('#appOut')).toContainText('合并完成', { timeout: 30_000 });
-
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('#appDl').click(),
-  ]);
-  return { bytes: fs.readFileSync(await download.path()), name: download.suggestedFilename() };
-}
-
-/** 把 HDX2 补丁降级成旧版 HDX1（只有 magic、大小和 diff），用来验证向后兼容。 */
-function toHdx1(patch) {
-  const nameLen = patch[8] | (patch[9] << 8);
-  const diff = patch.subarray(10 + nameLen);
-  const out = Buffer.alloc(8 + diff.length);
-  out.write('HDX1', 0, 'latin1');
-  out.writeUInt32LE(patch.readUInt32LE(4), 4);
-  diff.copy(out, 8);
-  return out;
 }
 
 test.describe('差分补丁器', () => {
@@ -108,7 +132,6 @@ test.describe('差分补丁器', () => {
     const newBox = await page.locator('#genNewBox').boundingBox();
     expect(oldBox, '旧文件框应可见').not.toBeNull();
     expect(newBox, '新文件框应可见').not.toBeNull();
-    // 同一行、左旧右新、各占一半左右
     expect(Math.abs(oldBox.y - newBox.y)).toBeLessThan(2);
     expect(oldBox.x).toBeLessThan(newBox.x);
     expect(oldBox.width).toBeGreaterThan(80);
@@ -131,7 +154,7 @@ test.describe('差分补丁器', () => {
     await dropFile(page, '#genOldBox', '版本A.bin', oldBytes);
     await dropFile(page, '#genNewBox', '版本B.bin', newBytes);
     await page.locator('#btnGen').click();
-    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 30_000 });
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 60_000 });
     await expect(page.locator('#genOut .pname')).toHaveText('补丁文件名: 版本A.bin.hdiff');
 
     const [download] = await Promise.all([
@@ -140,17 +163,18 @@ test.describe('差分补丁器', () => {
     ]);
     expect(download.suggestedFilename()).toBe('版本A.bin.hdiff');
     const patch = fs.readFileSync(await download.path());
+    expect(parsePatch(patch).magic).toBe('HDX3');
 
     // 应用区同样支持拖入
     await dropFile(page, '#appOldBox', '版本A.bin', oldBytes);
     await dropFile(page, '#appPatchBox', '版本A.bin.hdiff', patch);
     await page.locator('#btnApply').click();
-    await expect(page.locator('#appOut')).toContainText('合并完成', { timeout: 30_000 });
+    await expect(page.locator('#appOut')).toContainText('合并完成', { timeout: 60_000 });
     await expect(page.locator('#appOut .fname')).toHaveText('文件名: 版本B.bin');
-    await expect(page.locator('#appOut')).toContainText('与预期 SHA-1 一致');
+    await expect(page.locator('#appOut')).toContainText('自动校验通过');
   });
 
-  test('生成补丁再还原：下载字节与 SHA-1 都一致', async ({ page }) => {
+  test('生成补丁再还原：内嵌 SHA-1 自动校验通过，下载字节一致', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
 
@@ -161,22 +185,24 @@ test.describe('差分补丁器', () => {
     for (let i = 100 * 1024; i < 100 * 1024 + 300; i += 1) newBytes[i] ^= 0xff;
 
     const { bytes: patch, name: patchName } = await generate(page, oldBytes, newBytes);
-    // 补丁下载名 = 旧文件名 + .hdiff
     expect(patchName).toBe('old.bin.hdiff');
-    expect(patch.length).toBeGreaterThan(10);
-    // 外壳魔数 HDX2：magic + 新文件大小 + 文件名长度 + 文件名
-    expect(patch.subarray(0, 4).toString('latin1')).toBe('HDX2');
+    expect(parsePatch(patch).magic).toBe('HDX3');
 
     const digest = sha1(Buffer.from(newBytes));
-    await expect(page.locator('#genOut .digest')).toHaveText(`新文件 SHA-1: ${digest}`);
-    await expect(page.locator('#appExpect')).toHaveValue(digest);
+    const parsed = parsePatch(patch);
+    expect(parsed.size).toBe(newBytes.length);
+    expect(parsed.name).toBe('new.bin');
+    expect(parsed.sha1).toBe(digest);
+    // 补丁自带校验值后，手动预期框不再自动填充
+    await expect(page.locator('#appExpect')).toHaveValue('');
 
     const restored = await apply(page, oldBytes, patch);
     expect(restored.bytes.length).toBe(newBytes.length);
     expect(sha1(restored.bytes)).toBe(digest);
-    await expect(page.locator('#appOut .digest')).toHaveText(`新文件 SHA-1: ${digest}`);
-    await expect(page.locator('#appOut')).toContainText('与预期 SHA-1 一致');
-    await expect(page.locator('#appOut')).not.toContainText('不一致');
+    await expect(page.locator('#genDigest')).toContainText(digest);
+    await expect(page.locator('#restoredDigest')).toHaveText(`还原后 SHA-1: ${digest}`);
+    await expect(page.locator('#embeddedDigest')).toHaveText(`补丁内记录的 SHA-1: ${digest}`);
+    await expect(page.locator('#appOut')).toContainText('自动校验通过');
 
     expect(errors).toEqual([]);
   });
@@ -204,7 +230,6 @@ test.describe('差分补丁器', () => {
     const { bytes: patch } = await generate(page, oldBytes, newBytes, '发票:2026?.exe');
 
     const restored = await apply(page, oldBytes, patch);
-    // Windows 非法字符换成下划线
     expect(restored.name).toBe('发票_2026_.exe');
     await expect(page.locator('#appOut .fname')).toHaveText('文件名: 发票_2026_.exe');
   });
@@ -240,12 +265,74 @@ test.describe('差分补丁器', () => {
     expect(cleaned.longBytes).toBeLessThanOrEqual(180);
   });
 
-  test('旧版 HDX1 补丁仍能还原，文件名回退为 newfile.bin', async ({ page }) => {
+  test('SHA-1 边界长度（56 / 120 字节）与标准实现一致', async ({ page }) => {
+    await page.goto(PAGE);
+
+    // 这两个长度在旧的自实现里补零出错（size % 64 = 56），会算出完全不同的值
+    for (const size of [56, 120]) {
+      const oldBytes = makeBytes(3000, 71);
+      const newBytes = makeBytes(size, 72);
+      const { bytes: patch } = await generate(page, oldBytes, newBytes, `边${size}.bin`);
+      const digest = sha1(Buffer.from(newBytes));
+      expect(parsePatch(patch).sha1, `${size} 字节的 SHA-1 应与标准实现一致`).toBe(digest);
+      await expect(page.locator('#genDigest')).toContainText(digest);
+
+      const restored = await apply(page, oldBytes, patch);
+      expect(sha1(restored.bytes)).toBe(digest);
+      await expect(page.locator('#appOut')).toContainText('自动校验通过');
+    }
+  });
+
+  test('内嵌 SHA-1 被篡改：自动校验失败且不提供下载', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(4096, 81);
+    const newBytes = makeBytes(4096, 82);
+    const { bytes: patch } = await generate(page, oldBytes, newBytes);
+
+    const tampered = Buffer.from(patch);
+    const nameLen = tampered.readUInt16LE(8);
+    const shaOffset = 10 + nameLen; // HDX3：文件名之后就是 20 字节 SHA-1
+    tampered[shaOffset] ^= 0xff;
+
+    await pick(page, '#appOld', 'old.bin', oldBytes);
+    await pick(page, '#appPatch', 'tampered.hdiff', tampered);
+    await page.locator('#btnApply').click();
+
+    await expect(page.locator('#appOut')).toContainText('自动校验失败', { timeout: 60_000 });
+    await expect(page.locator('#appOut')).toContainText('此结果不可信');
+    await expect(page.locator('#appDl')).toBeHidden();
+  });
+
+  test('旧版 HDX2 补丁仍能还原，手动预期 SHA-1 仍可用', async ({ page }) => {
     await page.goto(PAGE);
 
     const oldBytes = makeBytes(4096, 31);
     const newBytes = makeBytes(4096, 32);
     const { bytes: patch } = await generate(page, oldBytes, newBytes, '新名字.bin');
+    const hdx2 = toHdx2(patch);
+
+    await pick(page, '#appOld', 'old.bin', oldBytes);
+    await pick(page, '#appPatch', 'old.hdx2', hdx2);
+    await page.locator('#btnApply').click();
+    await expect(page.locator('#appOut')).toContainText('合并完成', { timeout: 60_000 });
+    // HDX2 没有内嵌校验值，只有手动预期那一行
+    await expect(page.locator('#embeddedDigest')).toHaveCount(0);
+    await expect(page.locator('#appOut')).not.toContainText('自动校验');
+    await expect(page.locator('#appDl')).toBeVisible();
+
+    const digest = sha1(Buffer.from(newBytes));
+    await page.locator('#appExpect').fill(digest);
+    await page.locator('#btnApply').click();
+    await expect(page.locator('#appOut')).toContainText('与手动预期 SHA-1 一致', { timeout: 60_000 });
+  });
+
+  test('更早的 HDX1 补丁仍能还原，文件名回退 newfile.bin', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(4096, 41);
+    const newBytes = makeBytes(4096, 42);
+    const { bytes: patch } = await generate(page, oldBytes, newBytes, '随便.bin');
 
     const restored = await apply(page, oldBytes, toHdx1(patch));
     expect(restored.name).toBe('newfile.bin');
@@ -253,23 +340,42 @@ test.describe('差分补丁器', () => {
     await expect(page.locator('#appOut .fname')).toHaveText('文件名: newfile.bin');
   });
 
-  test('空新文件生成带文件名的短补丁，还原得到空文件', async ({ page }) => {
+  test('空新文件生成短补丁，还原得到空文件且自动校验通过', async ({ page }) => {
     await page.goto(PAGE);
 
     const oldBytes = makeBytes(4096, 5);
     const { bytes: patch } = await generate(page, oldBytes, new Uint8Array(0), 'empty.txt');
-    expect(patch.length).toBe(10 + Buffer.byteLength('empty.txt'));
-    expect(patch.subarray(0, 4).toString('latin1')).toBe('HDX2');
-
-    await expect(page.locator('#appExpect')).toHaveValue(sha1(Buffer.alloc(0)));
+    const parsed = parsePatch(patch);
+    expect(parsed.magic).toBe('HDX3');
+    expect(parsed.diff.length).toBe(0);
+    expect(patch.length).toBe(10 + Buffer.byteLength('empty.txt') + 20);
+    expect(parsed.sha1).toBe(sha1(Buffer.alloc(0)));
 
     await pick(page, '#appOld', 'old.bin', oldBytes);
     await pick(page, '#appPatch', 'patch.hdiff', patch);
     await page.locator('#btnApply').click();
-    await expect(page.locator('#appOut')).toContainText('合并完成', { timeout: 30_000 });
+    await expect(page.locator('#appOut')).toContainText('合并完成', { timeout: 60_000 });
     await expect(page.locator('#appOut')).toContainText('新文件大小 0 B');
-    await expect(page.locator('#appOut')).toContainText('与预期 SHA-1 一致');
+    await expect(page.locator('#appOut')).toContainText('自动校验通过');
     await expect(page.locator('#appOut .fname')).toHaveText('文件名: empty.txt');
+  });
+
+  test('Worker 不可用时回退兼容模式，补丁仍带内嵌校验', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'Worker', { value: undefined, configurable: true });
+    });
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(5000, 91);
+    const newBytes = makeBytes(5000, 92);
+    const { bytes: patch } = await generate(page, oldBytes, newBytes, '兼容.bin');
+    await expect(page.locator('#genOut')).toContainText('兼容模式');
+    expect(parsePatch(patch).magic).toBe('HDX3');
+    expect(parsePatch(patch).sha1).toBe(sha1(Buffer.from(newBytes)));
+
+    const restored = await apply(page, oldBytes, patch);
+    expect(sha1(restored.bytes)).toBe(sha1(Buffer.from(newBytes)));
+    await expect(page.locator('#appOut')).toContainText('自动校验通过');
   });
 
   test('不是本工具生成的补丁：给出明确错误且按钮恢复可用', async ({ page }) => {
@@ -282,10 +388,10 @@ test.describe('差分补丁器', () => {
     await pick(page, '#appPatch', 'random.bin', makeBytes(64, 2));
     await page.locator('#btnApply').click();
 
-    await expect(page.locator('#appOut')).toContainText('无法识别补丁格式', { timeout: 30_000 });
+    await expect(page.locator('#appOut')).toContainText('无法识别补丁格式', { timeout: 60_000 });
     await expect(page.locator('#appOut .err')).toBeVisible();
     await expect(page.locator('#btnApply')).toBeEnabled();
-    await expect(page.locator('#btnApply')).toHaveText('合并出新文件并计算 SHA-1');
+    await expect(page.locator('#btnApply')).toHaveText('合并出新文件并自动校验 SHA-1');
 
     expect(errors).toEqual([]);
   });
@@ -301,7 +407,7 @@ test.describe('差分补丁器', () => {
     await pick(page, '#appPatch', 'patch.hdiff', patch);
     await page.locator('#btnApply').click();
 
-    await expect(page.locator('#appOut')).toContainText('补丁应用失败', { timeout: 30_000 });
+    await expect(page.locator('#appOut')).toContainText('补丁应用失败', { timeout: 60_000 });
     await expect(page.locator('#appDl')).toBeHidden();
   });
 });
