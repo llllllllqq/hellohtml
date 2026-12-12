@@ -112,7 +112,7 @@ function genImports(){
 }
 
 /* ---------- 流式还原：旧文件随机读、补丁顺序读、新文件顺序写给 JS ---------- */
-var patchF=null,patchOff=0,outSize=0,outParts=null,outBuf=null,outLen=0,outWrote=0,outSHA=null,lastProgress=0;
+var patchF=null,patchOff=0,outSize=0,outParts=null,outBuf=null,outLen=0,outWrote=0,outSHA=null,lastProgress=0,verifyOnly=false;
 var OUT_CHUNK=4<<20; // 4MB：每次 flushed 成一个小 Blob，最后拼成复合 Blob，避免再复制整份新文件
 function flushOut(){
   if(!outLen)return;
@@ -137,13 +137,16 @@ function applyWriteNew(pos,src,len){
   if(pos!==outWrote||outWrote+len>outSize)return 0;
   var view=vm();
   outSHA.update(view.subarray(src,src+len));
-  var off=0;
-  while(off<len){
-    var n=Math.min(len-off,OUT_CHUNK-outLen);
-    if(!outBuf)outBuf=new Uint8Array(OUT_CHUNK);
-    outBuf.set(view.subarray(src+off,src+off+n),outLen);
-    outLen+=n;off+=n;
-    if(outLen===OUT_CHUNK)flushOut();
+  /* 一键校验只算 SHA-1，不攒输出块：不生成 Blob，也不多占一份新文件大小的内存 */
+  if(!verifyOnly){
+    var off=0;
+    while(off<len){
+      var n=Math.min(len-off,OUT_CHUNK-outLen);
+      if(!outBuf)outBuf=new Uint8Array(OUT_CHUNK);
+      outBuf.set(view.subarray(src+off,src+off+n),outLen);
+      outLen+=n;off+=n;
+      if(outLen===OUT_CHUNK)flushOut();
+    }
   }
   outWrote+=len;
   var step=Math.max(4<<20,outSize>>5);
@@ -193,6 +196,7 @@ onmessage=function(ev){
     }
     if(d.cmd==='apply'){
       oldF=d.old;patchF=d.patch;patchOff=Number(d.off)||0;outSize=Number(d.size)||0;
+      verifyOnly=!!d.verifyOnly;
       outParts=[];outBuf=null;outLen=0;outWrote=0;outSHA=new SHA1();lastProgress=0;
       if(!oldF||!patchF)throw new Error('文件无效');
       WebAssembly.instantiate(decodeB64(WASM_B64),applyImports()).then(function(r){
@@ -200,6 +204,11 @@ onmessage=function(ev){
         if(!E.hd_patch_jsstream(BigInt(oldF.size),BigInt(patchF.size-patchOff),BigInt(outSize),0))
           throw new Error('补丁应用失败（旧文件不匹配或补丁损坏）');
         if(outWrote!==outSize)throw new Error('合并结果大小与补丁头不一致');
+        if(verifyOnly){
+          /* 只回报 SHA-1：主线程不需要新文件，也不会拿到 Blob */
+          postMessage({cmd:'done',verifyOnly:true,digest:outSHA.digest(),wrote:outWrote,mem:Math.round(E.memory.buffer.byteLength/1048576)});
+          return;
+        }
         flushOut();
         var blob=outParts.length===1?outParts[0]:new Blob(outParts);
         postMessage({cmd:'done',blob:blob,digest:outSHA.digest(),wrote:outWrote,mem:Math.round(E.memory.buffer.byteLength/1048576)});

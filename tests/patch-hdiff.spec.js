@@ -458,4 +458,128 @@ test.describe('差分补丁器', () => {
     await expect(page.locator('#appOut')).toContainText('补丁应用失败', { timeout: 60_000 });
     await expect(page.locator('#appDl')).toBeHidden();
   });
+
+  test('一键校验：生成后可用，还原一遍只比对 SHA-1，不产生下载', async ({ page }) => {
+    const errors = [];
+    const downloads = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('download', (download) => downloads.push(download));
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(4096, 61);
+    const newBytes = makeBytes(4096, 62);
+    await pick(page, '#genOld', 'old.bin', oldBytes);
+    await pick(page, '#genNew', 'new.bin', newBytes);
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 60_000 });
+
+    await expect(page.locator('#genVerifyBox')).toBeVisible();
+    await expect(page.locator('#btnVerify')).toBeEnabled();
+    await expectNoHorizontalScroll(page);
+
+    await page.locator('#btnVerify').click();
+    await expect(page.locator('#verifyOut')).toContainText('一键校验通过', { timeout: 60_000 });
+    await expect(page.locator('#verifyOut')).toContainText(sha1(Buffer.from(newBytes)));
+    await expect(page.locator('#verifyOut')).toContainText('没有生成文件');
+    await expect(page.locator('#verifyNote')).toHaveText('校验通过');
+    await expect(page.locator('#btnVerify')).toBeEnabled();
+    expect(downloads).toHaveLength(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('一键校验：空新文件直接通过，不启动 wasm', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(4096, 63);
+    await pick(page, '#genOld', 'old.bin', oldBytes);
+    await pick(page, '#genNew', 'empty.txt', new Uint8Array(0));
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 60_000 });
+
+    await page.locator('#btnVerify').click();
+    await expect(page.locator('#verifyOut')).toContainText('一键校验通过', { timeout: 60_000 });
+    await expect(page.locator('#verifyOut')).toContainText('新文件大小 0 B');
+    await expect(page.locator('#verifyOut')).toContainText(sha1(Buffer.alloc(0)));
+  });
+
+  test('一键校验：文件名清洗为空也能通过（头部偏移按补丁自身解析）', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(3072, 64);
+    const newBytes = makeBytes(3072, 65);
+    await pick(page, '#genOld', 'old.bin', oldBytes);
+    await pick(page, '#genNew', '...', newBytes);
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 60_000 });
+    await expect(page.locator('#genOut')).toContainText('newfile.bin');
+
+    await page.locator('#btnVerify').click();
+    await expect(page.locator('#verifyOut')).toContainText('一键校验通过', { timeout: 60_000 });
+  });
+
+  test('一键校验：旧文件被换掉后校验失败并说明原因', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(6144, 66);
+    const newBytes = makeBytes(6144, 67);
+    await pick(page, '#genOld', 'old.bin', oldBytes);
+    await pick(page, '#genNew', 'new.bin', newBytes);
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 60_000 });
+
+    // 模拟“生成后旧文件被改动”：只换掉校验上下文里的旧文件，补丁仍是原来那份
+    await page.evaluate(() => {
+      window.genVerifyCtx.old = new File([new Uint8Array(2048)], 'old.bin');
+    });
+    await page.locator('#btnVerify').click();
+
+    await expect(page.locator('#verifyOut')).toContainText('校验失败', { timeout: 60_000 });
+    await expect(page.locator('#verifyNote')).toHaveText('校验失败');
+    await expect(page.locator('#btnVerify')).toBeEnabled();
+  });
+
+  test('一键校验：换旧文件或新文件后入口消失，不会拿旧补丁继续校验', async ({ page }) => {
+    await page.goto(PAGE);
+
+    await pick(page, '#genOld', 'old.bin', makeBytes(2048, 68));
+    await pick(page, '#genNew', 'new.bin', makeBytes(2048, 69));
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 60_000 });
+    await expect(page.locator('#genVerifyBox')).toBeVisible();
+
+    await pick(page, '#genNew', 'another.bin', makeBytes(2048, 70));
+    await expect(page.locator('#genVerifyBox')).toBeHidden();
+    await expect(page.locator('#verifyOut')).toHaveText('');
+    expect(await page.evaluate(() => window.genVerifyCtx)).toBeNull();
+  });
+
+  test('一键校验：反复点击只在同一块里更新结果', async ({ page }) => {
+    await page.goto(PAGE);
+
+    await pick(page, '#genOld', 'old.bin', makeBytes(2048, 71));
+    await pick(page, '#genNew', 'new.bin', makeBytes(2048, 72));
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 60_000 });
+
+    await page.locator('#btnVerify').click();
+    await expect(page.locator('#verifyOut')).toContainText('一键校验通过', { timeout: 60_000 });
+    await page.locator('#btnVerify').click();
+    await expect(page.locator('#verifyOut')).toContainText('一键校验通过', { timeout: 60_000 });
+
+    await expect(page.locator('#genVerifyBox .out')).toHaveCount(1);
+  });
+
+  test('一键校验：兼容模式（无 Worker）不显示入口，并说明原因', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'Worker', { value: undefined, configurable: true });
+    });
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(3000, 73);
+    await pick(page, '#genOld', 'old.bin', oldBytes);
+    await pick(page, '#genNew', 'new.bin', makeBytes(3000, 74));
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('不支持一键校验', { timeout: 60_000 });
+    await expect(page.locator('#genVerifyBox')).toBeHidden();
+  });
 });

@@ -158,5 +158,17 @@ function parseHead(patch) {
   if (!bytes2.equals(bigNew)) throw new Error('8MB restored bytes mismatch');
   if (progress < 1) throw new Error('expected progress messages, got ' + progress);
   console.log(`worker 8MB: ok mem=${done.mem}MB progress=${progress} digest=${done.digest.slice(0, 12)}`);
+
+  // 一键校验：只回报 SHA-1，不产生输出 Blob（也不该有 blob 字段）
+  messages.length = 0;
+  post({ cmd: 'apply', old: new FakeFile(bigOld), patch: new FakeFile(g2.patch), off: parseHead(g2.patch).off, size: bigNew.length, verifyOnly: true });
+  const v = await waitFor((m) => m.cmd === 'done' || m.cmd === 'error', 'verify', 60000);
+  if (v.cmd === 'error') throw new Error('verify error: ' + v.msg);
+  if (!v.verifyOnly) throw new Error('verify result missing verifyOnly flag');
+  if (v.blob) throw new Error('verify mode must not return a blob');
+  if (v.digest !== sha1(bigNew)) throw new Error('verify digest mismatch');
+  if (v.wrote !== bigNew.length) throw new Error('verify wrote mismatch: ' + v.wrote);
+  if (v.mem !== 16) throw new Error('verify wasm memory should stay 16MB, got ' + v.mem);
+  console.log(`worker verify 8MB: ok wrote=${v.wrote} mem=${v.mem}MB digest=${v.digest.slice(0, 12)}`);
   console.log('WORKER TESTS PASSED');
 })().catch((e) => { console.error(e); process.exit(1); });
