@@ -15,7 +15,7 @@ test.describe('生日老虎机', () => {
     await expect(page).toHaveTitle(/生日老虎机/);
     await expect(page.locator('#overlay')).toBeVisible();
     await expect(page.locator('#nameText')).toHaveText('小明');
-    await expect(page.locator('#sentence')).toContainText('先设置昵称');
+    await expect(page.locator('#sentence')).toContainText('昵称');
 
     await expectResponsiveViewport(page);
     await expectNoHorizontalScroll(page);
@@ -29,7 +29,7 @@ test.describe('生日老虎机', () => {
 
     await expect(page.locator('#overlay')).toBeHidden();
     await expect(page.locator('#nameText')).toHaveText('小测');
-    await expect(page.locator('#tip')).toContainText('拉一下');
+    await expect(page.locator('#tip')).toContainText('拉杆');
   });
 
   test('拉一次后生成句子并累计次数', async ({ page }) => {

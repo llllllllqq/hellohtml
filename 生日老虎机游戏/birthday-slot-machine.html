@@ -312,7 +312,7 @@
 
 <header>
   <h1>🎰 生日老虎机 🎰</h1>
-  <div class="ver">v1.21.0</div>
+  <div class="ver">v1.21.1</div>
   <p class="sub">拉下魔法拉杆，看看今天你会「被」谁怎么样～</p>
 </header>
 
@@ -351,7 +351,7 @@
 
   <div class="result">
     <div>
-      <div class="sentence" id="sentence">先设置昵称，再拉下拉杆吧～</div>
+      <div class="sentence" id="sentence">设置完昵称，就拉下拉杆吧～</div>
       <div class="mini" id="mini"></div>
     </div>
   </div>
@@ -373,8 +373,8 @@
 </main>
 
 <div class="credits">
-  提示：彩蛋触发时，「被」会悄悄变成「把」——句子就通啦。<br>
-  连拉 10 次还没中？保底机制会强制送你一次彩蛋 🍀
+  提示：连拉 10 次还没中？保底机制会强制送你一次彩蛋<br>
+  除了这个彩蛋，里面还有几个小彩蛋哦~不想一次次试可以把这个文件丢给AI让它找=w=
 </div>
 
 <div class="overlay" id="overlay">
@@ -666,15 +666,15 @@
       var lines = [
         "愿所有的好事都「把」你包围",
         "可爱的小动物们骑着云朵和流星送来了祝福",
-        "「被」字退场，「把」字登场：好事都归你啦",
-        "新的一岁，继续可爱，继续被世界偏爱"
+        "「被」字退场，「把」字登场，好事都归你啦",
+        "新的一岁，继续可爱！"
       ];
       eggSmall.textContent = lines[Math.floor(Math.random() * lines.length)];
       eggCard.classList.add("show");
       showBirthWords();
       confettiBurst();
       setTimeout(function(){ eggCard.classList.remove("show"); }, 4200);
-      tip.textContent = "🎊 彩蛋达成！「被」变成了「把」，句子终于说通了～";
+      tip.textContent = "🎊 彩蛋达成喵！";
     });
   }
 
@@ -744,7 +744,7 @@
       // 已经拉过：用新昵称重绘当前结果
       renderSentence(current.noun, current.verb, isEgg(current.noun, current.verb));
     }else{
-      tip.textContent = "好了！拉一下右边的拉杆试试 👉";
+      tip.textContent = "拉杆在右边 👉";
     }
   }
 
