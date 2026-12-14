@@ -2,7 +2,7 @@
 
 纯前端的差分补丁工具：选一个旧文件和新文件，生成只记录差别的补丁；把补丁和旧文件交给别人，就能还原出新文件。全部计算在浏览器里完成，文件不会上传。
 
-页面是单文件 [hdiffpatch-ultralow.html](差分补丁器/hdiffpatch-ultralow.html)（约 112 KB，含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
+页面是单文件 [hdiffpatch-ultralow.html](差分补丁器/hdiffpatch-ultralow.html)（约 111 KB，含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
 
 ## 功能
 
@@ -163,8 +163,10 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 -mno-simd128 -mno-bulk-memory -mno-sign-ext -mno-mutable-globals
 -Wl,--initial-memory=16777216     # 16MB 起步
 -Wl,--max-memory=2147483648       # 上限 2GB
+-Wl,--compress-relocations -Wl,--strip-debug   # 立即数压成规范 ULEB128（Chrome 89 需要）
 ```
 
+- **`call_indirect` 立即数必须用最短的 ULEB128**：clang 18 / 23 + lld 会把重定位目标写成 5 字节的零（`11 80 80 80 80 00 80 80 80 80 00`，规范是 `11 00 00`）。Chrome 89 的旧 V8 验证器拒绝这种非规范编码，报 `Compiling function #..:"qsort" failed: expected table index 0, found 0`；新版 V8 容忍，所以桌面测试发现不了。构建时加 `-Wl,--compress-relocations -Wl,--strip-debug`（两个必须同时给，否则 lld 报 `incompatible with output debug information`），`wasm-build/tools/check-encoding.js` 和 `tests/structure.spec.js` 会回归检查
 - 源码里所有 `throw std::runtime_error(...)` 批量替换成 `__builtin_trap()`（正常路径不触发）
 - `-D_SA_SORTBY_DIVSUFSORT`：绕开依赖 `try/catch` 的 `std::sort` 分支
 - `-D_HPATCH_IS_USED_errno=0`：不依赖 stdio；`-D_IS_USED_MULTITHREAD=0`：不依赖 `<atomic>`
@@ -225,7 +227,7 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 - 空新文件生成「30 字节外壳（含 20 字节 SHA-1）+ 文件名 + 0 字节 diff」的补丁，还原得到 0 字节
 - 一键校验：生成后点击通过；空新文件不启动 wasm 也能通过；换掉旧文件后失败并列出可能原因；兼容模式不显示入口；反复点击只有一块结果
 - 非法补丁有明确错误提示，旧文件大小不匹配时提示「补丁应用失败」，都没有未捕获的 JS 异常
-- wasm 里没有 SIMD / bulk-memory / trunc_sat 指令，JS 里没有 Chrome 89 不支持的语法
+- wasm 里没有 SIMD / bulk-memory / trunc_sat 指令，`call_indirect` 立即数是规范 ULEB128（Chrome 89 旧 V8 不会拒绝），JS 里没有 Chrome 89 不支持的语法
 
 ## 数据与状态
 
@@ -297,7 +299,7 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 - `verify.sh`：一键编译 + 检查页面内嵌 Base64 / Worker 源是否与本地构建一致 + 跑三个 Node 回归（生成端 diff 字节、还原端流式 patch 对照、Worker 多块输出/进度/错误分支）
 - `embed.js`：把新 wasm 和 `worker-src.js` 写回本页面
 
-当前产物是 52,089 字节的 `hdiffpatch-stripped.wasm`（SHA-256 `d1ece656…`），页面内嵌 Base64 解码后应与它逐字节一致；换 clang / wasm-ld 版本后字节会变，此时用 `verify.sh`（不带 `--strict`）验证行为等价，发版前再按同一工具链跑 `--strict`。`wasm-build/` 只是开发目录，不进发布包（release zip 只含 `*.html`）。
+当前产物是 51,518 字节的 `hdiffpatch-stripped.wasm`（SHA-256 `5d39527a…`），页面内嵌 Base64 解码后应与它逐字节一致；换 clang / wasm-ld 版本后字节会变，此时用 `verify.sh`（不带 `--strict`）验证行为等价，发版前再按同一工具链跑 `--strict`。`wasm-build/` 只是开发目录，不进发布包（release zip 只含 `*.html`）。
 
 ## 上游版本与发版校验
 

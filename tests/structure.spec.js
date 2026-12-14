@@ -110,4 +110,23 @@ test.describe('仓库结构自检', () => {
     const readme = fs.readFileSync(path.join(ROOT, '差分补丁器/README.md'), 'utf8');
     expect(readme, '子项目 README 应提到内嵌的上游版本').toContain(record.version);
   });
+
+  test('差分补丁器内嵌 wasm 的 call_indirect 立即数是规范 ULEB128（Chrome 89 兼容）', () => {
+    // clang 18 / 23 交给 lld 的重定位目标会写成 5 字节的「零」，Chrome 89 的旧 V8 验证器
+    // 会拒绝编译（Compiling function #..:"qsort" failed: expected table index 0, found 0）。
+    // 构建时加 -Wl,--compress-relocations -Wl,--strip-debug 可修复；这里是发版前的门禁。
+    const { checkEncoding } = require('../差分补丁器/wasm-build/tools/check-encoding.js');
+    const page = fs.readFileSync(
+      path.join(ROOT, '差分补丁器/hdiffpatch-ultralow.html'),
+      'utf8',
+    );
+    const match = page.match(/var WASM_B64='([A-Za-z0-9+/=]+)';/);
+    expect(match, '页面里应能找到 WASM_B64').toBeTruthy();
+    const { sites, bad } = checkEncoding(Buffer.from(match[1], 'base64'));
+    expect(sites, '应能找到 call_indirect 指令').toBeGreaterThan(0);
+    expect(
+      bad,
+      '存在非规范 ULEB128（Chrome 89 会编译失败）：请用 build.sh 重新编译，不要手工改页面',
+    ).toEqual([]);
+  });
 });

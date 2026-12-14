@@ -16,6 +16,11 @@ fi
 ./build.sh
 
 echo
+echo "== 编码检查（call_indirect 立即数必须是规范 ULEB128，Chrome 89 依赖）"
+node tools/check-encoding.js out/hdiffpatch.wasm
+node tools/check-encoding.js out/hdiffpatch-stripped.wasm
+
+echo
 node tools/check-page-sync.js $STRICT
 
 echo

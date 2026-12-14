@@ -8,16 +8,16 @@
 
 | 文件 | 大小 | SHA-256 |
 | --- | ---: | --- |
-| `out/hdiffpatch.wasm`（未裁剪） | 52,170 B | `a2dcbe0d0d99f173ff03a9da5dca71082f2d80ef771ff4b7373b0dce921c3608` |
-| `out/hdiffpatch-stripped.wasm`（页面内嵌的就是它） | 52,089 B | `d1ece6565aaacab09a5ad58fc9f0932a3c25b99c3db95bc2f8344457d31c9153` |
+| `out/hdiffpatch.wasm`（未裁剪） | 51,518 B | `5d39527a4dc1deeb123aeaa15373b86c7c19433030608318b7f20ee110be8bca` |
+| `out/hdiffpatch-stripped.wasm`（页面内嵌的就是它） | 51,518 B | `5d39527a4dc1deeb123aeaa15373b86c7c19433030608318b7f20ee110be8bca` |
 
 工具链、命令见下文；**换 clang / wasm-ld 版本后字节会变**，上表只对下列版本成立：
 
 ```text
-clang 23.1.5
-LLD 23.1.5（wasm-ld）
-Node.js 26.15.0（测试需要 Node >= 18）
-Linux x86_64（Arch Linux，2026-12）
+clang 18.1.3（Ubuntu 24.04）
+LLD 18.1.3（wasm-ld）
+Node.js 24.22.3（测试需要 Node >= 18）
+Linux aarch64（Ubuntu 24.04，2026-12）
 ```
 
 > 旧版页面（v1.19.0）里内嵌的 wasm 是 58,143 字节（SHA-256 `f3d4c6a8f596096401a2b4ecd5d5630bbe83fd9b6b32a8f7c8397cc06f90935f`），和这里重编的不是同一份二进制：那一份的 wrapper 是当时按 ABI 反推重建的，也没有 `hd_patch_jsstream` 导出。两版在测试语料上行为等价（见「验证」），但字节不可能一致。**本目录的源码才是当前页面 wasm 的真实来源。**
@@ -45,7 +45,8 @@ __heap_base = 66784，stack = 64 KiB
 ├── verify.sh               # 准备 + 编译 + 页面同步检查 + 三个 Node 测试
 ├── tools/
 │   ├── replace-throw.js    # 把 throw std::runtime_error(...) 换成 __builtin_trap()
-│   └── check-page-sync.js  # 页面内嵌 wasm / WORKER_SRC 是否和本目录一致
+│   ├── check-page-sync.js  # 页面内嵌 wasm / WORKER_SRC 是否和本目录一致
+│   └── check-encoding.js   # call_indirect 立即数是否是规范 ULEB128（Chrome 89 兼容）
 ├── src/
 │   ├── runtime.cpp         # 裸 wasm 的 malloc / mem* / str* / qsort / new 等运行时
 │   ├── wrapper.cpp         # wasm 导入回调 + HDiffPatch 的 C 导出函数
@@ -66,7 +67,7 @@ __heap_base = 66784，stack = 64 KiB
 
 需要 `bash`、`curl`、`tar`、`node`（下载校验也用 node），以及带 wasm32 target 的 `clang` / `clang++` 和 `wasm-ld`。
 
-> macOS 自带的 Apple clang 不支持 wasm target；可以用 Homebrew 的 LLVM（`brew install llvm`，把 `$(brew --prefix llvm)/bin` 加进 `PATH`），或在 Linux / WSL 里构建。下面记录的版本是 Linux x86_64 上实测的。
+> macOS 自带的 Apple clang 不支持 wasm target；可以用 Homebrew 的 LLVM（`brew install llvm`，把 `$(brew --prefix llvm)/bin` 加进 `PATH`），或在 Linux / WSL 里构建。下面记录的版本是 Ubuntu 24.04 / Linux aarch64 上实测的。
 
 ```bash
 cd 差分补丁器/wasm-build
@@ -223,10 +224,11 @@ throw std::runtime_error( ... );  ->  __builtin_trap();
 
 1. `prepare-upstream.sh`（源码不存在时）
 2. `build.sh`
-3. `tools/check-page-sync.js`：页面 `WASM_B64` 解码后与 `out/hdiffpatch-stripped.wasm` 比对；页面 `WORKER_SRC` 与 `worker-src.js` 比对
-4. `tests/test-diff.js`
-5. `tests/test-patch-stream.js`
-6. `tests/test-worker.js`
+3. `tools/check-encoding.js`：检查 wasm 的 `call_indirect` 立即数是否都是规范（最短）ULEB128 —— Chrome 89 的旧 V8 会拒绝 5 字节编码
+4. `tools/check-page-sync.js`：页面 `WASM_B64` 解码后与 `out/hdiffpatch-stripped.wasm` 比对；页面 `WORKER_SRC` 与 `worker-src.js` 比对
+5. `tests/test-diff.js`
+6. `tests/test-patch-stream.js`
+7. `tests/test-worker.js`
 
 ### test-diff.js
 
@@ -301,7 +303,8 @@ git push origin main
 ## 已知差异与限制
 
 - **和旧页面内嵌的 wasm 不是同一份二进制**：旧版 wasm 的 wrapper 是按 ABI 反推重建的，本目录源码是后来重写的（新增了 `hd_patch_jsstream` / `hd_write_new`）。生成端 diff 字节在测试语料上与旧版一致，还原端与内存版输出一致，但不保证字节级相同。
-- **不同 clang / wasm-ld 版本产出不同**：代码布局、函数顺序、strip 后的体积都会变。功能测试仍应通过；`verify.sh --strict` 只对记录的 `clang 23.1.5` / `LLD 23.1.5` 成立。
+- **不同 clang / wasm-ld 版本产出不同**：代码布局、函数顺序、strip 后的体积都会变。功能测试仍应通过；`verify.sh --strict` 只对记录的 `clang 18.1.3` / `LLD 18.1.3` 成立。
+- **Chrome 89 要求 `call_indirect` 立即数是规范 ULEB128**：clang 18 / 23 交给 lld 的重定位目标会写成 5 字节的零，`call_indirect` 变成 `11 80 80 80 80 00 80 80 80 80 00`（规范是 `11 00 00`）。Chrome 89 的旧 V8 报 `Compiling function #..:"qsort" failed: expected table index 0, found 0`，新版 V8 容忍所以平时测不出来。`build.sh` 已加 `-Wl,--compress-relocations -Wl,--strip-debug`（必须成对），`tools/check-encoding.js` 与仓库的 `tests/structure.spec.js` 会回归检查；不要手工改页面里的 Base64。
 - **`qsort` 用堆排序**：上游默认快排来自 C 标准库；裸 wasm 没有 libc，这里用堆排序代替。排序结果对相同输入是确定的，但「相等元素的相对顺序」和快排不同，极端情况下 cover 排序的 tie 处理可能让补丁字节和官方 CLI 不同。功能不受影响。
 - **没有 SIMD / bulk-memory**：为了 Chrome 89 / Safari 15 兼容显式关闭；strip.js 删掉 `target_features` 声明。`wasm-validate` 应通过，反汇编里不应出现 `v128` / `memory.copy` / `memory.fill`。
 - **Node 测试不能替代浏览器**：`test-worker.js` 用假 File/Blob 模拟，真实下载、Worker、WebKit 行为以 Playwright CI 为准。

@@ -86,8 +86,16 @@ clang++ --target=wasm32 -nostdlib \
   -Wl,--max-memory=2147483648 \
   -Wl,-z,stack-size=65536 \
   -Wl,--gc-sections \
+  -Wl,--compress-relocations \
+  -Wl,--strip-debug \
   -o "$OUT/hdiffpatch.wasm" \
   "${OBJS[@]}"
+# 上面两个链接参数是 Chrome 89 兼容所必需的：clang 18 / 23 交给 lld 的重定位目标会写成
+# 5 字节的「零」，call_indirect 变成 11 80 80 80 80 00 80 80 80 80 00（规范应为 11 00 00）。
+# Chrome 89 的旧 V8 验证器拒绝非规范 ULEB128，会报
+#   Compiling function #..:"qsort" failed: expected table index 0, found 0
+# --compress-relocations 把立即数压回最短编码；--strip-debug 必须同时给，否则 lld 报
+# incompatible with output debug information。tools/check-encoding.js 会回归检查这一点。
 
 node "$PWD/strip.js"
 ls -l "$OUT/hdiffpatch-stripped.wasm"

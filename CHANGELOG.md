@@ -4,6 +4,25 @@
 
 > 从 v1.2.1 起，所有页面共用一个版本号，发布标签必须与页面版本完全一致。发布包只包含 HTML 成品（保留子目录结构），不含 README、测试和 `21点游戏/bg.jpg`。
 
+## [1.21.2] - 2026-12-14
+
+### 修复
+
+- **Chrome 89 下 wasm 编译失败**：clang 18 / 23 + lld 会把 `call_indirect` 的 typeidx / tableidx 重定位目标写成 5 字节的零（`11 80 80 80 80 00 80 80 80 80 00`，规范应为 `11 00 00`）。Chrome 89 的旧 V8 验证器拒绝这种非规范 ULEB128，报 `Compiling function #..:"qsort" failed: expected table index 0, found 0`；新版 Chrome / Node 容忍，所以平时测试发现不了。修复前页面内嵌的 wasm 有 56 处 `call_indirect`，全部是非规范编码
+- 修复方式：`build.sh` 链接时加 `-Wl,--compress-relocations -Wl,--strip-debug`（两个必须成对，否则 lld 报 `incompatible with output debug information`），重编 wasm 并用 `embed.js` 写回页面；wasm 52,089 → 51,518 字节，页面约 111 KB
+- 新增 `wasm-build/tools/check-encoding.js`：解析 wasm 代码段逐个检查 `call_indirect` 立即数是否规范；`verify.sh` 和 `tests/structure.spec.js` 都接入，CI 会拦住以后用旧参数重编的回退
+
+### 变更
+
+- `wasm-build/README.md` 更新为本次实测工具链（clang 18.1.3 / LLD 18.1.3，Ubuntu 24.04 aarch64）与新的产物 SHA-256 `5d39527a…`
+- 全部 **13 个页面、11 个子项目**统一升级到 `v1.21.2`；其余 12 个页面只同步版本号
+
+### 测试
+
+- 新增结构测试：页面内嵌 wasm 的 `call_indirect` 立即数必须是规范 ULEB128（修复前 56/56 非规范，修复后 0 非规范）
+- Node 三个回归（`test-diff` / `test-patch-stream` / `test-worker`）在新 wasm 上全部通过
+- CI：**396 passed / 204 skipped / 0 failed**，桌面 Chrome、Pixel 5、iPhone 13 全绿
+
 ## [1.21.1] - 2026-12-13
 
 ### 变更
