@@ -1,0 +1,115 @@
+name: WASM Build
+
+# 差分补丁器页面内嵌的 wasm 在云端构建：
+# - 只在 wasm-build 的构建输入变化、或手动触发时运行
+# - 用构建输入的哈希作为缓存键；输入没变直接复用上次编译结果，不装工具链、不重新编译
+# - 构建结果和页面内嵌内容不一致时上传更新后的页面 artifact 并失败，不自动提交
+on:
+  push:
+    branches: [main]
+    paths:
+      - '差分补丁器/wasm-build/**'
+      - '.github/workflows/wasm.yml'
+  pull_request:
+    paths:
+      - '差分补丁器/wasm-build/**'
+      - '.github/workflows/wasm.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wasm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wasm:
+    name: Build and verify wasm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Restore compiled wasm
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            差分补丁器/wasm-build/out/hdiffpatch.wasm
+            差分补丁器/wasm-build/out/hdiffpatch-stripped.wasm
+          # 哈希覆盖实际影响 wasm 字节的输入；upstream 版本和 SHA 在 prepare-upstream.sh 里。
+          key: wasm-clang18-ubuntu24.04-${{ hashFiles('差分补丁器/wasm-build/build.sh', '差分补丁器/wasm-build/prepare-upstream.sh', '差分补丁器/wasm-build/strip.js', '差分补丁器/wasm-build/tools/replace-throw.js', '差分补丁器/wasm-build/src/**') }}
+
+      - name: Install clang 18
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # 只在缓存未命中时安装；命中时这一步直接跳过。
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld
+          clang --version
+          wasm-ld --version
+
+      - name: Build wasm
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd 差分补丁器/wasm-build
+          ./prepare-upstream.sh
+          ./build.sh
+
+      - name: Save compiled wasm to cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            差分补丁器/wasm-build/out/hdiffpatch.wasm
+            差分补丁器/wasm-build/out/hdiffpatch-stripped.wasm
+          key: ${{ steps.cache.outputs['cache-primary-key'] }}
+
+      - name: Run encoding checks and Node regressions
+        run: |
+          cd 差分补丁器/wasm-build
+          # 与本地 verify.sh 相同的编码检查和三个 Node 回归；
+          # 页面是否同步改用下一步的 embed + 比对（同时覆盖 WASM_B64 和 WORKER_SRC）。
+          node tools/check-encoding.js out/hdiffpatch.wasm
+          node tools/check-encoding.js out/hdiffpatch-stripped.wasm
+          node tests/test-diff.js
+          node tests/test-patch-stream.js
+          node tests/test-worker.js
+
+      - name: Re-embed page and compare
+        id: page
+        run: |
+          PAGE="差分补丁器/hdiffpatch-ultralow.html"
+          CANDIDATE="$RUNNER_TEMP/hdiffpatch-ultralow.html"
+          cp "$PAGE" "$CANDIDATE"
+          node 差分补丁器/wasm-build/embed.js "$CANDIDATE"
+          if cmp -s "$PAGE" "$CANDIDATE"; then
+            echo "页面与本次构建结果一致，无需更新"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            mkdir -p wasm-built-page
+            cp "$CANDIDATE" wasm-built-page/hdiffpatch-ultralow.html
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### 页面需要更新"
+              echo
+              echo "本次构建的 wasm / Worker 源与页面内嵌内容不一致。"
+              echo '下载 `wasm-built-page` artifact，替换页面后按仓库规则升版并提交。'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload updated page
+        if: steps.page.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: wasm-built-page
+          path: wasm-built-page/hdiffpatch-ultralow.html
+          retention-days: 14
+
+      - name: Fail if page is stale
+        if: steps.page.outputs.changed == 'true'
+        run: |
+          echo "::error file=差分补丁器/hdiffpatch-ultralow.html::内嵌 wasm 或 Worker 源与本次构建不一致；请下载 wasm-built-page artifact 替换页面并提交"
+          exit 1

@@ -1,8 +1,28 @@
 # 差分补丁器 wasm 构建指引
 
-这个目录是 [`hdiffpatch-ultralow.html`](../hdiffpatch-ultralow.html) 里内嵌 WebAssembly 和 Worker 源码的**可复现构建环境**。平时使用页面不需要它；只有想自己重编译 wasm、升级 HDiffPatch、或验证页面里的 Base64 是不是由这份源码编出来的时候才需要。
+这个目录是 [`hdiffpatch-ultralow.html`](../hdiffpatch-ultralow.html) 里内嵌 WebAssembly 和 Worker 源码的**可复现构建环境**。平时使用页面不需要它；重编译默认交给 GitHub Actions（见下方「在 GitHub Actions 上编译」），本地步骤只在排查构建脚本、升级 HDiffPatch 或离线复现时用。
 
 构建产物**不会进发布包**：release workflow 用 `git archive HEAD -- '*.html'` 打包，只包含 HTML。这里的源码、脚本、测试只存在于仓库和开发机。
+
+## 在 GitHub Actions 上编译（默认，不占本地资源）
+
+`.github/workflows/wasm.yml` 在云端编译并验证页面内嵌的 wasm，通常不需要在本地装 clang：
+
+- **什么时候跑**：push / PR 改动 `差分补丁器/wasm-build/**` 或 workflow 自身，以及手动 `workflow_dispatch`；普通页面改动不会触发它。
+- **复用上次结果**：先用 `actions/cache/restore` 按构建输入哈希取出 `out/hdiffpatch.wasm`、`out/hdiffpatch-stripped.wasm`。哈希覆盖 `build.sh`、`prepare-upstream.sh`（含 HDiffPatch 版本、URL 和 SHA-256）、`strip.js`、`tools/replace-throw.js`、`src/**` 以及工具链标记；命中后跳过 apt 安装、上游下载和编译，直接验证这份 wasm。只有缓存未命中才在 `ubuntu-24.04` 上装 `clang` / `lld`（18.x），跑 `prepare-upstream.sh` + `build.sh`，然后把产物保存回缓存。
+- **验证**：无论是否命中缓存，都会跑 `tools/check-encoding.js`（未裁剪和裁剪后的 wasm 各一遍）和 `test-diff.js` / `test-patch-stream.js` / `test-worker.js` 三个 Node 回归。
+- **页面同步**：在临时副本上运行 `embed.js`，再和已提交的页面对比；不一致时上传 `wasm-built-page` artifact 并让 job 失败，**不会自动提交**。下载替换页面后，按仓库规则升版、更新 CHANGELOG 再提交。
+- **只改 Worker**：`worker-src.js` 在触发路径内、但不在 wasm 缓存键里，所以会复用 wasm、重新内嵌并比对页面。
+- **缓存失效**：GitHub 缓存长时间（默认 7 天）没人访问会被清理，空间不足也会被淘汰；下次运行会在云端重编，仍然不占本地资源。想强制重编，可以改缓存键里的工具链标记或删掉 Actions 缓存。
+
+手动触发与取回产物：
+
+```bash
+gh workflow run wasm.yml --repo llllllllqq/hellohtml --ref main
+gh run list --repo llllllllqq/hellohtml --workflow wasm.yml --limit 3
+gh run watch <run-id> --repo llllllllqq/hellohtml --exit-status --compact
+gh run download <run-id> --repo llllllllqq/hellohtml -n wasm-built-page -D /tmp/wasm-page
+```
 
 ## 当前产物
 
@@ -65,7 +85,7 @@ __heap_base = 66784，stack = 64 KiB
 
 ## 快速开始
 
-需要 `bash`、`curl`、`tar`、`node`（下载校验也用 node），以及带 wasm32 target 的 `clang` / `clang++` 和 `wasm-ld`。
+需要 `bash`、`curl`、`tar`、`node`（下载校验也用 node），以及带 wasm32 target 的 `clang` / `clang++` 和 `wasm-ld`。这些只在本地排查或离线构建时需要；日常重编译走上面的 GitHub Actions。
 
 > macOS 自带的 Apple clang 不支持 wasm target；可以用 Homebrew 的 LLVM（`brew install llvm`，把 `$(brew --prefix llvm)/bin` 加进 `PATH`），或在 Linux / WSL 里构建。下面记录的版本是 Ubuntu 24.04 / Linux aarch64 上实测的。
 
@@ -96,7 +116,7 @@ sha256 = 435c46447e7a1ace0327b67da2ec50a06e7f02d19960a182b493ff2e3f91c2b0
 UPSTREAM_TARBALL=/path/to/HDiffPatch-5.1.3.tar.gz ./prepare-upstream.sh
 ```
 
-如果工具链和上表一致，`out/hdiffpatch-stripped.wasm` 的 sha256 应当等于 `d1ece656…9153`，`./verify.sh --strict` 会逐字节检查页面里的 Base64。
+如果工具链和上表一致，`out/hdiffpatch-stripped.wasm` 的 sha256 应当等于 `5d39527a…8bca`，`./verify.sh --strict` 会逐字节检查页面里的 Base64。
 
 > `prepare-upstream.sh` 会删除并重写 `src/libHDiffPatch`、`src/libParallel`；这两个目录是生成物，不要手改。
 
@@ -264,7 +284,9 @@ throw std::runtime_error( ... );  ->  __builtin_trap();
 
 ## 替换页面里的 wasm
 
-确认构建和测试都通过后：
+正常流程：改 `wasm-build/` → 推 main 或手动触发 `wasm.yml` → 页面过期时下载 `wasm-built-page` artifact 替换 `../hdiffpatch-ultralow.html` → 升版、更新 CHANGELOG 后提交。只有本地调试时才执行下面的命令。
+
+确认本地构建和测试都通过后：
 
 ```bash
 node embed.js
@@ -308,7 +330,8 @@ git push origin main
 - **`qsort` 用堆排序**：上游默认快排来自 C 标准库；裸 wasm 没有 libc，这里用堆排序代替。排序结果对相同输入是确定的，但「相等元素的相对顺序」和快排不同，极端情况下 cover 排序的 tie 处理可能让补丁字节和官方 CLI 不同。功能不受影响。
 - **没有 SIMD / bulk-memory**：为了 Chrome 89 / Safari 15 兼容显式关闭；strip.js 删掉 `target_features` 声明。`wasm-validate` 应通过，反汇编里不应出现 `v128` / `memory.copy` / `memory.fill`。
 - **Node 测试不能替代浏览器**：`test-worker.js` 用假 File/Blob 模拟，真实下载、Worker、WebKit 行为以 Playwright CI 为准。
-- **构建需要网络**（首次下载上游源码）；离线时用 `UPSTREAM_TARBALL=` 指向已有压缩包。
+- **本地构建需要网络**（首次下载上游源码）；离线时用 `UPSTREAM_TARBALL=` 指向已有压缩包。GitHub Actions 构建在缓存未命中时会自动下载并校验上游，缓存命中时无需网络下载源码。
+- **云端工具链由 `ubuntu-24.04` 的 `clang` / `lld` 包提供**：apt 包升级可能改变 wasm 字节；页面过期时 workflow 会给 `wasm-built-page` artifact，按提示替换并提交即可。不要为了“字节和上次一样”在本地反复重编。
 - **本目录不参与发布包**：发布 zip 只有 `*.html`；页面本身仍是单文件、零依赖、离线可用。
 
 ## 常见问题
@@ -329,7 +352,7 @@ wasm i64 参数/返回值要用 `BigInt`；`hd_diff_jsstream`、`hd_patch_jsstre
 先确认旧文件大小正确，再确认补丁的 diff 起始偏移（外壳长度）计算正确；如果自己改过 wrapper，检查 `s_read_patch` 的签名和缓存大小。
 
 **页面里的 wasm 和本地构建对不上**
-先跑 `./verify.sh --strict`；如果是不同机器/不同 clang，字节不一致是预期，功能验证以三个 Node 测试 + CI 为准。确认要替换页面时运行 `node embed.js`。
+先跑 `./verify.sh --strict`；如果是不同机器/不同 clang，字节不一致是预期，功能验证以三个 Node 测试 + CI 为准。也可以看 `wasm.yml` 的运行结果：页面过期时它会上传 `wasm-built-page` artifact，下载替换页面即可，不必在本地重编。
 
 ## 许可证
 

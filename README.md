@@ -40,6 +40,8 @@
 
 **CI**：推送 `main`、Pull Request、手动触发，以及手动发布 Release 时，都会在云端跑一遍测试。
 
+**WASM 构建**：`差分补丁器` 页面内嵌的 wasm 也由 GitHub Actions 编译（`.github/workflows/wasm.yml`）：只在 `差分补丁器/wasm-build/` 的构建输入变化或手动触发时运行；输入没变就复用上一次的编译缓存，不安装工具链、不重新编译。构建结果与页面内嵌内容不一致时，workflow 会失败并上传更新后的页面 artifact，不自动提交。
+
 **CD（发版）**：推送 `v*` 标签后自动执行：
 
 1. 在云端运行 Playwright 测试（不通过就停在这里，不会发版）
@@ -83,7 +85,7 @@ npm run version:check          # 本地检查是否全部一致
 - `文本编辑器` 覆盖空白文档默认值、编辑与撤销/重做、`Ctrl+N` 新建确认、Tab 插入制表符、标题占位符随内容显隐、手机端顶栏压缩与短标签、UTF-8 BOM + CRLF 打开、UTF-8 / GBK + CRLF 下载字节、查找替换与正则错误、字号/换行偏好持久化、快捷键，以及 `?selftest` 的编码往返自检
 - `文本对比器` 覆盖两侧文本对比与增删统计、行对齐、纯文本转义、新增行占位、内容一致与仅差异视图、未修改行折叠、布局与横向联动、打开两个文件、GBK 自动识别与手动切换编码、混合换行符与 UTF-16 LE 文件分行、行内逐字对比开关（中文 / emoji / HTML 转义 / 长行降级）
 - `差分补丁器` 走真实的「选文件 → 生成补丁 → 下载 → 换旧文件 + 补丁还原 → 下载」路径：校验补丁下载名 `old.bin.hdiff`、`HDX3` 魔数与 20 字节内嵌 SHA-1、下载字节与新文件完全一致；覆盖生成后一键校验（还原一遍不写文件）、空新文件、56 / 120 字节这类哈希补零边界、篡改哈希后不提供下载、`HDX2` / `HDX1` 旧补丁兼容、Worker 不可用时回退兼容模式、两列文件框拖入、空新文件、新文件超过 4 GiB 被拒绝、非法补丁和旧文件大小不匹配、5 MB 大文件走流式还原且 wasm 保持 16 MB、内嵌 wasm 的 `call_indirect` 立即数是规范 ULEB128（Chrome 89 兼容）
-- 仓库结构自检：每个子项目都有 README 且提到自己的页面、根 README 列全所有子项目、每个页面正文恰好一个版本号且 `<title>` 不带版本号、**十三个页面版本号必须完全一致**，并直接跑一遍 `scripts/versions.js`
+- 仓库结构自检：每个子项目都有 README 且提到自己的页面、根 README 列全所有子项目、每个页面正文恰好一个版本号且 `<title>` 不带版本号、**十三个页面版本号必须完全一致**，并直接跑一遍 `scripts/versions.js`；同时检查差分补丁器的 wasm 构建工作流确实按输入哈希缓存、页面过期时只上传 artifact 且不自动提交
 - 运行记录、Playwright 报告和发布记录见 [Actions](https://github.com/llllllllqq/hellohtml/actions) 与 [Releases](https://github.com/llllllllqq/hellohtml/releases)
 
 需要在本地运行时：

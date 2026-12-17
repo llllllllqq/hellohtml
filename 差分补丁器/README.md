@@ -292,7 +292,7 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 
 ## 从源码重编译 wasm
 
-页面里的 wasm 不是从二进制反推的，源码、编译脚本和 Node 回归测试都在 [wasm-build/](wasm-build/)：
+页面里的 wasm 不是从二进制反推的，源码、编译脚本和 Node 回归测试都在 [wasm-build/](wasm-build/)。重编译默认在 GitHub Actions 上进行（`.github/workflows/wasm.yml`），不需要在本地装 clang：只在 `wasm-build/` 构建输入变化或手动触发时运行，输入没变就复用上一次的编译缓存；构建结果与页面不一致时上传 `wasm-built-page` artifact 并失败，不自动提交。完整步骤与缓存规则见 [wasm-build/README.md](wasm-build/README.md)。本地也有同样的构建和验证脚本：
 
 - `prepare-upstream.sh`：按固定 URL + SHA-256 下载 HDiffPatch 5.1.3 源码，裁出编译需要的四个子目录，并把 `throw std::runtime_error(...)` 换成 `__builtin_trap()`（裸 wasm32 没有 C++ 异常）
 - `build.sh`：用 clang / wasm-ld 编译裸 `wasm32`；每个编译参数为什么这样写在 [wasm-build/README.md](wasm-build/README.md)
@@ -323,7 +323,7 @@ node scripts/upstream.js check
 注意：
 
 - 这是**发版硬校验**，不是定时任务：仓库两个月没有提交，也不会像 GitHub 定时工作流那样被自动停用；代价是平时不会有提醒，只有发版时才会拦
-- 它只回答「上游有没有新版」，不会自动重编译 wasm；重编译步骤见 [wasm-build/README.md](wasm-build/README.md)（仍需要 clang + 那套手写 STL stub，是人工步骤）
+- 它只回答「上游有没有新版」，不会自动重编译 wasm；需要跟随时按 [wasm-build/README.md](wasm-build/README.md) 更新版本号并推 `wasm-build/` 改动，由 GitHub Actions 云端编译（不需要本地装 clang）
 - 校验要访问 `api.github.com`；CI 里用 `GITHUB_TOKEN`，本地未认证时每小时 60 次限额，够用
 
 升级到上游新版的步骤：

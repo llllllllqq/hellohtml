@@ -129,4 +129,21 @@ test.describe('仓库结构自检', () => {
       '存在非规范 ULEB128（Chrome 89 会编译失败）：请用 build.sh 重新编译，不要手工改页面',
     ).toEqual([]);
   });
+
+  test('差分补丁器的 wasm 在 Actions 云端编译并按输入哈希复用结果', () => {
+    // wasm 默认在云端编译：只在 wasm-build 输入变化 / 手动触发时跑，输入没变就复用缓存；
+    // 页面过期时只上传 artifact 并失败，不自动提交（发版仍走人工流程和 CI）。
+    const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/wasm.yml'), 'utf8');
+    expect(workflow).toContain('差分补丁器/wasm-build/**');
+    expect(workflow).toContain('workflow_dispatch');
+    expect(workflow).toContain('actions/cache/restore@');
+    expect(workflow).toContain('actions/cache/save@');
+    expect(workflow).toContain("hashFiles('差分补丁器/wasm-build/build.sh'");
+    expect(workflow).toContain("steps.cache.outputs.cache-hit != 'true'");
+    expect(workflow).toContain('check-encoding.js');
+    expect(workflow).toContain('tests/test-worker.js');
+    expect(workflow).toContain('wasm-built-page');
+    expect(workflow).toContain('actions/upload-artifact@');
+    expect(workflow).not.toMatch(/\bgit\s+push\b/);
+  });
 });
