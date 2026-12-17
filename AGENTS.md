@@ -2,7 +2,7 @@
 
 本文件写给在本仓库工作的 AI 代理（也适用于人类贡献者），记录这个项目**怎么做、为什么这样做、哪里容易踩坑**。产品介绍、用法和功能细节在根 [README.md](README.md) 与各子项目的 README 里，这里不重复。
 
-当前基线：**v1.21.2**，11 个子项目、13 个 HTML 页面。数字会随项目变化，下面这些规则不变。
+当前基线：**v1.21.3**，11 个子项目、13 个 HTML 页面。数字会随项目变化，下面这些规则不变。
 
 动手前建议按顺序读：
 
@@ -49,13 +49,13 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 | 目的 | 命令 |
 | --- | --- |
 | 检查所有页面版本号是否一致 | `npm run version:check` |
-| 把所有页面统一升到新版本 | `npm run version:set -- 1.21.2` |
+| 把所有页面统一升到新版本 | `npm run version:set -- 1.21.3` |
 | 动手前确认本地是否落后远端 | `git fetch origin && git rev-list --left-right --count main...origin/main` |
 | 看最近的 CI / Release 运行 | `gh run list --repo llllllllqq/hellohtml --limit 5` |
 | 看某次运行的结果 | `gh run view <run-id> --repo llllllllqq/hellohtml` |
 | 只看失败日志 | `gh run view <run-id> --repo llllllllqq/hellohtml --log-failed` |
 | 等某次运行结束 | `gh run watch <run-id> --repo llllllllqq/hellohtml --exit-status --compact`（一次长等待，见 §2.1） |
-| 看某个 Release 的附件 | `gh release view v1.21.2 --repo llllllllqq/hellohtml --json assets` |
+| 看某个 Release 的附件 | `gh release view v1.21.3 --repo llllllllqq/hellohtml --json assets` |
 | 校验内嵌 HDiffPatch 是否落后上游 | `node scripts/upstream.js check`（发版时 CI 自动跑） |
 | 本地单跑一个 spec（仅当已装好浏览器） | `npx playwright test tests/xxx.spec.js --project=desktop-chromium` |
 | 云端编译差分补丁器 wasm | 改 `差分补丁器/wasm-build/**` 后推 main，或 `gh workflow run wasm.yml --repo llllllllqq/hellohtml --ref main`（输入没变时复用缓存） |
@@ -134,7 +134,7 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 ### 4.2 套页面规范
 
 - 补 `lang="zh-CN"`、`<meta charset>`、viewport、`color-scheme`。
-- 在页面可见标题里加**恰好一个**版本标记：`<span class="ver">v1.21.2</span>`。
+- 在页面可见标题里加**恰好一个**版本标记：`<span class="ver">v1.21.3</span>`。
 - `<title>` 只写功能名，不带版本号。
 - 详细清单见第 5 节。
 
@@ -160,13 +160,13 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 - “项目结构”表格加一行 `[子项目](子项目/)`
 - 正文里的子项目数量（当前“十一个子项目”）和页面数量（当前“十三个页面”）
 - “测试覆盖”列表加上新子项目
-- 版本示例（`git tag v1.21.2`、`npm run version:set -- 1.21.2`）按当前版本更新
+- 版本示例（`git tag v1.21.3`、`npm run version:set -- 1.21.3`）按当前版本更新
 - 如果新增了测试文件，补一条覆盖说明
 
 ### 4.6 统一版本并验证
 
 ```bash
-npm run version:set -- 1.21.2
+npm run version:set -- 1.21.3
 npm run version:check
 ```
 
@@ -191,7 +191,7 @@ npm run version:check
 <style>/* 全部内联 */</style>
 </head>
 <body>
-  <h1>功能名 <span class="ver">v1.21.2</span></h1>
+  <h1>功能名 <span class="ver">v1.21.3</span></h1>
   <!-- 页面内容 -->
 <script>/* 全部内联 */</script>
 </body>
@@ -280,7 +280,7 @@ npm run version:check
 - 统一升版只用脚本，不要手改十三个文件：
 
 ```bash
-npm run version:set -- 1.21.2
+npm run version:set -- 1.21.3
 npm run version:check
 git diff --stat   # 首次升版应看到全部 13 个页面都变了；已是目标版本的页面不变属正常
 ```
@@ -357,7 +357,7 @@ test.describe('音频发生器', () => {
 ### 7.5 运行与判读
 
 - CI 固定跑三个 project：`desktop-chromium`、`mobile-chrome`、`mobile-safari`；移动端会跳过桌面专属用例，所以有大量 skipped 是正常的。
-- v1.21.2 的基线是 **396 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
+- v1.21.3 的基线是 **399 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
 - 失败时先看 `gh run view <id> --log-failed`，只截失败附近的片段（`grep -C` / `tail -n`），不要整份日志；需要细节再下载 `playwright-report` artifact，看 trace / screenshot。等 CI 与取证据按 §2.1 做，不要轮询。
 - 不要为了让测试变绿而放宽断言、加无理由的 `waitForTimeout` 或把真实 bug 标成 skip；如果只是环境差异，写清楚原因。
 - 修 bug 时先加一条能复现的回归用例，再修；用例名写清症状（例如“另一个标签页接管后，原页面不再响铃”）。
@@ -415,7 +415,7 @@ test.describe('音频发生器', () => {
 ```bash
 # 1. 改代码 + 测试 + README
 # 2. 所有页面统一升版
-npm run version:set -- 1.21.2
+npm run version:set -- 1.21.3
 npm run version:check
 
 # 3. 在 CHANGELOG.md 顶部补本次版本记录
@@ -424,12 +424,12 @@ npm run version:check
 # 4. 提交并推 main
 git status --short
 git add -A
-git commit -m "Add <功能>; bump to v1.21.2"
+git commit -m "Add <功能>; bump to v1.21.3"
 git push origin main
 
 # 5. 等 main 的 CI 绿（见 §2.1 的一次长等待），再打标签
-git tag v1.21.2
-git push origin v1.21.2
+git tag v1.21.3
+git push origin v1.21.3
 ```
 
 - 从 v1.6.0 起，**每次发版都必须更新 CHANGELOG.md**：在顶部新增 `## [x.y.z] - YYYY-MM-DD`，列出新增、变更、修复和测试结果；只改代码不改日志视为未完成。
@@ -467,7 +467,7 @@ CI：X passed / Y skipped，三种环境全绿。
 Release 已创建时用：
 
 ```bash
-gh release edit v1.21.2 --repo llllllllqq/hellohtml --notes-file notes.md
+gh release edit v1.21.3 --repo llllllllqq/hellohtml --notes-file notes.md
 ```
 
 ### 9.4 发布后验收

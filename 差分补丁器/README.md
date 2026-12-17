@@ -299,7 +299,7 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 - `verify.sh`：一键编译 + 检查页面内嵌 Base64 / Worker 源是否与本地构建一致 + 跑三个 Node 回归（生成端 diff 字节、还原端流式 patch 对照、Worker 多块输出/进度/错误分支）
 - `embed.js`：把新 wasm 和 `worker-src.js` 写回本页面
 
-当前产物是 51,518 字节的 `hdiffpatch-stripped.wasm`（SHA-256 `5d39527a…`），页面内嵌 Base64 解码后应与它逐字节一致；换 clang / wasm-ld 版本后字节会变，此时用 `verify.sh`（不带 `--strict`）验证行为等价，发版前再按同一工具链跑 `--strict`。`wasm-build/` 只是开发目录，不进发布包（release zip 只含 `*.html`）。
+当前产物是 51,518 字节的 `hdiffpatch-stripped.wasm`（SHA-256 `5d39527a…`），页面内嵌 Base64 解码后应与它逐字节一致；GitHub Actions 的 `wasm.yml` 已在 `ubuntu-24.04` 上重编核对，与页面逐字节一致。换 clang / wasm-ld 版本后字节会变，此时用 `verify.sh`（不带 `--strict`）验证行为等价，或等云端构建给出 `wasm-built-page` artifact 后替换页面。`wasm-build/` 只是开发目录，不进发布包（release zip 只含 `*.html`）。
 
 ## 上游版本与发版校验
 

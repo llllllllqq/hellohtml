@@ -4,6 +4,22 @@
 
 > 从 v1.2.1 起，所有页面共用一个版本号，发布标签必须与页面版本完全一致。发布包只包含 HTML 成品（保留子目录结构），不含 README、测试和 `21点游戏/bg.jpg`。
 
+## [1.21.3] - 2026-12-17
+
+### 变更
+
+- **差分补丁器的 wasm 改为在 GitHub Actions 云端编译**：新增 `.github/workflows/wasm.yml`。只在 `差分补丁器/wasm-build/**` 或 workflow 自身变化、以及手动触发时运行；构建输入（`build.sh`、`prepare-upstream.sh`、`strip.js`、`tools/replace-throw.js`、`src/**` 与工具链标记）不变时复用 Actions 缓存，跳过工具链安装、上游下载和编译，不再需要在本地装 clang
+- 缓存未命中时在 `ubuntu-24.04` 上用 clang/lld 18 编译，并跑编码检查（未裁剪与裁剪后的 wasm）和三个 Node 回归（`test-diff` / `test-patch-stream` / `test-worker`）；构建结果与页面内嵌内容不一致时上传 `wasm-built-page` artifact 并让 workflow 失败，不自动提交
+- 实测：GitHub Actions（x86_64）编出的 wasm 与页面内嵌的 51,518 字节 / SHA-256 `5d39527a…` 逐字节一致，页面行为没有变化；首次运行完成编译并保存缓存，第二次手动运行命中缓存（安装与编译步骤跳过）
+- `差分补丁器/wasm-build/README.md`、`差分补丁器/README.md`、根 README、`AGENTS.md` 同步说明云端构建、缓存复用与 artifact 流程
+- 全部 **13 个页面、11 个子项目**统一升级到 `v1.21.3`；页面内嵌 wasm 未变，其余 12 个页面只同步版本号
+
+### 测试
+
+- 新增结构测试：检查 wasm workflow 只在 `wasm-build` 变化时触发、按输入哈希缓存、缓存未命中才安装并编译、会上传 `wasm-built-page` artifact 且不自动提交
+- CI：**399 passed / 204 skipped / 0 failed**，桌面 Chrome、Pixel 5、iPhone 13 全绿
+- 云端 wasm 两次运行均通过：首次完整编译，第二次命中缓存并跳过安装与编译
+
 ## [1.21.2] - 2026-12-14
 
 ### 修复

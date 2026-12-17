@@ -34,10 +34,10 @@ gh run download <run-id> --repo llllllllqq/hellohtml -n wasm-built-page -D /tmp/
 工具链、命令见下文；**换 clang / wasm-ld 版本后字节会变**，上表只对下列版本成立：
 
 ```text
-clang 18.1.3（Ubuntu 24.04）
+clang 18.1.3（Ubuntu 24.04；GitHub Actions ubuntu-24.04 x86_64 与本地 aarch64 实测逐字节一致）
 LLD 18.1.3（wasm-ld）
-Node.js 24.22.3（测试需要 Node >= 18）
-Linux aarch64（Ubuntu 24.04，2026-12）
+Node.js 24.22.3（测试需要 Node >= 18；云端用 runner 自带 Node）
+Linux（Ubuntu 24.04）
 ```
 
 > 旧版页面（v1.19.0）里内嵌的 wasm 是 58,143 字节（SHA-256 `f3d4c6a8f596096401a2b4ecd5d5630bbe83fd9b6b32a8f7c8397cc06f90935f`），和这里重编的不是同一份二进制：那一份的 wrapper 是当时按 ABI 反推重建的，也没有 `hd_patch_jsstream` 导出。两版在测试语料上行为等价（见「验证」），但字节不可能一致。**本目录的源码才是当前页面 wasm 的真实来源。**
