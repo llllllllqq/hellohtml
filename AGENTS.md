@@ -54,12 +54,41 @@ git rev-list --left-right --count main...origin/main   # 左边是本地领先/�
 | 看最近的 CI / Release 运行 | `gh run list --repo llllllllqq/hellohtml --limit 5` |
 | 看某次运行的结果 | `gh run view <run-id> --repo llllllllqq/hellohtml` |
 | 只看失败日志 | `gh run view <run-id> --repo llllllllqq/hellohtml --log-failed` |
+| 等某次运行结束 | `gh run watch <run-id> --repo llllllllqq/hellohtml --exit-status --compact`（一次长等待，见 §2.1） |
 | 看某个 Release 的附件 | `gh release view v1.21.2 --repo llllllllqq/hellohtml --json assets` |
 | 校验内嵌 HDiffPatch 是否落后上游 | `node scripts/upstream.js check`（发版时 CI 自动跑） |
 | 本地单跑一个 spec（仅当已装好浏览器） | `npx playwright test tests/xxx.spec.js --project=desktop-chromium` |
 | 重编译差分补丁器页面内嵌 wasm | `cd 差分补丁器/wasm-build && ./verify.sh`（说明见该目录 `README.md`） |
 
 这个仓库的日常验证放在云端；本机没装浏览器时，不要为了“验证一下”去 `npm ci` + `npx playwright install` 跑全量，直接推分支让 CI 跑，成本更低也更接近最终环境。
+
+### 2.1 等 CI 与取证：省 token 的做法
+
+云端的 Playwright 一次大约 4 分钟。**等它跑完只等一次、看结果只取一次**，不要按分钟反复轮询，也不要把整份日志搬进上下文。
+
+- **一次长等待**：推送或打标签后先拿 run id，再等一次就完：
+
+  ```bash
+  gh run watch <run-id> --repo llllllllqq/hellohtml --exit-status --compact
+  # 放后台时：等待用一次 job_output(job_id, wait=true, timeout_ms=600000)，不要另写循环
+  ```
+
+  `--compact` 只显示关键 / 失败步骤，`--exit-status` 失败时返回非零。命令本身默认 3 秒刷新一次，输出留在终端，不占上下文。
+- **禁止的做法**：`for i in $(seq 1 40); do gh run view ...; sleep 15; done`、`sleep 55; gh run view <id>`、`sleep 20; gh run list` 这类“定时看一眼进度”；也不要为了拿测试统计去 `gh run view --log | grep` 拉整份日志（日志有几十万字符，grep 之外全白拉）。`gh run watch` 偶发 `unexpected EOF` 时，改成一次足够长的 `sleep 240` 后单次 `gh run view <run-id> --repo llllllllqq/hellohtml --json status,conclusion`；仍然拿不到才低频重试（间隔 ≥60 秒），并在汇报里说明。
+- **到终态后一条命令取齐证据**：状态与结论、各 job 的结论、测试统计（passed / skipped / failed）、Release 附件与最新 tag、zip 内容核对，都在同一条命令里用分隔符输出，不要拆成好几次调用：
+
+  ```bash
+  cd /path/to/hellohtml
+  echo '== run';      gh run view <run-id> --repo llllllllqq/hellohtml --json status,conclusion,jobs \
+                        --jq '{status,conclusion,jobs:[.jobs[]|{name,conclusion}]}'
+  echo '== counts';   gh run view <run-id> --repo llllllllqq/hellohtml | grep -E '[0-9]+ (passed|skipped|failed)'
+  echo '== release';  gh release view vX.Y.Z --repo llllllllqq/hellohtml --json assets,tagName \
+                        --jq '{tag:.tagName,assets:[.assets[]|{name,size}]}'
+  echo '== latest';   gh api repos/llllllllqq/hellohtml/releases/latest --jq .tag_name
+  ```
+
+  本仓库没有 APK 之类的二进制产物，这里的“证据”指上表的 Release 附件、HTML 数量（`git ls-files '*.html' | wc -l`）和版本校验（`node scripts/versions.js check vX.Y.Z`），同样并到这一条命令里。
+- **失败时只读失败附近**：先 `gh run view <run-id> --repo llllllllqq/hellohtml --log-failed`，再管道 `grep -n -C 5` / `tail -n 100` 截到报错用例和失败断言那几行；需要单个 job 的尾部就 `gh run view --job <job-id> --log | tail -n 120`。只有片段不够判断时才下载 `playwright-report` artifact 看 trace / screenshot。**不要把 `gh run view --log` 的整份输出贴进上下文。**
 
 ## 3. 目录结构
 
@@ -326,7 +355,7 @@ test.describe('音频发生器', () => {
 
 - CI 固定跑三个 project：`desktop-chromium`、`mobile-chrome`、`mobile-safari`；移动端会跳过桌面专属用例，所以有大量 skipped 是正常的。
 - v1.21.2 的基线是 **396 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
-- 失败时先看 `gh run view <id> --log-failed`；需要细节再下载 `playwright-report` artifact，看 trace / screenshot。
+- 失败时先看 `gh run view <id> --log-failed`，只截失败附近的片段（`grep -C` / `tail -n`），不要整份日志；需要细节再下载 `playwright-report` artifact，看 trace / screenshot。等 CI 与取证据按 §2.1 做，不要轮询。
 - 不要为了让测试变绿而放宽断言、加无理由的 `waitForTimeout` 或把真实 bug 标成 skip；如果只是环境差异，写清楚原因。
 - 修 bug 时先加一条能复现的回归用例，再修；用例名写清症状（例如“另一个标签页接管后，原页面不再响铃”）。
 
@@ -394,7 +423,7 @@ git add -A
 git commit -m "Add <功能>; bump to v1.21.2"
 git push origin main
 
-# 5. 等 main 的 CI 绿（见第 2 节命令），再打标签
+# 5. 等 main 的 CI 绿（见 §2.1 的一次长等待），再打标签
 git tag v1.21.2
 git push origin v1.21.2
 ```
@@ -464,7 +493,7 @@ gh release edit v1.21.2 --repo llllllllqq/hellohtml --notes-file notes.md
 
 - `edit` 之前必须先用 `read` 看真实文件；文件在两次读取之间被改过时要重新读，不要凭记忆替换。
 - 每次 bash 都是新 shell，`/tmp` 可能被清；临时文件放工作区，用完删掉，不要留在仓库里。
-- `gh` 在部分环境需要 `XDG_CACHE_HOME=/tmp/ghcache`；`gh run watch` 偶发 `unexpected EOF`，改用 `gh run view` 轮询/查看。
+- `gh` 在部分环境需要 `XDG_CACHE_HOME=/tmp/ghcache`；`gh run watch` 偶发 `unexpected EOF`，改成一次长等待后单次 `gh run view`（见 §2.1），不要退回“每分钟 `sleep` 一次再看”的轮询，也不要拉整份 `--log`。
 - 不要并行跑会互相覆盖的格式化/生成命令；改完看 `git diff`，确认没有把无关文件带进去。
 
 **测试**
