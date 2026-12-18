@@ -20,7 +20,7 @@ test.describe('文本编辑器', () => {
     await page.goto(PAGE);
 
     await expect(page).toHaveTitle('未命名.txt · 文本编辑器');
-    await expect(page.locator('.ver')).toHaveText(/^v\d+\.\d+\.\d+$/);
+    await expect(page.locator('.ver')).toHaveText(/^v\d+$/);
     await expect(page.locator('#fileName')).toHaveValue('未命名.txt');
     await expect(page.locator('#editor')).toHaveValue('');
     await expect(page.locator('#fsLabel')).toHaveText('16');

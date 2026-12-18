@@ -2,7 +2,7 @@
 
 本文件写给在本仓库工作的 AI 代理（也适用于人类贡献者），只记录跨项目的约定、流程和容易踩的坑；功能、用法、实现细节和限制写在根 [README.md](README.md) 与各子项目 README 里，这里不重复。
 
-当前基线：**v1.21.3**，11 个子项目、13 个 HTML 页面。数量会随项目变化，规则不变。
+当前发布基线：**v2.0.0**；11 个子项目、13 个 HTML 页面。页面各自使用 `vN`（见 §6）。数量会随项目变化，规则不变。
 
 动手前建议按顺序读：
 
@@ -11,21 +11,21 @@
 3. 本文件：约定、流程、常见坑
 4. 改测试前，先看 [tests/structure.spec.js](tests/structure.spec.js) 和 [tests/utils.js](tests/utils.js)
 
-本文件里的 `X.Y.Z` / `vX.Y.Z` 是版本占位，执行时替换成目标版本；除顶部基线外不写死当前版本，避免每次发版反复改本文件。
+本文件里的 `X.Y.Z` / `vX.Y.Z` 是发布版本占位，`vN` 是页面版本占位；执行时替换成目标值。除顶部基线外不写死当前版本，避免每次发版反复改本文件。
 
 ## 1. 不可协商的约定
 
 1. **单文件、零依赖、离线可用**：每个页面就是一个 `.html`，CSS / JS / 图标全部内联，双击 `file://` 能打开，不依赖构建、npm 包、CDN、后端或网络。
 2. **不擅自删功能、改需求**：用户要“低视觉门槛”就只降视觉门槛；要“加检测”就不要顺手改提醒规则。拿不准先问。
-3. **游戏子项目默认不动**：`21点游戏`、`击鼓传花游戏`、`文字颜色游戏`、`生日老虎机游戏` 本身就是卖视觉效果，除用户明确要求或明确的功能性 bug 外，只同步版本号，不重排样式、不改玩法。
+3. **游戏子项目默认不动**：`21点游戏`、`击鼓传花游戏`、`文字颜色游戏`、`生日老虎机游戏` 本身就是卖视觉效果，除用户明确要求或明确的功能性 bug 外，不重排样式、不改玩法；改到页面时只按规则更新该页版本号。
 4. **工具类项目优先兼容性**：`身份证拼接器`、`音视频剪切器`、`音频发生器`、`提醒器` 在不牺牲功能的前提下尽量少用抬高浏览器门槛的 CSS：能用 margin 就不依赖 flex `gap`，能用 `padding-top` 比例盒就不依赖 `aspect-ratio`。
-5. **全仓库共用一个版本号**：任何页面有改动，所有页面一起升到同一个版本；发版标签必须等于这个版本。
+5. **发布版本与页面版本分离**：发布标签继续用 `vX.Y.Z`；每个页面正文的版本是 `vN`，等于该 HTML 自创建以来的提交次数，只在该页有新提交时增加。发布时不再把所有页面升到同一版本。
 6. **验证优先交给云端 CI**：默认不在本地装浏览器跑全量 Playwright；本地最多单跑一个 spec 定位问题，结论以 GitHub Actions 为准。
 7. **文档如实写限制**：做不到的事、会晚几十秒的事、哪些浏览器不支持，写进 README 的“已知限制”，不要用模糊说法糊过去。
 8. **交付说人话**：对用户用中文汇报，先给结果、链接和测试数字，再补充实现细节。
 9. **第三方代码必须声明许可证**：页面里嵌入了外部项目编译出的 WebAssembly 或源码片段时，HTML 里（顶部注释 + 页面底部可展开的许可全文）和子项目目录里（`LICENSE-<项目>.txt`）都要声明原项目版权行与许可全文，并在子项目 README 里单列说明。上游版本要记录并在发版时校验（当前只有 `差分补丁器` 内嵌 HDiffPatch，见 `差分补丁器/upstream.json` 与 `scripts/upstream.js`）。
 
-这些取舍是刻意的：单文件 + 离线方便分发；统一版本保证任何 zip 都是同一套；云端 CI 不依赖本机浏览器，但每轮要等几分钟；发布包只含 HTML，所以 `21点游戏/bg.jpg` 不在包里。游戏卖观感、工具卖“在哪都能打开”，两类不要互相套用。
+这些取舍是刻意的：单文件 + 离线方便分发；发布标签保证同一个发布批次、页面版本各自反映该文件提交次数；云端 CI 不依赖本机浏览器，但每轮要等几分钟；发布包只含 HTML，所以 `21点游戏/bg.jpg` 不在包里。游戏卖观感、工具卖“在哪都能打开”，两类不要互相套用。
 
 ### 1.1 多机维护
 
@@ -44,8 +44,8 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 
 | 目的 | 命令 |
 | --- | --- |
-| 检查所有页面版本号是否一致 | `npm run version:check` |
-| 把所有页面统一升到新版本 | `npm run version:set -- X.Y.Z` |
+| 按 Git 历史校验每个页面的 `vN` | `npm run version:check`（需要完整历史，提交后运行） |
+| 提交前同步页面版本号 | `npm run version:sync`（写入本次提交后的值，之后必须提交） |
 | 动手前确认本地是否落后远端 | `git fetch origin && git rev-list --left-right --count main...origin/main` |
 | 看最近的 CI / Release 运行 | `gh run list --repo llllllllqq/hellohtml --limit 5` |
 | 看某次运行的结果 | `gh run view <run-id> --repo llllllllqq/hellohtml` |
@@ -55,7 +55,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 | 校验内嵌 HDiffPatch 是否落后上游 | `node scripts/upstream.js check`（发版时 CI 自动跑） |
 | 本地单跑一个 spec（仅当已装好浏览器） | `npx playwright test tests/xxx.spec.js --project=desktop-chromium` |
 | 云端编译差分补丁器 wasm | 改 `差分补丁器/wasm-build/**` 后推 main，或 `gh workflow run wasm.yml --repo llllllllqq/hellohtml --ref main`（输入没变时复用缓存） |
-| 取回云端构建的页面（页面过期时） | `gh run download <run-id> --repo llllllllqq/hellohtml -n wasm-built-page -D /tmp/wasm-page`，替换 `差分补丁器/hdiffpatch-ultralow.html` 后提交 |
+| 取回云端构建的页面（页面过期时） | `gh run download <run-id> --repo llllllllqq/hellohtml -n wasm-built-page -D /tmp/wasm-page`，替换 `差分补丁器/hdiffpatch-ultralow.html` 后运行 `npm run version:sync` 并提交 |
 | 本地重编差分补丁器 wasm（一般不用） | `cd 差分补丁器/wasm-build && ./verify.sh`（说明见该目录 `README.md`） |
 
 日常验证放在云端；本机没装浏览器时，不要为了“验证一下”去 `npm ci` + `npx playwright install` 跑全量，直接推分支让 CI 跑，成本更低也更接近最终环境。wasm 编译也一样：默认交给 `wasm.yml`，不要在本地装 clang 重编，只有排查构建脚本时才需要本地 `verify.sh`。
@@ -77,7 +77,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
   echo '== latest';   gh api repos/llllllllqq/hellohtml/releases/latest --jq .tag_name
   ```
 
-  这里要取齐的“证据”包括：状态与结论、各 job 的结论、测试统计（passed / skipped / failed）、Release 附件与最新 tag、HTML 数量（`git ls-files '*.html' | wc -l`）和版本校验（`node scripts/versions.js check vX.Y.Z`），能并到同一条命令的就并进去。
+  这里要取齐的“证据”包括：状态与结论、各 job 的结论、测试统计（passed / skipped / failed）、Release 附件与最新 tag、HTML 数量（`git ls-files '*.html' | wc -l`）和页面版本校验（`npm run version:check`），能并到同一条命令的就并进去。
 - **失败时只读失败附近**：先 `gh run view <run-id> --repo llllllllqq/hellohtml --log-failed`，再用 `grep -n -C 5` 或 `tail -n 100` 截到报错用例和失败断言那几行；需要单个 job 的尾部就 `gh run view --job <job-id> --log | tail -n 120`。只有片段不够判断时才下载 `playwright-report` artifact 看 trace / screenshot。**不要把 `gh run view --log` 的整份输出贴进上下文。**
 
 ### 2.2 少调用、少重复上下文
@@ -100,7 +100,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 ├── package.json              # 只有 Playwright 与版本脚本，没有运行时依赖
 ├── playwright.config.js      # 3 个 project：桌面 Chrome / Pixel 5 / iPhone 13
 ├── scripts/
-│   └── versions.js           # 统一读写各页面的 class="ver" 版本号
+│   └── versions.js           # 按 Git 历史管理各页面的 class="ver" vN 版本号
 ├── tests/
 │   ├── structure.spec.js     # 仓库结构自检（README、版本号、根 README 表格）
 │   ├── utils.js              # 横向溢出、viewport 断言
@@ -126,7 +126,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 2. 套 §5 的页面规范：`lang`、`charset`、viewport、`color-scheme`，页面可见标题里恰好一个版本标记，`<title>` 不带版本号。
 3. 写子项目 README（§8.1）和 `tests/<subproject>.spec.js`（§7）；用到第三方代码时按 §1 第 9 条处理。
 4. 更新根 README（§8.2）和本文件顶部基线 / 数量（如变化）。
-5. 补 CHANGELOG、统一升版、验证后提交发版（§6、§9）。
+5. 补 CHANGELOG、运行 `npm run version:sync`、验证后提交发版（§6、§9）。
 
 ## 5. 单文件页面规范
 
@@ -143,7 +143,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 <style>/* 全部内联 */</style>
 </head>
 <body>
-  <h1>功能名 <span class="ver">vX.Y.Z</span></h1>
+  <h1>功能名 <span class="ver">vN</span></h1>
   <!-- 页面内容 -->
 <script>/* 全部内联 */</script>
 </body>
@@ -156,10 +156,10 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 
 ### 5.2 版本标记
 
-- 每页**有且只有一个** `class="ver"` 的元素，内容是 `vX.Y.Z`。
+- 每页**有且只有一个** `class="ver"` 的元素，内容是 `vN`（例如 `v12`，不带括号），N 是该 HTML 自创建以来的提交次数。
 - 位置在页面可见的标题区域（`h1` 里或页面标题容器里），不要只写在注释或 `<title>` 里。
-- 不要用 `id="ver"`、`data-version` 等其它写法，`scripts/versions.js` 只认 `class="ver">vX.Y.Z<`。
-- 测试里断言版本号用正则 `/^v\d+\.\d+\.\d+$/`，**不要写死当前版本号**，否则下次统一升版会误报。
+- 不要用 `id="ver"`、`data-version` 等其它写法，`scripts/versions.js` 只认 `class="ver">vN<`。版本号由脚本根据 Git 历史写入，不要手改成别的数字。
+- 测试里断言版本号用正则 `/^v\d+$/`，**不要写死当前版本号**，否则页面每次提交都会误报。
 
 ### 5.3 离线与 `file://`
 
@@ -224,19 +224,21 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 
 ## 6. 版本号规则（最容易出错）
 
-- **唯一事实来源**是每个页面里的 `class="ver">vX.Y.Z<`，不是 `package.json` 的 `version`（它只是占位，不参与发版）。
-- 全仓库**所有页面**共用一个版本；发版标签 `vX.Y.Z` 必须和页面版本完全一致。
-- **只改文档、没动页面**时：版本号全部不动，也不打标签。
-- 统一升版只用脚本，不要手改页面：
+- **发布版本与页面版本分开**：发布版本继续用 `vX.Y.Z`（Git 标签、Release 标题和附件名）；页面版本写作 `vN`，两者不需要相等，也不要求各页面彼此相同。
+- 页面版本的唯一事实来源是每个 HTML 的 `class="ver">vN<`，不是 `package.json` 的 `version`（占位，不参与发版）。
+- **N 的定义**：该文件（按当前路径）自创建提交以来被提交修改的次数，创建提交算第 1 次。只改某页时只让该页的 N 加 1；没改的页面保持原值。页面改名或移动后按新路径重新计数。
+- **本次提交本身也会计数**：页面改动要在同一次提交里写入 N+1，用脚本准备，不要手写：
 
 ```bash
-npm run version:set -- X.Y.Z
-npm run version:check
-git diff --stat   # 首次升版应看到全部页面都变了；已是目标版本的页面不变属正常
+npm run version:sync   # 提交前：给有改动或标记过期的页面写入下一提交值
+git add -A && git commit ...
+npm run version:check  # 提交后：按 HEAD 历史逐页核对
 ```
 
-- 发版时同步更新根 README 里的版本示例（标签命令、`version:set` 示例、版本规则表格）和本文件顶部的“当前基线”；根 README 示例用当前版本，本文件除顶部基线外用占位符。
-- 测试断言不要写死版本号。发版流程见 §9。
+  `version:sync` 不会提交；写入的值只有在本次提交完成后才与历史一致。若改用 amend/squash 或改写已推送历史（rebase/强推），计数会变，需重新 sync 并提交；CI 会先拦下。
+- **只改文档、没动页面**时：页面版本全部不动，也不打标签（沿用现有惯例）。
+- 计数依赖完整 Git 历史：本地浅克隆先 `git fetch --unshallow`；CI checkout 必须 `fetch-depth: 0`（仓库的 workflow 已设置）。PR 合并引用/Squash merge 的最终次数以最终提交和 `main`/Release 的检查为准。
+- 旧的 `npm run version:set` 已移除，不要再按“全部页面统一升版”操作。测试断言不要写死版本号。发版流程见 §9。
 
 ## 7. 测试范式
 
@@ -261,7 +263,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(PAGE);
-  await expect(page.locator('.ver')).toHaveText(/^v\d+\.\d+\.\d+$/);
+  await expect(page.locator('.ver')).toHaveText(/^v\d+$/);
   await expectResponsiveViewport(page);
   await expectNoHorizontalScroll(page);
   expect(errors).toEqual([]);
@@ -291,7 +293,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 ### 7.5 运行与判读
 
 - CI 固定跑三个 project：`desktop-chromium`、`mobile-chrome`、`mobile-safari`；移动端会跳过桌面专属用例，所以有大量 skipped 是正常的。
-- v1.21.3 的基线是 **399 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
+- v2.0.0 的基线是 **399 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
 - 失败时先看 `gh run view <id> --log-failed`，只截失败附近的片段（`grep -C` / `tail -n`），不要整份日志；需要细节再下载 `playwright-report` artifact，看 trace / screenshot。等 CI 与取证据按 §2.1 做，不要轮询。
 - 不要为了让测试变绿而放宽断言、加无理由的 `waitForTimeout` 或把真实 bug 标成 skip；如果只是环境差异，写清楚原因。
 - 修 bug 时先加一条能复现的回归用例，再修；用例名写清症状（例如“另一个标签页接管后，原页面不再响铃”）。
@@ -330,7 +332,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 - “项目结构”表格加一行 `[子项目](子项目/)`（新增子项目时）
 - 正文里的子项目数量（当前“十一个子项目”）和页面数量（当前“十三个页面”）
 - “测试覆盖”列表加上新子项目
-- 版本示例（`git tag vX.Y.Z`、`npm run version:set -- X.Y.Z`、版本规则表格）按当前版本更新
+- 发布版本示例（`git tag vX.Y.Z`、版本规则表格）按当前发布版本更新；页面版本使用 `vN` 占位，不需要逐页维护具体数字
 - 如果新增了目录或测试文件，补对应说明
 - 每次发版同步 `CHANGELOG.md` 顶部的版本记录
 
@@ -339,17 +341,16 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 ### 9.1 流水线怎么跑
 
 - `ci.yml`：push 到 `main`、PR、Release published、手动触发都会调用 `test.yml`。只改 `AGENTS.md`、`CHANGELOG.md`、`LICENSE` 的推送 / PR 不触发 CI（`paths-ignore`），因为没有任何测试读这三个文件；`README.md` 故意不忽略，`tests/structure.spec.js` 会校验它。纯这类改动不需要浏览器测试，核对链接和基线即可；需要验证时去 Actions 手动「Run workflow」。只含这些路径的 PR 若启用了分支保护，必填检查会一直等（本仓库主要直推 main）。
-- `test.yml`：固定 `mcr.microsoft.com/playwright:v1.64.1-noble` 容器，`npm ci` 后跑 `npx playwright test`，上传报告 artifact。
+- `test.yml`：checkout 使用 `fetch-depth: 0`（页面版本要数完整历史），先运行 `npm run version:check`，再在固定 `mcr.microsoft.com/playwright:v1.64.1-noble` 容器里 `npm ci` 后跑 `npx playwright test`，上传报告 artifact。
 - `wasm.yml`：只在 `差分补丁器/wasm-build/**` 或自身变化、以及手动触发时运行；按构建输入哈希缓存复用 wasm（命中则跳过安装 clang、下载上游和编译），未命中才在 `ubuntu-24.04` 用 clang/lld 18 编译并跑编码检查与三个 Node 回归。构建结果与页面不一致时上传 `wasm-built-page` artifact 并失败，**不自动提交**；本地只需要下载页面产物和 git 操作，不要手改页面里的 Base64。缓存键故意不含 `worker-src.js`：只改 Worker 时会复用 wasm 再重新内嵌比对页面；要强制重编就改缓存键里的工具链标记或删掉 Actions 缓存。
-- `release.yml`：推 `v*` 标签后，先跑测试，再 `node scripts/versions.js check "$GITHUB_REF_NAME"` 校验版本，再用 `git archive HEAD -- '*.html'` 打 zip，最后 `gh release create`（已存在则只更新附件）。
+- `release.yml`：推 `v*` 标签后，先跑测试，再校验标签为 `vX.Y.Z` 并运行 `npm run version:check` 逐页核对 `vN`，然后用 `git archive HEAD -- '*.html'` 打 zip，最后 `gh release create`（已存在则只更新附件）。
 
 ### 9.2 一次完整发版
 
 ```bash
 # 1. 改代码 + 测试 + README
-# 2. 所有页面统一升版
-npm run version:set -- X.Y.Z
-npm run version:check
+# 2. 页面有改动时，提交前同步页面版本（写的是提交后的值）
+npm run version:sync
 
 # 3. 在 CHANGELOG.md 顶部补本次版本记录
 #    格式：## [x.y.z] - YYYY-MM-DD，写新增/变更/修复/测试
@@ -360,21 +361,22 @@ git add -A
 git commit -m "Add <功能>; bump to vX.Y.Z"
 git push origin main
 
-# 5. 等 main 的 CI 绿（见 §2.1 的一次长等待），再打标签
+# 5. 本地复核 + 等 main 的 CI 绿（见 §2.1 的一次长等待），再打标签
+npm run version:check
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
 - 从 v1.6.0 起，**每次发版都必须更新 CHANGELOG.md**：在顶部新增 `## [x.y.z] - YYYY-MM-DD`，列出新增、变更、修复和测试结果；只改代码不改日志视为未完成。
-- 提交信息用英文祈使句，带子项目 / 动作；涉及版本时在末尾写 `bump to vX.Y.Z`。例如：
-  - `Add audio tone generator subproject; sync versions to vX.Y.Z`
+- 提交信息用英文祈使句，带子项目 / 动作；发版时在末尾写 `bump to vX.Y.Z`。例如：
+  - `Add audio tone generator subproject; sync page versions`
   - `Reminder: detect browser suspend/freeze and catch up on wake; bump to vX.Y.Z`
   - `Fix duplicate ringing when another tab takes over the reminder ownership`
 - 标签一旦推送就不要移动 / 强推；发现版本或内容错了，先停下来问用户，不要静默改标签。
 - `release.yml` 在打包前会跑 `node scripts/upstream.js check`：内嵌的 HDiffPatch 版本必须等于上游最新 release，否则发版失败。上游确实发了新版且这次不跟时，先把版本填进 `upstream.json.acknowledgedVersion`（这是一次明确提交，不是跳过）；不要为了发版去改脚本或删步骤。
 - Release 的 zip 只包含 `*.html`，**不含 README、测试、`bg.jpg`**；`21点游戏` 的自定义背景因此不在包里，这是已知行为，README 里已说明。
 - 新文件必须先 `git add`；`git archive` 只打包已跟踪文件。
-- 发版时把根 README 的版本示例、本文件顶部基线和相关数字一起更新；`AGENTS.md` 的修改尽量集中到这一次完成。
+- 发版时把根 README 的发布版本示例、本文件顶部基线和相关数字一起更新；页面版本不要求统一，不要新增逐页版本同步表；`AGENTS.md` 的修改尽量集中到这一次完成。
 
 ### 9.3 Release notes
 
@@ -388,7 +390,7 @@ git push origin vX.Y.Z
 CI：X passed / Y skipped，三种环境全绿。
 
 ## 版本
-全仓库统一升级到 vX.Y.Z（新增页面 + 其余页面仅同步版本号）。
+发布版本 vX.Y.Z；页面版本按各自提交次数显示为 vN，不随发布统一升级。
 
 ## 附件
 `hellohtml-vX.Y.Z-html.zip`：N 个 HTML 页面，保留子目录结构。
@@ -406,7 +408,7 @@ gh release edit vX.Y.Z --repo llllllllqq/hellohtml --notes-file notes.md
 
 1. `gh release view vX.Y.Z --json assets`：附件名、大小正确，只有一个 zip。
 2. zip 内 HTML 数量等于 `git ls-files '*.html' | wc -l`（release workflow 已校验，但人工再看一眼）。
-3. `node scripts/versions.js check vX.Y.Z` 本地通过（CI 已跑过，用于核对）。
+3. `npm run version:check` 本地通过（CI 已跑过，用于核对）。
 4. 确认它是最新 Release（`gh api repos/llllllllqq/hellohtml/releases/latest --jq .tag_name`），说明文字没有残留旧版本号。
 
 ## 10. 完成定义（Definition of Done）
@@ -415,27 +417,27 @@ gh release edit vX.Y.Z --repo llllllllqq/hellohtml --notes-file notes.md
 
 - [ ] 页面双击 `file://` 能打开，控制台无未捕获异常
 - [ ] 移动端 360–390px 无横向滚动，主要按钮可点
-- [ ] 恰好一个 `class="ver"`，`<title>` 不含版本号
+- [ ] 恰好一个 `class="ver">vN<`，`<title>` 不含版本号
 - [ ] 新功能 / 修复有对应用例，旧用例没有被无理由放宽
 - [ ] 子项目 README 更新（功能、限制、兼容、测试）
 - [ ] 根 README 的表格 / 数量 / 测试覆盖 / 版本示例同步
 - [ ] CHANGELOG.md 顶部已记录本次版本（新增 / 变更 / 修复 / 测试）
-- [ ] `npm run version:set -- X.Y.Z` 后 `npm run version:check` 通过，所有页面都变（当前 13 个；新增页面后以实际数量为准）
+- [ ] 提交前运行 `npm run version:sync`，提交后 `npm run version:check` 通过；只有受影响页面的 `vN` 增加，其余页面不变
 - [ ] 推 main 后 CI 全绿（0 failed）
-- [ ] 需要发版时：标签 = 页面版本，Release 附件是 HTML-only zip，notes 为中文且版本正确
+- [ ] 需要发版时：标签为 `vX.Y.Z`（与页面版本独立），Release 附件是 HTML-only zip，notes 为中文且发布版本正确
 - [ ] 对用户的汇报是中文，包含改动摘要、测试数字、Release / CI 链接
 
 ## 11. 汇报模板
 
 ```markdown
-已完成，版本 vX.Y.Z。
+已完成，发布版本 vX.Y.Z。
 
 ## 改了什么
 - ...
 
 ## 验证
 - CI：X passed / Y skipped / 0 failed（链接）
-- 版本：N 个页面统一为 vX.Y.Z，与标签一致
+- 版本：受影响的 N 个页面各自更新为 vN（与该页提交次数一致），发布标签 vX.Y.Z 独立
 
 ## 发布
 - Release（链接）

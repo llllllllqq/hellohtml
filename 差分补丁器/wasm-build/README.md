@@ -11,7 +11,7 @@
 - **什么时候跑**：push / PR 改动 `差分补丁器/wasm-build/**` 或 workflow 自身，以及手动 `workflow_dispatch`；普通页面改动不会触发它。
 - **复用上次结果**：先用 `actions/cache/restore` 按构建输入哈希取出 `out/hdiffpatch.wasm`、`out/hdiffpatch-stripped.wasm`。哈希覆盖 `build.sh`、`prepare-upstream.sh`（含 HDiffPatch 版本、URL 和 SHA-256）、`strip.js`、`tools/replace-throw.js`、`src/**` 以及工具链标记；命中后跳过 apt 安装、上游下载和编译，直接验证这份 wasm。只有缓存未命中才在 `ubuntu-24.04` 上装 `clang` / `lld`（18.x），跑 `prepare-upstream.sh` + `build.sh`，然后把产物保存回缓存。
 - **验证**：无论是否命中缓存，都会跑 `tools/check-encoding.js`（未裁剪和裁剪后的 wasm 各一遍）和 `test-diff.js` / `test-patch-stream.js` / `test-worker.js` 三个 Node 回归。
-- **页面同步**：在临时副本上运行 `embed.js`，再和已提交的页面对比；不一致时上传 `wasm-built-page` artifact 并让 job 失败，**不会自动提交**。下载替换页面后，按仓库规则升版、更新 CHANGELOG 再提交。
+- **页面同步**：在临时副本上运行 `embed.js`，再和已提交的页面对比；不一致时上传 `wasm-built-page` artifact 并让 job 失败，**不会自动提交**。下载替换页面后，运行 `npm run version:sync` 同步页面版本、更新 CHANGELOG 再提交。
 - **只改 Worker**：`worker-src.js` 在触发路径内、但不在 wasm 缓存键里，所以会复用 wasm、重新内嵌并比对页面。
 - **缓存失效**：GitHub 缓存长时间（默认 7 天）没人访问会被清理，空间不足也会被淘汰；下次运行会在云端重编，仍然不占本地资源。想强制重编，可以改缓存键里的工具链标记或删掉 Actions 缓存。
 
@@ -284,7 +284,7 @@ throw std::runtime_error( ... );  ->  __builtin_trap();
 
 ## 替换页面里的 wasm
 
-正常流程：改 `wasm-build/` → 推 main 或手动触发 `wasm.yml` → 页面过期时下载 `wasm-built-page` artifact 替换 `../hdiffpatch-ultralow.html` → 升版、更新 CHANGELOG 后提交。只有本地调试时才执行下面的命令。
+正常流程：改 `wasm-build/` → 推 main 或手动触发 `wasm.yml` → 页面过期时下载 `wasm-built-page` artifact 替换 `../hdiffpatch-ultralow.html` → 运行 `npm run version:sync`、更新 CHANGELOG 后提交。只有本地调试时才执行下面的命令。
 
 确认本地构建和测试都通过后：
 
@@ -300,16 +300,16 @@ node embed.js
 然后按仓库规则走发版流程：
 
 ```bash
-npm run version:set -- X.Y.Z
-npm run version:check
+npm run version:sync
 # 更新 CHANGELOG.md、根 README、子项目 README、AGENTS.md 里的版本/体积/数字
 git add -A
-git commit -m "Patch tool: rebuild wasm; bump to vX.Y.Z"
+git commit -m "Patch tool: rebuild wasm; sync page versions"
+npm run version:check   # 提交后校验；CI 也会检查
 git push origin main
 # 等 CI 绿后打 tag、发 Release
 ```
 
-如果只改构建文档、没有改页面，按仓库规则**不升版本、不打标签**。
+如果只改构建文档、没有改页面，页面版本不变，也不打标签。
 
 ## 升级 HDiffPatch 上游
 
@@ -318,7 +318,7 @@ git push origin main
 3. 如果 wrapper 用到的上游 API 有变化，按 `src/wrapper.cpp` 的编译错误和 `patch.h` / `diff.h` 调整
 4. `node embed.js` 写回页面
 5. 同步页面文案、子项目 README、`LICENSE-hdiffpatch.txt` 里的版本/版权年份，把 `upstream.json` 的 `version` 改成新版本
-6. 升版、提交、CI、发版
+6. 运行 `npm run version:sync`、提交、CI、发版
 
 发版时 `scripts/upstream.js` 会校验 `upstream.json.version` 等于上游最新 release；如果确认暂不跟进新版，填 `acknowledgedVersion` 并说明原因，不要改脚本绕过。
 

@@ -96,7 +96,7 @@ jobs:
               echo "### 页面需要更新"
               echo
               echo "本次构建的 wasm / Worker 源与页面内嵌内容不一致。"
-              echo '下载 `wasm-built-page` artifact，替换页面后按仓库规则升版并提交。'
+              echo '下载 `wasm-built-page` artifact，替换页面后运行 `npm run version:sync` 同步页面版本并提交。'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -111,5 +111,5 @@ jobs:
       - name: Fail if page is stale
         if: steps.page.outputs.changed == 'true'
         run: |
-          echo "::error file=差分补丁器/hdiffpatch-ultralow.html::内嵌 wasm 或 Worker 源与本次构建不一致；请下载 wasm-built-page artifact 替换页面并提交"
+          echo "::error file=差分补丁器/hdiffpatch-ultralow.html::内嵌 wasm 或 Worker 源与本次构建不一致；请下载 wasm-built-page artifact，替换页面后运行 npm run version:sync 并提交"
           exit 1

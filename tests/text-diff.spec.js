@@ -21,7 +21,7 @@ test.describe('文本对比器', () => {
     await page.goto(PAGE);
 
     await expect(page).toHaveTitle('文本对比 · Diff');
-    await expect(page.locator('.ver')).toHaveText(/^v\d+\.\d+\.\d+$/);
+    await expect(page.locator('.ver')).toHaveText(/^v\d+$/);
     await expect(page.locator('#workspace')).toHaveClass(isMobile ? /stack/ : /side/);
     await expect(page.locator('#stats')).toHaveText('');
     await expect(page.locator('#submitA')).toBeDisabled();

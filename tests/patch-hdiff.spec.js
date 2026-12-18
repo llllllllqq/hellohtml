@@ -110,7 +110,7 @@ test.describe('差分补丁器', () => {
     await page.goto(PAGE);
 
     await expect(page).toHaveTitle('HDiffPatch 差分补丁 · 极低内存版');
-    await expect(page.locator('.ver')).toHaveText(/^v\d+\.\d+\.\d+$/);
+    await expect(page.locator('.ver')).toHaveText(/^v\d+$/);
     await expect(page.locator('h1')).toContainText('HDiffPatch 差分补丁');
     await expect(page.locator('#genOut')).toHaveText('结果会显示在这里。');
     await expect(page.locator('#appOut')).toHaveText('结果会显示在这里。');
