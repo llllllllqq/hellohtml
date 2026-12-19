@@ -13,6 +13,17 @@ function makeBytes(size, seed) {
   return bytes;
 }
 
+/** 高熵伪随机字节：与 makeBytes 的结构化数据不同，用于生成接近文件大小的补丁。 */
+function makeNoise(size, seed) {
+  const bytes = new Uint8Array(size);
+  let x = seed >>> 0;
+  for (let i = 0; i < size; i += 1) {
+    x = (x * 1664525 + 1013904223) >>> 0;
+    bytes[i] = x >>> 24;
+  }
+  return bytes;
+}
+
 function sha1(buffer) {
   return crypto.createHash('sha1').update(buffer).digest('hex');
 }
@@ -252,8 +263,8 @@ test.describe('差分补丁器', () => {
     expect(sha1(denseRestored.bytes)).toBe(sha1(Buffer.from(denseNew)));
 
     // 随机数据生成大补丁：还原端补丁顺序读会走 256KB 预读缓存
-    const randomOld = makeBytes(1024 * 1024, 122);
-    const randomNew = makeBytes(1024 * 1024, 123);
+    const randomOld = makeNoise(1024 * 1024, 122);
+    const randomNew = makeNoise(1024 * 1024, 123);
     const { bytes: bigPatch } = await generate(page, randomOld, randomNew, 'random.bin');
     expect(bigPatch.length).toBeGreaterThan(512 * 1024);
     const randomRestored = await apply(page, randomOld, bigPatch);
