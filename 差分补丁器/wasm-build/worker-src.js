@@ -64,7 +64,13 @@ function decodeB64(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i
 
 /* ---------- 生成补丁：文件留在 JS，wasm 只拿算法工作区 ---------- */
 var E=null,oldF=null,newF=null,diffWrites=[],fr=new FileReaderSync();
-function vm(){return new Uint8Array(E.memory.buffer);}
+var wasmView=null,newCache=null,oldCache=null;
+var GEN_CACHE_BLOCK=64*1024,GEN_CACHE_BLOCKS=4,GEN_CACHE_MAX_READ=4096,GEN_CACHE_NEAR=64*1024,GEN_CACHE_ACTIVATE=32;
+function vm(){
+  var b=E.memory.buffer;
+  if(!wasmView||wasmView.buffer!==b)wasmView=new Uint8Array(b);
+  return wasmView;
+}
 function readFrom(chunks,pos,dst,len){
   var tmp=new Uint8Array(len),filled=new Uint8Array(len),i;
   for(var k=0;k<chunks.length;k++){
@@ -88,23 +94,57 @@ function sha1File(file){
   }
   return h.digest();
 }
+/* 生成端：HDiffPatch 序列化小 cover 时会对旧/新文件发起大量 1~8 字节读。
+   连续出现 32 个相距 <=64KB 的小读后，才启用 64KB 块缓存（每文件保留 4 块，固定 256KB），
+   避免稀疏的几字节读被放大成整块读取；大读和孤立小读仍直读。 */
+function readCached(cache,pos,dst,len){
+  var file=cache.file;
+  if(!file||pos<0||pos+len>file.size)return 0;
+  if(!len)return 1;
+  var small=len<=GEN_CACHE_MAX_READ;
+  var near=small&&cache.lastSmall>=0&&Math.abs(pos-cache.lastSmall)<=GEN_CACHE_NEAR;
+  if(small){
+    cache.lastSmall=pos;
+    if(near)cache.nearRun++;else cache.nearRun=0;
+    if(cache.nearRun<GEN_CACHE_ACTIVATE)near=false;
+  }
+  if(!small||!near){
+    var buf=fr.readAsArrayBuffer(file.slice(pos,pos+len));
+    vm().set(new Uint8Array(buf),dst);return 1;
+  }
+  var view=vm(),at=pos,left=len,out=dst;
+  while(left>0){
+    var start=Math.floor(at/GEN_CACHE_BLOCK)*GEN_CACHE_BLOCK,hit=-1,i;
+    for(i=0;i<cache.blocks.length;i++)if(cache.blocks[i].start===start){hit=i;break;}
+    var block;
+    if(hit>=0){
+      block=cache.blocks.splice(hit,1)[0];
+      cache.blocks.push(block);
+    }else{
+      var end=Math.min(file.size,start+GEN_CACHE_BLOCK);
+      block={start:start,data:new Uint8Array(fr.readAsArrayBuffer(file.slice(start,end)))};
+      if(cache.blocks.length>=GEN_CACHE_BLOCKS)cache.blocks.shift();
+      cache.blocks.push(block);
+    }
+    var off=at-start,take=Math.min(left,block.data.length-off);
+    view.set(block.data.subarray(off,off+take),out);
+    at+=take;out+=take;left-=take;
+  }
+  return 1;
+}
 function genImports(){
   return {env:{
     hd_read_new:function(pos,dst,len){
       pos=Number(pos);len=Number(len);
-      if(!newF||pos+len>newF.size)return 0;
-      var buf=fr.readAsArrayBuffer(newF.slice(pos,pos+len));
-      vm().set(new Uint8Array(buf),dst);return 1;
+      return readCached(newCache,pos,dst,len);
     },
     hd_read_old:function(pos,dst,len){
       pos=Number(pos);len=Number(len);
-      if(!oldF||pos+len>oldF.size)return 0;
-      var buf=fr.readAsArrayBuffer(oldF.slice(pos,pos+len));
-      vm().set(new Uint8Array(buf),dst);return 1;
+      return readCached(oldCache,pos,dst,len);
     },
     hd_write_diff:function(pos,src,len){
       pos=Number(pos);len=Number(len);
-      diffWrites.push({pos:pos,data:new Uint8Array(vm().subarray(src,src+len))});return 1;
+      var view=vm();diffWrites.push({pos:pos,data:new Uint8Array(view.subarray(src,src+len))});return 1;
     },
     hd_read_diff:function(pos,dst,len){pos=Number(pos);len=Number(len);return readFrom(diffWrites,pos,dst,len);},
     hd_write_new:function(){return 0;}
@@ -113,6 +153,7 @@ function genImports(){
 
 /* ---------- 流式还原：旧文件随机读、补丁顺序读、新文件顺序写给 JS ---------- */
 var patchF=null,patchOff=0,outSize=0,outParts=null,outBuf=null,outLen=0,outWrote=0,outSHA=null,lastProgress=0,verifyOnly=false;
+var PATCH_CACHE_SIZE=256*1024,patchCache=null,patchCachePos=0,patchCacheLen=0;
 var OUT_CHUNK=4<<20; // 4MB：每次 flushed 成一个小 Blob，最后拼成复合 Blob，避免再复制整份新文件
 function flushOut(){
   if(!outLen)return;
@@ -129,8 +170,19 @@ function applyReadPatch(pos,dst,len){
   pos=Number(pos);len=Number(len);
   var p=patchOff+pos;
   if(!patchF||p<0||p+len>patchF.size)return 0;
-  var buf=fr.readAsArrayBuffer(patchF.slice(p,p+len));
-  vm().set(new Uint8Array(buf),dst);return 1;
+  if(!len)return 1;
+  if(len<=PATCH_CACHE_SIZE&&patchCache&&p>=patchCachePos&&p+len<=patchCachePos+patchCacheLen){
+    vm().set(patchCache.subarray(p-patchCachePos,p-patchCachePos+len),dst);return 1;
+  }
+  var start=p,end,data;
+  if(len>PATCH_CACHE_SIZE){
+    end=p+len;data=new Uint8Array(fr.readAsArrayBuffer(patchF.slice(start,end)));
+  }else{
+    end=Math.min(patchF.size,p+PATCH_CACHE_SIZE);
+    data=new Uint8Array(fr.readAsArrayBuffer(patchF.slice(start,end)));
+    patchCache=data;patchCachePos=start;patchCacheLen=end-start;
+  }
+  vm().set(data.subarray(p-start,p-start+len),dst);return 1;
 }
 function applyWriteNew(pos,src,len){
   pos=Number(pos);len=Number(len);
@@ -171,6 +223,8 @@ onmessage=function(ev){
   try{
     if(d.cmd==='gen'){
       oldF=d.old;newF=d.new;diffWrites=[];
+      oldCache={file:oldF,blocks:[],lastSmall:-1,nearRun:0};
+      newCache={file:newF,blocks:[],lastSmall:-1,nearRun:0};
       var headroom=Number(d.headroom)||0;
       if(headroom<30)throw new Error('补丁头预留空间无效');
       /* 先流式算新文件 SHA-1 */
@@ -197,6 +251,7 @@ onmessage=function(ev){
     if(d.cmd==='apply'){
       oldF=d.old;patchF=d.patch;patchOff=Number(d.off)||0;outSize=Number(d.size)||0;
       verifyOnly=!!d.verifyOnly;
+      patchCache=null;patchCachePos=0;patchCacheLen=0;
       outParts=[];outBuf=null;outLen=0;outWrote=0;outSHA=new SHA1();lastProgress=0;
       if(!oldF||!patchF)throw new Error('文件无效');
       WebAssembly.instantiate(decodeB64(WASM_B64),applyImports()).then(function(r){

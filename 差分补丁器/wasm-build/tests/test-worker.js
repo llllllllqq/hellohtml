@@ -133,6 +133,17 @@ function parseHead(patch) {
   if (a.mem !== 16) throw new Error('wasm memory should stay 16MB, got ' + a.mem);
   console.log(`worker 1MB: ok bytes=${a.bytes.length} chunks=${Math.ceil(a.bytes.length / OUT_CHUNK)} mem=${a.mem}MB digest=${a.digest.slice(0, 12)}`);
 
+  // 1MB 随机数据：补丁接近 1MB，覆盖补丁顺序读缓存的多个 256KB 窗口
+  const randOld = makeBytes(1024 * 1024, 31);
+  const randNew = makeBytes(1024 * 1024, 32);
+  const gRand = await gen(randOld, randNew, 'random.bin');
+  if (gRand.patch.length < 512 * 1024) throw new Error('random patch unexpectedly small: ' + gRand.patch.length);
+  const aRand = await apply(randOld, gRand.patch, parseHead(gRand.patch));
+  if (aRand.error) throw new Error('random apply error: ' + aRand.error);
+  if (!aRand.bytes.equals(randNew)) throw new Error('random restored bytes mismatch');
+  if (aRand.digest !== sha1(randNew)) throw new Error('random restored digest mismatch');
+  console.log(`worker 1MB random: ok patch=${gRand.patch.length}B bytes=${aRand.bytes.length} mem=${aRand.mem}MB digest=${aRand.digest.slice(0, 12)}`);
+
   // 错误分支：旧文件大小不对
   const bad = await apply(makeBytes(4096, 9), g.patch, head);
   if (!bad.error || !/补丁应用失败/.test(bad.error)) throw new Error('bad old size not rejected: ' + JSON.stringify(bad));

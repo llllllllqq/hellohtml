@@ -280,7 +280,7 @@ throw std::runtime_error( ... );  ->  __builtin_trap();
 
 ### test-worker.js
 
-在 Node 里用假的 `File` / `FileReaderSync` / `Blob` 执行 `worker-src.js`，覆盖：生成补丁 → 流式还原 → 多块输出（测试时把 `OUT_CHUNK` 改小到 64 KiB）→ SHA-1 → 进度消息 → 错误分支。浏览器里的真实行为由 Playwright CI（桌面 Chrome / Pixel 5 / iPhone 13 WebKit）覆盖。
+在 Node 里用假的 `File` / `FileReaderSync` / `Blob` 执行 `worker-src.js`，覆盖：1 MB 密集改动生成（触发旧/新文件 64 KB 小块缓存）→ 1 MB 随机数据生成大补丁（触发 256 KB 补丁预读缓存）→ 流式还原 → 多块输出（测试时把 `OUT_CHUNK` 改小到 64 KiB）→ SHA-1 → 进度消息 → 错误分支。浏览器里的真实行为由 Playwright CI（桌面 Chrome / Pixel 5 / iPhone 13 WebKit）覆盖。
 
 ## 替换页面里的 wasm
 

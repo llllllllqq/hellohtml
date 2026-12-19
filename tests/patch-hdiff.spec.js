@@ -235,6 +235,33 @@ test.describe('差分补丁器', () => {
     expect(errors).toEqual([]);
   });
 
+  test('密集改动与大补丁：缓存路径下生成、还原仍逐字节一致', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.goto(PAGE);
+
+    // 1MB 上 5000 处零散改动：生成端新/旧文件的 1~8 字节读会走小块缓存
+    const denseOld = makeBytes(1024 * 1024, 121);
+    const denseNew = Buffer.from(denseOld);
+    for (let i = 0; i < 5000; i += 1) denseNew[(i * 977 + 3) % denseNew.length] ^= 0x5a;
+
+    const { bytes: densePatch } = await generate(page, denseOld, denseNew, 'dense.bin');
+    expect(parsePatch(densePatch).sha1).toBe(sha1(Buffer.from(denseNew)));
+    const denseRestored = await apply(page, denseOld, densePatch);
+    expect(sha1(denseRestored.bytes)).toBe(sha1(Buffer.from(denseNew)));
+
+    // 随机数据生成大补丁：还原端补丁顺序读会走 256KB 预读缓存
+    const randomOld = makeBytes(1024 * 1024, 122);
+    const randomNew = makeBytes(1024 * 1024, 123);
+    const { bytes: bigPatch } = await generate(page, randomOld, randomNew, 'random.bin');
+    expect(bigPatch.length).toBeGreaterThan(512 * 1024);
+    const randomRestored = await apply(page, randomOld, bigPatch);
+    expect(sha1(randomRestored.bytes)).toBe(sha1(Buffer.from(randomNew)));
+
+    expect(errors).toEqual([]);
+  });
+
   test('还原时用补丁里保存的新文件名，中文名也能保留', async ({ page }) => {
     await page.goto(PAGE);
 
