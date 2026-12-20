@@ -206,6 +206,8 @@ throw std::runtime_error( ... );  ->  __builtin_trap();
 | `hd_read_diff` | 从 JS 侧回读补丁字节（生成端改写头部；还原端顺序读补丁文件） |
 | `hd_write_new` | 把还原出的新文件字节顺序写回 JS（Worker 里攒成 Blob） |
 
+`hd_diff_jsstream` 的 `kMatchBlockSize` 由页面的 matchBlock 控件传入：合法档位是 32 / 64 / 128 / 256 / 512 / 1024，默认 64。Worker 的 `gen` 消息用 `mb` 字段接收，非法值回退到 64；还原端不使用该参数。
+
 几个容易踩的坑：
 
 - `hpatch_TStreamInput.read` 和 `hpatch_TStreamOutput.read_writed` 的**第一个参数类型不同**（`TStreamInput*` vs `TStreamOutput*`），补丁作为 `TStreamInput` 读时必须单独包一层 `s_read_patch`；之前还原端调试失败就是这里只包了 Output 版本。
@@ -280,7 +282,7 @@ throw std::runtime_error( ... );  ->  __builtin_trap();
 
 ### test-worker.js
 
-在 Node 里用假的 `File` / `FileReaderSync` / `Blob` 执行 `worker-src.js`，覆盖：1 MB 密集改动生成（触发旧/新文件 64 KB 小块缓存）→ 1 MB 随机数据生成大补丁（触发 256 KB 补丁预读缓存）→ 流式还原 → 多块输出（测试时把 `OUT_CHUNK` 改小到 64 KiB）→ SHA-1 → 进度消息 → 错误分支。浏览器里的真实行为由 Playwright CI（桌面 Chrome / Pixel 5 / iPhone 13 WebKit）覆盖。
+在 Node 里用假的 `File` / `FileReaderSync` / `Blob` 执行 `worker-src.js`，覆盖：1 MB 密集改动生成（触发旧/新文件 64 KB 小块缓存）→ 1 MB 随机数据生成大补丁（触发 256 KB 补丁预读缓存）→ matchBlock 六个档位的生成/还原与非法值回退 → 流式还原 → 多块输出（测试时把 `OUT_CHUNK` 改小到 64 KiB）→ SHA-1 → 进度消息 → 错误分支。浏览器里的真实行为由 Playwright CI（桌面 Chrome / Pixel 5 / iPhone 13 WebKit）覆盖。
 
 ## 替换页面里的 wasm
 

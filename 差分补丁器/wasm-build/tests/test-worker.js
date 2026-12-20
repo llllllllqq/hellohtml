@@ -85,9 +85,11 @@ function makeBytes(n, seed) {
 }
 const sha1 = (b) => crypto.createHash('sha1').update(b).digest('hex');
 
-async function gen(oldB, newB, newName) {
+async function gen(oldB, newB, newName, mb) {
   const headroom = 10 + Buffer.byteLength(newName || 'f.bin') + 20;
-  post({ cmd: 'gen', old: new FakeFile(oldB), new: new FakeFile(newB, newName), headroom });
+  const msg = { cmd: 'gen', old: new FakeFile(oldB), new: new FakeFile(newB, newName), headroom };
+  if (mb !== undefined) msg.mb = mb;
+  post(msg);
   const d = await waitFor((m) => m.cmd === 'done' || m.cmd === 'error', 'gen');
   if (d.cmd === 'error') throw new Error('gen error: ' + d.msg);
   const buf = Buffer.from(d.patch);
@@ -143,6 +145,24 @@ function parseHead(patch) {
   if (!aRand.bytes.equals(randNew)) throw new Error('random restored bytes mismatch');
   if (aRand.digest !== sha1(randNew)) throw new Error('random restored digest mismatch');
   console.log(`worker 1MB random: ok patch=${gRand.patch.length}B bytes=${aRand.bytes.length} mem=${aRand.mem}MB digest=${aRand.digest.slice(0, 12)}`);
+
+  // matchBlock 档位：六个合法值都能生成并还原，非法值回退到默认 64
+  const mbOld = makeBytes(256 * 1024, 41);
+  const mbNew = Buffer.from(mbOld);
+  for (let i = 0; i < 1000; i++) mbNew[(i * 977 + 3) % mbNew.length] ^= 0x5a;
+  const mbPatches = {};
+  for (const mb of [32, 64, 128, 256, 512, 1024]) {
+    const gMb = await gen(mbOld, mbNew, 'mb.bin', mb);
+    const aMb = await apply(mbOld, gMb.patch, parseHead(gMb.patch));
+    if (aMb.error) throw new Error(`matchBlock ${mb} apply error: ${aMb.error}`);
+    if (!aMb.bytes.equals(mbNew)) throw new Error(`matchBlock ${mb} restored bytes mismatch`);
+    if (aMb.digest !== sha1(mbNew)) throw new Error(`matchBlock ${mb} restored digest mismatch`);
+    mbPatches[mb] = gMb.patch;
+    console.log(`worker matchBlock ${String(mb).padEnd(4)}: ok patch=${gMb.patch.length}B`);
+  }
+  const gBadMb = await gen(mbOld, mbNew, 'mb.bin', 999);
+  if (!gBadMb.patch.equals(mbPatches[64])) throw new Error('invalid matchBlock did not fall back to 64');
+  console.log('worker matchBlock invalid 999: fell back to 64');
 
   // 错误分支：旧文件大小不对
   const bad = await apply(makeBytes(4096, 9), g.patch, head);

@@ -65,6 +65,7 @@ function decodeB64(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i
 /* ---------- 生成补丁：文件留在 JS，wasm 只拿算法工作区 ---------- */
 var E=null,oldF=null,newF=null,diffWrites=[],fr=new FileReaderSync();
 var wasmView=null,newCache=null,oldCache=null;
+var MATCH_BLOCK_STEPS=[32,64,128,256,512,1024];
 var GEN_CACHE_BLOCK=64*1024,GEN_CACHE_BLOCKS=4,GEN_CACHE_MAX_READ=4096,GEN_CACHE_NEAR=64*1024,GEN_CACHE_ACTIVATE=32;
 function vm(){
   var b=E.memory.buffer;
@@ -226,6 +227,7 @@ onmessage=function(ev){
       oldCache={file:oldF,blocks:[],lastSmall:-1,nearRun:0};
       newCache={file:newF,blocks:[],lastSmall:-1,nearRun:0};
       var headroom=Number(d.headroom)||0;
+      var mb=Number(d.mb);if(MATCH_BLOCK_STEPS.indexOf(mb)<0)mb=64;
       if(headroom<30)throw new Error('补丁头预留空间无效');
       /* 先流式算新文件 SHA-1 */
       var digest=sha1File(newF);
@@ -237,7 +239,7 @@ onmessage=function(ev){
       }
       WebAssembly.instantiate(decodeB64(WASM_B64),genImports()).then(function(r){
         E=r.instance.exports;E.hd_set_heap(E.hd_heap_base());
-        if(!E.hd_diff_jsstream(BigInt(newF.size),BigInt(oldF.size),64))throw new Error('差分计算失败（可能是文件读取失败或内存不足）');
+        if(!E.hd_diff_jsstream(BigInt(newF.size),BigInt(oldF.size),mb))throw new Error('差分计算失败（可能是文件读取失败或内存不足）');
         var total=0;for(var k=0;k<diffWrites.length;k++)total=Math.max(total,diffWrites[k].pos+diffWrites[k].data.length);
         /* 补丁壳头的位置先空出来，diff 直接写在 headroom 之后；不再先拼 raw 再复制 */
         var out=new Uint8Array(headroom+total);

@@ -72,6 +72,13 @@ async function pick(page, selector, name, bytes) {
   });
 }
 
+async function setMatchBlockIndex(page, index) {
+  await page.locator('#mbRange').evaluate((el, value) => {
+    el.value = String(value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, index);
+}
+
 /** 生成补丁，返回下载到的补丁字节和浏览器采用的补丁文件名。 */
 async function generate(page, oldBytes, newBytes, newName = 'new.bin', oldName = 'old.bin') {
   await pick(page, '#genOld', oldName, oldBytes);
@@ -130,9 +137,41 @@ test.describe('差分补丁器', () => {
     await expect(page.locator('#genDl')).toBeHidden();
     await expect(page.locator('#appDl')).toBeHidden();
     await expect(page.locator('#appExpect')).toHaveValue('');
+    await expect(page.locator('#mbVal')).toHaveText('64');
+    await expect(page.locator('#mbRange')).toHaveValue('1');
+    await expect(page.locator('#mbRange')).toHaveAttribute('aria-valuetext', '64 字节');
+    await expect(page.locator('#mbRange')).toBeEnabled();
 
     await expectResponsiveViewport(page);
     await expectNoHorizontalScroll(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('匹配块设置：32 与 1024 档生成不同补丁，生成与还原一致', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(1024 * 1024, 1);
+    const newBytes = Buffer.from(oldBytes);
+    for (let i = 0; i < 5000; i += 1) newBytes[(i * 977 + 3) % newBytes.length] ^= 0x5a;
+
+    await setMatchBlockIndex(page, 0);
+    await expect(page.locator('#mbVal')).toHaveText('32');
+    await expect(page.locator('#mbRange')).toHaveAttribute('aria-valuetext', '32 字节');
+    const { bytes: smallBlockPatch } = await generate(page, oldBytes, newBytes, 'dense.bin');
+    expect(smallBlockPatch.length).toBeLessThan(100 * 1024);
+
+    await setMatchBlockIndex(page, 5);
+    await expect(page.locator('#mbVal')).toHaveText('1024');
+    await expect(page.locator('#mbRange')).toHaveAttribute('aria-valuetext', '1024 字节');
+    const { bytes: largeBlockPatch } = await generate(page, oldBytes, newBytes, 'dense.bin');
+    expect(largeBlockPatch.length).toBeGreaterThan(900 * 1024);
+    expect(largeBlockPatch.equals(smallBlockPatch)).toBe(false);
+
+    const restored = await apply(page, oldBytes, largeBlockPatch);
+    expect(sha1(restored.bytes)).toBe(sha1(Buffer.from(newBytes)));
+    await expect(page.locator('#appOut')).toContainText('自动校验通过');
     expect(errors).toEqual([]);
   });
 
@@ -451,6 +490,8 @@ test.describe('差分补丁器', () => {
       Object.defineProperty(window, 'Worker', { value: undefined, configurable: true });
     });
     await page.goto(PAGE);
+    await setMatchBlockIndex(page, 5);
+    await expect(page.locator('#mbVal')).toHaveText('1024');
 
     const oldBytes = makeBytes(5000, 91);
     const newBytes = makeBytes(5000, 92);

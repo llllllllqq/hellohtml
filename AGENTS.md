@@ -2,7 +2,7 @@
 
 本文件写给在本仓库工作的 AI 代理（也适用于人类贡献者），只记录跨项目的约定、流程和容易踩的坑；功能、用法、实现细节和限制写在根 [README.md](README.md) 与各子项目 README 里，这里不重复。
 
-当前发布基线：**v2.0.1**；11 个子项目、13 个 HTML 页面。页面各自使用 `vN`（见 §6）。数量会随项目变化，规则不变。
+当前发布基线：**v2.0.2**；11 个子项目、13 个 HTML 页面。页面各自使用 `vN`（见 §6）。数量会随项目变化，规则不变。
 
 动手前建议按顺序读：
 
@@ -297,7 +297,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 ### 7.5 运行与判读
 
 - CI 固定跑三个 project：`desktop-chromium`、`mobile-chrome`、`mobile-safari`；移动端会跳过桌面专属用例，所以有大量 skipped 是正常的。
-- v2.0.1 的基线是 **402 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
+- v2.0.2 的基线是 **405 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
 - 失败时先看 `gh run view <id> --log-failed`，只截失败附近的片段（`grep -C` / `tail -n`），不要整份日志；需要细节再下载 `playwright-report` artifact，看 trace / screenshot。等 CI 与取证据按 §2.1 做，不要轮询。
 - 不要为了让测试变绿而放宽断言、加无理由的 `waitForTimeout` 或把真实 bug 标成 skip；如果只是环境差异，写清楚原因。
 - 修 bug 时先加一条能复现的回归用例，再修；用例名写清症状（例如“另一个标签页接管后，原页面不再响铃”）。

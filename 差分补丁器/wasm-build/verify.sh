@@ -32,7 +32,7 @@ echo "== test-patch-stream（还原端：流式 patch 与内存版逐字节对�
 node tests/test-patch-stream.js
 
 echo
-echo "== test-worker（Worker 源码：多块输出、进度、错误分支）"
+echo "== test-worker（Worker 源码：matchBlock、读缓存、多块输出、进度、错误分支）"
 node tests/test-worker.js
 
 echo
