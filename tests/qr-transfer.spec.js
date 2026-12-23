@@ -85,7 +85,7 @@ test.describe('文本传输器', () => {
     await expect(page.locator('label[for="capInput"]')).toContainText('每张最大字节');
 
     // 许可区默认折叠，展开后有完整的上游许可文本。
-    await expect(page.locator('#licenses')).toBeVisible();
+    await expect(page.locator('section.licenses')).toBeVisible();
     expect(await page.locator('#third-party-licenses').evaluate((el) => el.open)).toBe(false);
     await page.locator('#third-party-licenses summary').click();
     await expect(page.locator('#third-party-licenses pre')).toContainText('qrcode-generator 2.0.4');
