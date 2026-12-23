@@ -40,12 +40,12 @@ jobs:
           # 校验逻辑与 tests/structure.spec.js 用的是同一个脚本。
           npm run version:check
 
-      - name: Check embedded HDiffPatch is not behind upstream
+      - name: Check embedded third-party dependencies are not behind upstream
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          # HDiffPatch 是手工编译后内联进页面的 wasm，Dependabot 看不见它。
-          # 发版前必须确认内嵌版本 == 上游最新 release，否则拦下（不静默带病发版）。
+          # 这些依赖直接内联进页面（wasm / 源码片段），Dependabot 看不见它们。
+          # 发版前必须确认每个 upstream.json 的内嵌版本 == 上游最新版本，否则拦下。
           node scripts/upstream.js check
 
       - name: Package HTML only

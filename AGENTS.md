@@ -2,7 +2,7 @@
 
 本文件写给在本仓库工作的 AI 代理（也适用于人类贡献者），只记录跨项目的约定、流程和容易踩的坑；功能、用法、实现细节和限制写在根 [README.md](README.md) 与各子项目 README 里，这里不重复。
 
-当前发布基线：**v2.0.2**；11 个子项目、13 个 HTML 页面。页面各自使用 `vN`（见 §6）。数量会随项目变化，规则不变。
+当前发布基线：**v2.1.0**；12 个子项目、14 个 HTML 页面。页面各自使用 `vN`（见 §6）。数量会随项目变化，规则不变。
 
 动手前建议按顺序读：
 
@@ -23,7 +23,7 @@
 6. **验证优先交给云端 CI**：默认不在本地装浏览器跑全量 Playwright；本地最多单跑一个 spec 定位问题，结论以 GitHub Actions 为准。
 7. **文档如实写限制**：做不到的事、会晚几十秒的事、哪些浏览器不支持，写进 README 的“已知限制”，不要用模糊说法糊过去。
 8. **交付说人话**：对用户用中文汇报，先给结果、链接和测试数字，再补充实现细节。
-9. **第三方代码必须声明许可证**：页面里嵌入了外部项目编译出的 WebAssembly 或源码片段时，HTML 里（顶部注释 + 页面底部可展开的许可全文）和子项目目录里（`LICENSE-<项目>.txt`）都要声明原项目版权行与许可全文，并在子项目 README 里单列说明。上游版本要记录并在发版时校验（当前只有 `差分补丁器` 内嵌 HDiffPatch，见 `差分补丁器/upstream.json` 与 `scripts/upstream.js`）。
+9. **第三方代码必须声明许可证**：页面里嵌入了外部项目编译出的 WebAssembly 或源码片段时，HTML 里（顶部注释 + 页面底部可展开的许可全文）和子项目目录里（`LICENSE-<项目>.txt`，有多个依赖时每个依赖一份）都要声明原项目版权行与许可全文，并在子项目 README 里单列说明。上游版本要记录并在发版时校验：当前 `差分补丁器` 内嵌 HDiffPatch（GitHub latest release），`文本传输器` 内嵌 qrcode-generator / jsQR / fflate（npm latest）；记录见各自 `upstream.json`，由 `scripts/upstream.js` 统一校验，新项目接入时沿用同一检查。
 
 这些取舍是刻意的：单文件 + 离线方便分发；发布标签保证同一个发布批次、页面版本各自反映该文件提交次数；云端 CI 不依赖本机浏览器，但每轮要等几分钟；发布包只含 HTML，所以 `21点游戏/bg.jpg` 不在包里。游戏卖观感、工具卖“在哪都能打开”，两类不要互相套用。
 
@@ -52,7 +52,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 | 只看失败日志 | `gh run view <run-id> --repo llllllllqq/hellohtml --log-failed` |
 | 等某次运行结束 | `gh run watch <run-id> --repo llllllllqq/hellohtml --exit-status`（一次长等待，见 §2.1） |
 | 看某个 Release 的附件 | `gh release view vX.Y.Z --repo llllllllqq/hellohtml --json assets` |
-| 校验内嵌 HDiffPatch 是否落后上游 | `node scripts/upstream.js check`（发版时 CI 自动跑） |
+| 校验各子项目内嵌的第三方依赖是否落后上游 | `node scripts/upstream.js check`（发版时 CI 自动跑） |
 | 本地单跑一个 spec（仅当已装好浏览器） | `npx playwright test tests/xxx.spec.js --project=desktop-chromium` |
 | 云端编译差分补丁器 wasm | 改 `差分补丁器/wasm-build/**` 后推 main，或 `gh workflow run wasm.yml --repo llllllllqq/hellohtml --ref main`（输入没变时复用缓存） |
 | 取回云端构建的页面（页面过期时） | `gh run download <run-id> --repo llllllllqq/hellohtml -n wasm-built-page -D /tmp/wasm-page`，替换 `差分补丁器/hdiffpatch-ultralow.html` 后运行 `npm run version:sync` 并提交 |
@@ -297,7 +297,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 ### 7.5 运行与判读
 
 - CI 固定跑三个 project：`desktop-chromium`、`mobile-chrome`、`mobile-safari`；移动端会跳过桌面专属用例，所以有大量 skipped 是正常的。
-- v2.0.2 的基线是 **405 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
+- v2.1.0 的基线是 **423 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
 - 失败时先看 `gh run view <id> --log-failed`，只截失败附近的片段（`grep -C` / `tail -n`），不要整份日志；需要细节再下载 `playwright-report` artifact，看 trace / screenshot。等 CI 与取证据按 §2.1 做，不要轮询。
 - 不要为了让测试变绿而放宽断言、加无理由的 `waitForTimeout` 或把真实 bug 标成 skip；如果只是环境差异，写清楚原因。
 - 修 bug 时先加一条能复现的回归用例，再修；用例名写清症状（例如“另一个标签页接管后，原页面不再响铃”）。
@@ -334,7 +334,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 根 README 是索引，改动时同步：
 
 - “项目结构”表格加一行 `[子项目](子项目/)`（新增子项目时）
-- 正文里的子项目数量（当前“十一个子项目”）和页面数量（当前“十三个页面”）
+- 正文里的子项目数量（当前“十二个子项目”）和页面数量（当前“十四个页面”）
 - “测试覆盖”列表加上新子项目
 - 发布版本示例（`git tag vX.Y.Z`、版本规则表格）按当前发布版本更新；页面版本使用 `vN` 占位，不需要逐页维护具体数字
 - 如果新增了目录或测试文件，补对应说明
@@ -377,7 +377,7 @@ git push origin vX.Y.Z
   - `Reminder: detect browser suspend/freeze and catch up on wake; bump to vX.Y.Z`
   - `Fix duplicate ringing when another tab takes over the reminder ownership`
 - 标签一旦推送就不要移动 / 强推；发现版本或内容错了，先停下来问用户，不要静默改标签。
-- `release.yml` 在打包前会跑 `node scripts/upstream.js check`：内嵌的 HDiffPatch 版本必须等于上游最新 release，否则发版失败。上游确实发了新版且这次不跟时，先把版本填进 `upstream.json.acknowledgedVersion`（这是一次明确提交，不是跳过）；不要为了发版去改脚本或删步骤。
+- `release.yml` 在打包前会跑 `node scripts/upstream.js check`：每个 `upstream.json` 记录的依赖版本必须等于上游最新版本（GitHub latest release 或 npm latest），否则发版失败。上游确实发了新版且这次不跟时，先把版本填进对应依赖的 `acknowledgedVersion`（老格式仍写在顶层；这是一次明确提交，不是跳过）；不要为了发版去改脚本或删步骤。
 - Release 的 zip 只包含 `*.html`，**不含 README、测试、`bg.jpg`**；`21点游戏` 的自定义背景因此不在包里，这是已知行为，README 里已说明。
 - 新文件必须先 `git add`；`git archive` 只打包已跟踪文件。
 - 发版时把根 README 的发布版本示例、本文件顶部基线和相关数字一起更新；页面版本不要求统一，不要新增逐页版本同步表；`AGENTS.md` 的修改尽量集中到这一次完成。

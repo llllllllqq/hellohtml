@@ -4,6 +4,28 @@
 
 > v1.2.1 到 v1.21.3 期间所有页面共用一个版本号，发布标签必须与页面版本完全一致。从 v2.0.0 起，发布标签继续使用 `vX.Y.Z`，但每个页面改为独立的 `vN`（该 HTML 自创建以来的提交次数）；发布包只包含 HTML 成品（保留子目录结构），不含 README、测试和 `21点游戏/bg.jpg`。
 
+## [2.1.0] - 2026-12-23
+
+### 新增
+
+- **文本传输器**：新增 `文本传输器/qr-transfer.html`，把文本按 gzip 压缩后拆成多张标准 QR 二维码，支持预览、下载 ZIP、多选图片 / ZIP / 摄像头还原；单文件离线运行，不发起网络请求。数据格式、容量表、识别策略、边界保护、已知限制和完整实现说明见 `文本传输器/README.md`
+- 页面内嵌三个上游库：qrcode-generator 2.0.4（MIT）、jsQR 1.4.0（Apache-2.0）、fflate 0.8.4（MIT），均原样内嵌、未修改源码；集成时把开发笔记中的 qrcode-generator 1.4.4 / fflate 0.8.2 升级到 npm 最新版本
+- 页面顶部注释列出内嵌依赖与版本，页面底部新增可展开的「许可证」区，包含应用代码和三个上游库的完整许可文本；子项目目录提供 `LICENSE-qrcode-generator.txt`、`LICENSE-jsqr.txt`、`LICENSE-fflate.txt`
+- **上游依赖检查扩展到新项目**：`scripts/upstream.js` 现在会扫描每个子项目的 `upstream.json`，新项目按 npm `latest` 校验三个包，差分补丁器继续按 GitHub latest release 校验 HDiffPatch；除版本外还校验页面内嵌标记、脚本 SHA-256、README 与许可证文件是否一致。`release.yml` 的检查步骤同步改名
+- 新增 `文本传输器/upstream.json`，记录依赖版本、npm 包名、上游仓库、许可证文件和页面内嵌脚本 SHA-256
+
+### 测试
+
+- 新增 `tests/qr-transfer.spec.js` 5 个用例，在桌面 Chrome、Pixel 5、iPhone 13 三种环境各跑一遍：初始状态 / 离线请求 / 许可区 / 移动端布局、生成两张二维码 / 预览 / 下载 ZIP / ZIP 还原、图片缺张补扫与重复计数、容量错误与编辑后结果失效、摄像头权限拒绝
+- 新增结构测试：文本传输器的上游依赖记录与页面内嵌脚本 SHA-256、README、独立许可证文件一致
+- 本地 Node 冒烟检查通过：qrcode-generator 容量与版本、fflate gzip / Gunzip / ZIP 过滤；`tests/qr-transfer.spec.js` 与 `scripts/upstream.js` 语法检查通过
+- CI：**423 passed / 204 skipped / 0 failed**，桌面 Chrome、Pixel 5、iPhone 13 全绿
+
+### 版本
+
+- 新增页面 `文本传输器/qr-transfer.html` 从 `v1` 开始（创建提交算第 1 次）；其余 13 个页面不变
+- 新增 HTML 子项目，发布版本按 Y 位规则从 2.0.2 升到 **v2.1.0**
+
 ## [2.0.2] - 2026-12-20
 
 ### 新增

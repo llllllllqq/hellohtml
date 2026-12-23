@@ -1,0 +1,42 @@
+{
+  "page": "qr-transfer.html",
+  "note": "页面内嵌的三个 npm 包 dist 原样拷贝。发版时 scripts/upstream.js 用 npm 的 latest dist-tag 校验；若上游发了新版但暂不跟进，把版本填进对应依赖的 acknowledgedVersion 并说明原因。sha256 是页面内嵌脚本正文的 SHA-256，用来防止记录与页面脱节。",
+  "dependencies": [
+    {
+      "name": "qrcode-generator",
+      "version": "2.0.4",
+      "acknowledgedVersion": "",
+      "source": "npm",
+      "package": "qrcode-generator",
+      "repo": "kazuhikoarase/qrcode-generator",
+      "upstream": "https://github.com/kazuhikoarase/qrcode-generator",
+      "license": "MIT",
+      "licenseFile": "LICENSE-qrcode-generator.txt",
+      "sha256": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
+    },
+    {
+      "name": "jsQR",
+      "version": "1.4.0",
+      "acknowledgedVersion": "",
+      "source": "npm",
+      "package": "jsqr",
+      "repo": "cozmo/jsQR",
+      "upstream": "https://github.com/cozmo/jsQR",
+      "license": "Apache-2.0",
+      "licenseFile": "LICENSE-jsqr.txt",
+      "sha256": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859"
+    },
+    {
+      "name": "fflate",
+      "version": "0.8.4",
+      "acknowledgedVersion": "",
+      "source": "npm",
+      "package": "fflate",
+      "repo": "101arrowz/fflate",
+      "upstream": "https://github.com/101arrowz/fflate",
+      "license": "MIT",
+      "licenseFile": "LICENSE-fflate.txt",
+      "sha256": "f1207c7b7730d0138d47f46498c8fcfbf55dcfd0a9c76aeafa3c9c1d8b0abc60"
+    }
+  ]
+}

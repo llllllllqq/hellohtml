@@ -1,5 +1,6 @@
 // @ts-check
 const { execFileSync } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
@@ -101,6 +102,50 @@ test.describe('仓库结构自检', () => {
 
     const readme = fs.readFileSync(path.join(ROOT, '差分补丁器/README.md'), 'utf8');
     expect(readme, '子项目 README 应提到内嵌的上游版本').toContain(record.version);
+  });
+
+  test('文本传输器的上游依赖记录与页面、README、许可证文件一致', () => {
+    // 发版时 release.yml 会跑 scripts/upstream.js，用 npm latest 校验版本；
+    // 这里不联网，只保证记录、页面内嵌脚本、README 和许可证文件彼此一致。
+    const record = JSON.parse(
+      fs.readFileSync(path.join(ROOT, '文本传输器/upstream.json'), 'utf8'),
+    );
+    expect(record.page).toBe('qr-transfer.html');
+    expect(record.dependencies).toHaveLength(3);
+
+    const page = fs.readFileSync(path.join(ROOT, '文本传输器', record.page), 'utf8');
+    const readme = fs.readFileSync(path.join(ROOT, '文本传输器/README.md'), 'utf8');
+    expect(page).toContain('<details id="third-party-licenses">');
+
+    for (const dependency of record.dependencies) {
+      expect(dependency.version).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(dependency.source).toBe('npm');
+      expect(dependency.licenseFile).toMatch(/^LICENSE-.+\.txt$/);
+
+      const marker = `<!-- vendor:${dependency.name} ${dependency.version} (${dependency.license}) -->\n<script>\n`;
+      const start = page.indexOf(marker);
+      expect(start, `页面里应出现 ${dependency.name} 的内嵌标记`).toBeGreaterThanOrEqual(0);
+      const bodyStart = start + marker.length;
+      const bodyEnd = page.indexOf('\n</script>', bodyStart);
+      expect(bodyEnd).toBeGreaterThan(bodyStart);
+      const digest = crypto
+        .createHash('sha256')
+        .update(page.slice(bodyStart, bodyEnd), 'utf8')
+        .digest('hex');
+      expect(digest, `${dependency.name} 内嵌脚本的 SHA-256 应与记录一致`).toBe(dependency.sha256);
+
+      expect(readme, `README 应提到 ${dependency.name}`).toContain(dependency.name);
+      expect(readme, `README 应提到 ${dependency.version}`).toContain(dependency.version);
+      expect(readme, `README 应提到 ${dependency.licenseFile}`).toContain(
+        dependency.licenseFile,
+      );
+
+      const licensePath = path.join(ROOT, '文本传输器', dependency.licenseFile);
+      expect(fs.existsSync(licensePath), `缺少 ${dependency.licenseFile}`).toBe(true);
+      const license = fs.readFileSync(licensePath, 'utf8');
+      const expected = dependency.license === 'MIT' ? 'MIT License' : 'Apache License';
+      expect(license, `${dependency.licenseFile} 应含完整许可文本`).toContain(expected);
+    }
   });
 
   test('差分补丁器内嵌 wasm 的 call_indirect 立即数是规范 ULEB128（Chrome 89 兼容）', () => {
