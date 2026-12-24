@@ -4,7 +4,7 @@
 
 一个聚合各类创意 HTML 文件的项目。
 
-在线访问：[hellohtml 主页](https://llllllllqq.github.io/hellohtml/)（GitHub Pages）。主页按子项目列出全部页面入口；也可以直接双击本地 HTML 文件离线使用。
+在线访问：[hellohtml 主页](https://llllllllqq.github.io/hellohtml/)（GitHub Pages）。主页用「工具」「游戏」两个标签列出全部页面入口；也可以直接双击本地 HTML 文件离线使用。
 
 这里的每个子项目都是独立、纯前端实现的页面，直接双击打开或用浏览器打开即可运行，无需构建、安装依赖或启动后端服务。适合随手把玩、分享，或者当作单文件 Web 小工具使用。
 
@@ -36,6 +36,7 @@
 1. 进入对应的文件夹，双击其中的 `.html` 文件，或把它拖进浏览器
 2. 所有页面均为纯前端实现，数据在本地处理，通常无需联网
 3. 建议使用较新版本的 Chrome / Edge / Firefox / Safari
+4. Release 里的 zip 包含根目录的 `index.html` 和所有子项目页面；解压后可以直接双击 `index.html` 浏览，也可以在解压目录里运行 `python3 -m http.server 8000` 等静态服务器再访问
 
 ## ✅ 测试与发布（CI/CD）
 
@@ -50,7 +51,7 @@
 1. 在云端运行 Playwright 测试（不通过就停在这里，不会发版）
 2. 校验标签是 `vX.Y.Z` 格式，并逐页校验页面版本号等于该 HTML 的提交次数（见下），不符直接失败
 3. 校验各子项目内嵌的第三方依赖是否落后于上游最新版本（差分补丁器用 GitHub latest release，文本传输器用 npm latest，见各自的 `upstream.json`），落后直接失败
-4. 只把全部 `.html` 成品打成 `hellohtml-<tag>-html.zip`（保留子目录结构，不含测试、README、`bg.jpg` 等）
+4. 只把全部 `.html` 成品（包含根目录 `index.html` 主页）打成 `hellohtml-<tag>-html.zip`（保留子目录结构，不含测试、README、`bg.jpg` 等）
 5. 创建 GitHub Release，附上自动生成的 release notes 和这个 zip
 
 ```bash
@@ -79,14 +80,14 @@ git add -A && git commit ...
 npm run version:check  # 提交后/CI：逐页核对版本号与提交次数
 ```
 
-页面版本依赖完整的 Git 提交历史，CI 的 checkout 已设置 `fetch-depth: 0`；浅克隆或 GitHub 下载的 zip 包无法校验。改写已经推送的历史（squash、rebase、强推）会改变提交次数，需要重新 `version:sync` 并提交。CI 和 Release 都用 `scripts/versions.js` 逐页校验，任何一页格式不是 `vN`、或标记与历史次数不符，都会失败。下载包 `hellohtml-<tag>-html.zip` 解压后是各子文件夹下的页面，双击即可打开；`21点游戏/bg.jpg` 不在包里，需要自定义背景请自行放一张同名图片。
+页面版本依赖完整的 Git 提交历史，CI 的 checkout 已设置 `fetch-depth: 0`；浅克隆或 GitHub 下载的 zip 包无法校验。改写已经推送的历史（squash、rebase、强推）会改变提交次数，需要重新 `version:sync` 并提交。CI 和 Release 都用 `scripts/versions.js` 逐页校验，任何一页格式不是 `vN`、或标记与历史次数不符，都会失败。下载包 `hellohtml-<tag>-html.zip` 解压后包含根目录的 `index.html` 和各个子文件夹下的页面，双击 `index.html` 即可离线浏览，也可以在该目录起本地静态服务器；`21点游戏/bg.jpg` 不在包里，需要自定义背景请自行放一张同名图片。
 
 ### 测试覆盖
 
 - 每个子项目都有对应的 Playwright spec，覆盖范围如下：
 - 每个页面都会在三种环境下各跑一遍：桌面 Chrome、Pixel 5（Android Chrome）、iPhone 13（iOS Safari）
 - 移动端用例会额外检查 viewport 声明与横向滚动，确保小屏不出现横向溢出
-- 根主页 `index.html` 覆盖子项目表格加载、无外部请求、移动端布局，并验证点击入口进入对应页面；结构测试还检查每个子项目的每个页面都在主页有链接
+- 根主页 `index.html` 覆盖工具 / 游戏两个标签的切换与分类（工具为 `xx器`，游戏以「游戏」结尾）、无外部请求、移动端布局，并验证点击入口进入对应页面；主页只使用基础 CSS / JS，保持 Chrome 89 可用；结构测试还检查每个子项目的每个页面都在主页有链接
 - `21点游戏` 还覆盖了边界：爆牌、平局、黑杰克、庄家爆牌、余额不足、连续开新局
 - `提醒器` 用 Playwright 假时钟把时间推到触发点：验证每天/每周/每月/一次性的规则推算与文字描述、到点弹层、「稍后再说」5 分钟后再次提醒、关掉页面后重开的补提醒、导出 `config.txt` 再导入、暂停/删除与多标签页接管、多条提醒互不阻塞（同刻多条 8 秒自动切换、新到点提醒立刻接管、稍后再说只作用于当前这条）、每月 29/30/31 日在缺该日的月份跳过、确认过的提醒刷新不重复、一次性过期标记完成、夏令时跳变与系统时间回拨
 - `音视频剪切器` 覆盖 9 种音频“容器 × 编码”与 7 种 MP4 容器样本：用独立的容器解析器校验结构，用浏览器 WebAudio 解码后与源片段做相关性比对，并走一遍“上传 → 剪切 → 下载 → 可播放”的真实用户路径（测试夹具由 `tests/fixtures/cutter/generate.sh` 生成并随仓库提交，CI 不需要 ffmpeg）

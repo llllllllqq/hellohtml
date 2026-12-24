@@ -61,6 +61,11 @@ jobs:
             echo "::error::压缩包里的 HTML 数量与仓库不一致"
             exit 1
           fi
+          # 根主页必须进包：用户解压后可以直接双击 index.html，或在该目录起静态服务器。
+          if ! python3 -c "import sys, zipfile; names = zipfile.ZipFile(sys.argv[1]).namelist(); sys.exit(0 if sys.argv[2] + '/index.html' in names else 1)" "$ZIP" "hellohtml-${TAG}"; then
+            echo "::error::压缩包缺少根主页 index.html"
+            exit 1
+          fi
           python3 -c "import sys, zipfile; [print(' ', n) for n in zipfile.ZipFile(sys.argv[1]).namelist()]" "$ZIP"
 
       - name: Create or update GitHub Release

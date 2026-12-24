@@ -97,7 +97,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 ├── AGENTS.md                 # 本文件
 ├── README.md                 # 项目总览、版本规则、测试与发布说明
 ├── CHANGELOG.md              # 每次发版的更新记录（按版本倒序）
-├── index.html                # GitHub Pages 主页：子项目索引表格
+├── index.html                # GitHub Pages 主页：工具 / 游戏两个标签的子项目索引
 ├── .nojekyll                 # GitHub Pages 关闭 Jekyll，按原样提供文件
 ├── package.json              # 只有 Playwright 与版本脚本，没有运行时依赖
 ├── playwright.config.js      # 3 个 project：桌面 Chrome / Pixel 5 / iPhone 13
@@ -128,7 +128,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 1. 建中文子项目目录，放入英文 kebab-case 的单文件 HTML；从外部文件改造时先通读，保留功能，删掉统计、追踪、外部请求。除 `提醒器/config.txt`、`21点游戏/bg.jpg` 这两个可选文件外，页面不依赖同目录其他文件。
 2. 套 §5 的页面规范：`lang`、`charset`、viewport、`color-scheme`，页面可见标题里恰好一个版本标记，`<title>` 不带版本号。
 3. 写子项目 README（§8.1）和 `tests/<subproject>.spec.js`（§7）；用到第三方代码时按 §1 第 9 条处理。
-4. 更新根 README（§8.2）和根主页 `index.html` 的项目表格（列出新页面链接）；文档里不写死当前发布版本、子项目 / 页面数量或测试统计。
+4. 更新根 README（§8.2）和根主页 `index.html` 的工具 / 游戏标签（列出新页面链接）；文档里不写死当前发布版本、子项目 / 页面数量或测试统计。
 5. 补 CHANGELOG、运行 `npm run version:sync`、验证后提交发版（§6、§9）。
 
 ## 5. 单文件页面规范
@@ -340,7 +340,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 - “测试覆盖”列表加上新子项目；不要更新子项目 / 页面数量——文档不写死数量
 - 发布版本示例统一用 `vX.Y.Z` 占位，不按当前发布版本改写；页面版本使用 `vN` 占位，不需要逐页维护具体数字
 - 如果新增了目录或测试文件，补对应说明
-- 根主页 `index.html` 的表格同步新增或修改的页面入口（结构测试会检查每个子项目页面都有链接）
+- 根主页 `index.html` 的工具 / 游戏标签同步新增或修改的页面入口（`xx器` 归工具、以「游戏」结尾归游戏；结构测试会检查每个子项目页面都有链接）
 - 每次发版同步 `CHANGELOG.md` 顶部的版本记录
 
 ## 9. CI/CD 与发版
@@ -381,7 +381,7 @@ git push origin vX.Y.Z
   - `Fix duplicate ringing when another tab takes over the reminder ownership`
 - 标签一旦推送就不要移动 / 强推；发现版本或内容错了，先停下来问用户，不要静默改标签。
 - `release.yml` 在打包前会跑 `node scripts/upstream.js check`：每个 `upstream.json` 记录的依赖版本必须等于上游最新版本（GitHub latest release 或 npm latest），否则发版失败。上游确实发了新版且这次不跟时，先把版本填进对应依赖的 `acknowledgedVersion`（老格式仍写在顶层；这是一次明确提交，不是跳过）；不要为了发版去改脚本或删步骤。
-- Release 的 zip 只包含 `*.html`，**不含 README、测试、`bg.jpg`**；`21点游戏` 的自定义背景因此不在包里，这是已知行为，README 里已说明。
+- Release 的 zip 只包含 `*.html`（含根目录 `index.html` 主页），**不含 README、测试、`bg.jpg`**；`release.yml` 会显式检查根主页在包里，`21点游戏` 的自定义背景不在包里是已知行为，README 里已说明。
 - 新文件必须先 `git add`；`git archive` 只打包已跟踪文件。
 - 发版时不更新文档里的易变数字（发布版本 / 子项目 / 页面数量 / 测试统计都用占位符或不写）；页面版本不要求统一，不要新增逐页版本同步表；`AGENTS.md` 的修改尽量集中到这一次完成。
 
@@ -414,7 +414,7 @@ gh release edit vX.Y.Z --repo llllllllqq/hellohtml --notes-file notes.md
 至少确认这四件事：
 
 1. `gh release view vX.Y.Z --json assets`：附件名、大小正确，只有一个 zip。
-2. zip 内 HTML 数量等于 `git ls-files '*.html' | wc -l`（release workflow 已校验，但人工再看一眼）。
+2. zip 内 HTML 数量等于 `git ls-files '*.html' | wc -l`，且包含根主页 `index.html`（release workflow 已校验，但人工再看一眼）。
 3. `npm run version:check` 本地通过（CI 已跑过，用于核对）。
 4. 确认它是最新 Release（`gh api repos/llllllllqq/hellohtml/releases/latest --jq .tag_name`），说明文字没有残留旧版本号。
 
