@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<meta name="description" content="hellohtml：聚合各类创意 HTML 小工具，纯前端、单文件、离线可用。">
+<title>hellohtml · 纯前端小工具合集</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f5f7;
+  --glow: rgba(37, 99, 235, 0.10);
+  --card: #ffffff;
+  --text: #14171a;
+  --muted: #5f6b7a;
+  --line: #dde2e9;
+  --line-soft: #edf0f4;
+  --accent: #1f6feb;
+  --chip: #f0f4fa;
+  --hover: #f7f9fc;
+  --shadow: 0 10px 30px rgba(20, 23, 26, 0.07);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --glow: rgba(110, 168, 255, 0.10);
+    --card: #171a20;
+    --text: #e9ecf1;
+    --muted: #98a2b3;
+    --line: #2a2f38;
+    --line-soft: #22262e;
+    --accent: #6ea8ff;
+    --chip: #1e2633;
+    --hover: #1b2028;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  min-height: 100vh;
+  background: radial-gradient(900px 420px at 50% -120px, var(--glow), transparent 72%), var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+a { color: var(--accent); }
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 40px 20px 48px;
+}
+.hero { margin-bottom: 26px; }
+h1 {
+  margin: 0 0 10px;
+  font-size: clamp(32px, 6vw, 48px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.ver {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.lead {
+  max-width: 640px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tags li {
+  margin: 0 8px 8px 0;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+}
+.panel {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 18px 20px 12px;
+}
+.panel-head h2 { margin: 0; font-size: 18px; }
+.panel-head p { margin: 0; color: var(--muted); font-size: 13px; }
+.projects {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.projects thead th {
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+}
+.projects thead th:nth-child(1) { width: 20%; }
+.projects thead th:nth-child(3) { width: 27%; }
+.projects tbody th,
+.projects tbody td {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+.projects tbody th { font-weight: 700; }
+.projects tbody tr:last-child th,
+.projects tbody tr:last-child td { border-bottom: 0; }
+.projects tbody tr:hover { background: var(--hover); }
+.projects tbody th a {
+  color: var(--text);
+  text-decoration: none;
+}
+.projects tbody th a:hover { color: var(--accent); }
+.projects .desc { color: var(--muted); overflow-wrap: anywhere; }
+.open {
+  display: inline-block;
+  margin: 2px 6px 2px 0;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.open:hover,
+.open:focus-visible {
+  border-color: var(--accent);
+  background: var(--chip);
+  color: var(--accent);
+}
+.arrow { margin-left: 2px; }
+.note {
+  margin: 14px 2px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.footer p { margin: 4px 0; }
+.footer a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.footer a:hover { color: var(--accent); }
+@media (max-width: 720px) {
+  .page { padding: 24px 14px 32px; }
+  h1 { font-size: 32px; }
+  .lead { font-size: 15px; }
+  .panel-head { padding: 16px 16px 10px; }
+  .panel-head p { margin-top: 4px; }
+  .projects,
+  .projects thead,
+  .projects tbody,
+  .projects tr,
+  .projects th,
+  .projects td { display: block; width: 100%; }
+  .projects thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .projects tbody tr {
+    padding: 14px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .projects tbody tr:last-child { border-bottom: 0; }
+  .projects tbody th,
+  .projects tbody td {
+    padding: 0;
+    border: 0;
+  }
+  .projects tbody th { font-size: 16px; }
+  .projects .desc { margin-top: 4px; font-size: 13px; }
+  .projects .links { margin-top: 8px; }
+  .open { margin: 4px 6px 0 0; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <h1>hellohtml <span class="ver">v1</span></h1>
+    <p class="lead">聚合各类创意 HTML 小工具。每个子项目都是独立的纯前端单文件页面，点开就能用，不需要构建、安装依赖或启动后端。</p>
+    <ul class="tags">
+      <li>纯前端</li>
+      <li>单文件</li>
+      <li>离线可用</li>
+      <li>MIT License</li>
+    </ul>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="projects-title">
+      <div class="panel-head">
+        <h2 id="projects-title">子项目</h2>
+        <p>点击名称或右侧按钮进入页面</p>
+      </div>
+      <table class="projects">
+        <thead>
+          <tr>
+            <th scope="col">子项目</th>
+            <th scope="col">说明</th>
+            <th scope="col">打开</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><a href="21点游戏/21.html">21点游戏</a></th>
+            <td class="desc">21 点（Blackjack）小游戏</td>
+            <td class="links">
+              <a class="open" href="21点游戏/21.html">普通版</a>
+              <a class="open" href="21点游戏/21plus.html">Plus 版</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="击鼓传花游戏/drum-flower.html">击鼓传花游戏</a></th>
+            <td class="desc">击鼓传花小游戏</td>
+            <td class="links"><a class="open" href="击鼓传花游戏/drum-flower.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="文字颜色游戏/stroop-white.html">文字颜色游戏</a></th>
+            <td class="desc">文字颜色（Stroop 效应）挑战</td>
+            <td class="links"><a class="open" href="文字颜色游戏/stroop-white.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="生日老虎机游戏/birthday-slot-machine.html">生日老虎机游戏</a></th>
+            <td class="desc">生日主题老虎机</td>
+            <td class="links"><a class="open" href="生日老虎机游戏/birthday-slot-machine.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="身份证拼接器/idcard.html">身份证拼接器</a></th>
+            <td class="desc">身份证正反面扫描件拼接工具</td>
+            <td class="links"><a class="open" href="身份证拼接器/idcard.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="音视频剪切器/video-stream-cutter.html">音视频剪切器</a></th>
+            <td class="desc">纯前端无损音视频剪切工具（视频 MP4/MOV、音频 WAV/MP3/M4A/FLAC/OGG）</td>
+            <td class="links">
+              <a class="open" href="音视频剪切器/video-stream-cutter.html">视频剪切</a>
+              <a class="open" href="音视频剪切器/audio-stream-cutter.html">音频剪切</a>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="音频发生器/tone-generator.html">音频发生器</a></th>
+            <td class="desc">纯前端双声道音频信号发生器（1 Hz–22 kHz、13 种波形/噪声、实时示波器）</td>
+            <td class="links"><a class="open" href="音频发生器/tone-generator.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="文本编辑器/text-editor.html">文本编辑器</a></th>
+            <td class="desc">纯前端单文件文本编辑器（编码识别、查找替换、按编码保存）</td>
+            <td class="links"><a class="open" href="文本编辑器/text-editor.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="文本对比器/text-diff.html">文本对比器</a></th>
+            <td class="desc">纯前端逐行文本对比（左右/上下布局、仅差异、可选行内逐字对比、增删统计）</td>
+            <td class="links"><a class="open" href="文本对比器/text-diff.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="文本传输器/qr-transfer.html">文本传输器</a></th>
+            <td class="desc">纯前端离线文本 / 二进制文件二维码传输工具（gzip 分片、多张 QR、图片 / ZIP / Office 文件 / 摄像头还原）</td>
+            <td class="links"><a class="open" href="文本传输器/qr-transfer.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="提醒器/reminder.html">提醒器</a></th>
+            <td class="desc">纯前端离线定时提醒（每天/每周/每月/一次性）</td>
+            <td class="links"><a class="open" href="提醒器/reminder.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+          <tr>
+            <th scope="row"><a href="差分补丁器/hdiffpatch-ultralow.html">差分补丁器</a></th>
+            <td class="desc">纯前端差分补丁工具（HDiffPatch 编译成 WebAssembly，Worker 流式生成与还原、可调匹配块、一键校验、两列拖放、补丁自带 SHA-1 自动校验）</td>
+            <td class="links"><a class="open" href="差分补丁器/hdiffpatch-ultralow.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+    <p class="note">所有页面都在浏览器本地处理数据，不上传、不联网；也可以直接双击仓库里的 HTML 文件离线使用。</p>
+  </main>
+
+  <footer class="footer">
+    <p>hellohtml · 纯前端单文件小工具合集</p>
+    <p><a class="github" href="https://github.com/llllllllqq/hellohtml" target="_blank" rel="noopener">GitHub 仓库</a> · MIT License</p>
+  </footer>
+</div>
+</body>
+</html>

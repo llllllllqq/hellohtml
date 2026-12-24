@@ -85,6 +85,19 @@ test.describe('仓库结构自检', () => {
     }
   });
 
+  test('根主页 index.html 列出每个子项目的每个页面', () => {
+    const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+
+    for (const folder of subprojects()) {
+      const dir = path.join(ROOT, folder);
+      for (const page of fs.readdirSync(dir).filter((name) => name.endsWith('.html'))) {
+        expect(home, `根主页缺少 ${folder}/${page} 的入口链接`).toContain(
+          `href="${folder}/${page}"`,
+        );
+      }
+    }
+  });
+
   test('差分补丁器的上游版本记录与页面、README 一致', () => {
     // 发版时 release.yml 会拿这份记录去和上游最新 release 比（scripts/upstream.js），
     // 这里保证"记录"和"页面实际内嵌的版本"没有脱节；不联网。

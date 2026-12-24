@@ -97,12 +97,15 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 ├── AGENTS.md                 # 本文件
 ├── README.md                 # 项目总览、版本规则、测试与发布说明
 ├── CHANGELOG.md              # 每次发版的更新记录（按版本倒序）
+├── index.html                # GitHub Pages 主页：子项目索引表格
+├── .nojekyll                 # GitHub Pages 关闭 Jekyll，按原样提供文件
 ├── package.json              # 只有 Playwright 与版本脚本，没有运行时依赖
 ├── playwright.config.js      # 3 个 project：桌面 Chrome / Pixel 5 / iPhone 13
 ├── scripts/
 │   └── versions.js           # 按 Git 历史管理各页面的 class="ver" vN 版本号
 ├── tests/
-│   ├── structure.spec.js     # 仓库结构自检（README、版本号、根 README 表格）
+│   ├── structure.spec.js     # 仓库结构自检（README、版本号、根 README / 主页表格）
+│   ├── home.spec.js          # 根主页的加载、布局与入口跳转
 │   ├── utils.js              # 横向溢出、viewport 断言
 │   ├── server.js             # 测试用静态文件服务器
 │   ├── fixtures/             # 剪切器的媒体夹具（已提交，CI 不需要 ffmpeg）
@@ -125,7 +128,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 1. 建中文子项目目录，放入英文 kebab-case 的单文件 HTML；从外部文件改造时先通读，保留功能，删掉统计、追踪、外部请求。除 `提醒器/config.txt`、`21点游戏/bg.jpg` 这两个可选文件外，页面不依赖同目录其他文件。
 2. 套 §5 的页面规范：`lang`、`charset`、viewport、`color-scheme`，页面可见标题里恰好一个版本标记，`<title>` 不带版本号。
 3. 写子项目 README（§8.1）和 `tests/<subproject>.spec.js`（§7）；用到第三方代码时按 §1 第 9 条处理。
-4. 更新根 README（§8.2）；文档里不写死当前发布版本、子项目 / 页面数量或测试统计。
+4. 更新根 README（§8.2）和根主页 `index.html` 的项目表格（列出新页面链接）；文档里不写死当前发布版本、子项目 / 页面数量或测试统计。
 5. 补 CHANGELOG、运行 `npm run version:sync`、验证后提交发版（§6、§9）。
 
 ## 5. 单文件页面规范
@@ -241,6 +244,7 @@ npm run version:check  # 提交后：按 HEAD 历史逐页核对
 
   `version:sync` 不会提交；写入的值只有在本次提交完成后才与历史一致。若改用 amend/squash 或改写已推送历史（rebase/强推），计数会变，需重新 sync 并提交；CI 会先拦下。
 - **只改文档、没动页面**时：页面版本全部不动，也不打标签（沿用现有惯例）。
+- 根目录的 `index.html`（GitHub Pages 主页）同样作为页面参与版本计数，修改它时也要按上述流程更新 `vN`。
 - 计数依赖完整 Git 历史：本地浅克隆先 `git fetch --unshallow`；CI checkout 必须 `fetch-depth: 0`（仓库的 workflow 已设置）。PR 合并引用/Squash merge 的最终次数以最终提交和 `main`/Release 的检查为准。
 - 旧的 `npm run version:set` 已移除，不要再按“全部页面统一升版”操作。测试断言不要写死版本号。发版流程见 §9。
 
@@ -336,6 +340,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 - “测试覆盖”列表加上新子项目；不要更新子项目 / 页面数量——文档不写死数量
 - 发布版本示例统一用 `vX.Y.Z` 占位，不按当前发布版本改写；页面版本使用 `vN` 占位，不需要逐页维护具体数字
 - 如果新增了目录或测试文件，补对应说明
+- 根主页 `index.html` 的表格同步新增或修改的页面入口（结构测试会检查每个子项目页面都有链接）
 - 每次发版同步 `CHANGELOG.md` 顶部的版本记录
 
 ## 9. CI/CD 与发版
@@ -422,7 +427,7 @@ gh release edit vX.Y.Z --repo llllllllqq/hellohtml --notes-file notes.md
 - [ ] 恰好一个 `class="ver">vN<`，`<title>` 不含版本号
 - [ ] 新功能 / 修复有对应用例，旧用例没有被无理由放宽
 - [ ] 子项目 README 更新（功能、限制、兼容、测试）
-- [ ] 根 README 的结构表 / 测试覆盖描述同步（文档里不新增写死的发布版本、数量或测试统计）
+- [ ] 根 README 的结构表 / 测试覆盖描述同步；根主页 `index.html` 列出受影响页面（文档里不新增写死的发布版本、数量或测试统计）
 - [ ] CHANGELOG.md 顶部已记录本次版本（新增 / 变更 / 修复 / 测试）
 - [ ] 提交前运行 `npm run version:sync`，提交后 `npm run version:check` 通过；只有受影响页面的 `vN` 增加，其余页面不变
 - [ ] 推 main 后 CI 全绿（0 failed）
