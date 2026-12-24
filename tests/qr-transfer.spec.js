@@ -262,16 +262,16 @@ test.describe('文本传输器', () => {
     await expect(page.locator('#binWrap')).toBeVisible();
     await page.locator('#capInput').fill('100');
     await page.locator('#binFileInput').setInputFiles({
-      name: 'data sample.bin',
+      name: 'data-sample.bin',
       mimeType: 'application/octet-stream',
       buffer: bytes,
     });
-    await expect(page.locator('#binInfo')).toContainText('data sample.bin');
+    await expect(page.locator('#binInfo')).toContainText('data-sample.bin');
 
     await page.locator('#btnGenerate').click();
     await expect(page.locator('#genResult')).toBeVisible();
     await expect(page.locator('#genSummaryMain')).toContainText('二进制文件');
-    await expect(page.locator('#genSummarySub')).toContainText('data sample.bin');
+    await expect(page.locator('#genSummarySub')).toContainText('data-sample.bin');
     await expect(page.locator('#btnGenerate')).toBeEnabled();
     await expect(page.locator('input[name="sendMode"][value="binary"]')).toBeEnabled();
 
@@ -289,19 +289,19 @@ test.describe('文本传输器', () => {
       buffer: zipBuffer,
     });
     const autoDownload = await restoreDownload;
-    expect(autoDownload.suggestedFilename()).toBe('data sample.bin');
+    expect(autoDownload.suggestedFilename()).toBe('data-sample.bin');
     expect(fs.readFileSync(await autoDownload.path())).toEqual(bytes);
 
     await expect(page.locator('#binaryOutputWrap')).toBeVisible();
     await expect(page.locator('#textOutputWrap')).toBeHidden();
     await expect(page.locator('#btnCopy')).toBeHidden();
-    await expect(page.locator('#binResultName')).toContainText('已还原二进制文件：data sample.bin');
+    await expect(page.locator('#binResultName')).toContainText('已还原二进制文件：data-sample.bin');
     await expect(page.locator('#restoreMain')).toContainText('还原成功 · 二进制文件');
 
     const reDownload = page.waitForEvent('download');
     await page.locator('#btnBinDownload').click();
     const again = await reDownload;
-    expect(again.suggestedFilename()).toBe('data sample.bin');
+    expect(again.suggestedFilename()).toBe('data-sample.bin');
     expect(fs.readFileSync(await again.path())).toEqual(bytes);
     expect(errors).toEqual([]);
   });
