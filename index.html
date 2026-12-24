@@ -76,28 +76,36 @@ h1 {
 }
 .tabs {
   display: flex;
-  margin: 24px 0 0;
-  border-bottom: 1px solid var(--line);
+  width: 100%;
+  margin: 20px 0 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
 }
 .tab {
-  margin: 0 24px 0 0;
-  padding: 8px 2px 10px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 0;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 7px;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
 }
 .tab:hover { color: var(--text); }
 .tab[aria-selected="true"] {
-  color: var(--text);
-  border-bottom-color: var(--accent);
+  background: var(--text);
+  color: var(--bg);
 }
 .panel {
-  margin-top: 16px;
+  margin-top: 12px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -173,9 +181,12 @@ h1 {
 }
 .footer a:hover { color: var(--accent); }
 @media (max-width: 720px) {
-  .page { padding: 24px 14px 32px; }
-  h1 { font-size: 28px; }
-  .lead { font-size: 14px; }
+  .page { padding: 16px 12px 28px; }
+  h1 { font-size: 24px; }
+  .lead { font-size: 13px; line-height: 1.45; }
+  .tabs { margin-top: 14px; }
+  .tab { min-height: 40px; padding: 8px 0; }
+  .panel { margin-top: 10px; }
   .projects,
   .projects thead,
   .projects tbody,
@@ -195,27 +206,58 @@ h1 {
     border: 0;
   }
   .projects tbody tr {
-    padding: 14px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 8px 12px;
     border-top: 1px solid var(--line);
   }
   .projects tbody tr:first-child { border-top: 0; }
   .projects tbody tr:last-child { border-bottom: 0; }
   .projects tbody th,
   .projects tbody td {
+    width: auto;
     padding: 0;
     border: 0;
   }
-  .projects tbody th { font-size: 16px; }
-  .projects .desc { margin-top: 4px; font-size: 13px; }
-  .projects .links { margin-top: 8px; }
-  .open { margin: 4px 6px 0 0; }
+  .projects tbody th {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .projects .desc {
+    order: 3;
+    flex: 0 0 100%;
+    margin-top: 1px;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .projects .links {
+    order: 2;
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding-left: 8px;
+  }
+  .open {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    margin: 0 0 0 6px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .projects .links .open:first-child { margin-left: 0; }
 }
 </style>
 </head>
 <body>
 <div class="page">
   <header>
-    <h1>hellohtml <span class="ver">v2</span></h1>
+    <h1>hellohtml <span class="ver">v3</span></h1>
     <p class="lead">聚合各类创意 HTML 小工具。每个子项目都是独立的纯前端单文件页面，点开就能用，不需要构建、安装依赖或启动后端。</p>
   </header>
 

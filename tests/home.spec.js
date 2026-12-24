@@ -49,6 +49,16 @@ test.describe('项目主页', () => {
     expect(toolNames.filter((name) => !name.endsWith('器'))).toEqual([]);
     expect(gameNames.filter((name) => !name.endsWith('游戏'))).toEqual([]);
 
+    const toolBox = await page.getByRole('tab', { name: '工具' }).boundingBox();
+    const gameBox = await page.getByRole('tab', { name: '游戏' }).boundingBox();
+    const tabsBox = await page.locator('#tabs').boundingBox();
+    if (!toolBox || !gameBox || !tabsBox) throw new Error('标签不可见');
+    expect(Math.abs(toolBox.width - gameBox.width)).toBeLessThan(1);
+    const viewport = page.viewportSize();
+    if (viewport && viewport.width < 720) {
+      expect(tabsBox.width).toBeGreaterThan(viewport.width - 28);
+    }
+
     await page.getByRole('tab', { name: '游戏' }).click();
     await expect(page.getByRole('tab', { name: '游戏' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tab', { name: '工具' })).toHaveAttribute('aria-selected', 'false');
