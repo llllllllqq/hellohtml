@@ -2,7 +2,7 @@
 
 纯前端的差分补丁工具：选一个旧文件和新文件，生成只记录差别的补丁；把补丁和旧文件交给别人，就能还原出新文件。全部计算在浏览器里完成，文件不会上传。
 
-页面是单文件 [hdiffpatch-ultralow.html](hdiffpatch-ultralow.html)（约 115 KB，含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
+页面是单文件 [hdiffpatch-ultralow.html](hdiffpatch-ultralow.html)（含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
 
 ## 功能
 

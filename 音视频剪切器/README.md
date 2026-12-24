@@ -4,8 +4,8 @@
 
 | 单文件 | 说明 |
 | --- | --- |
-| [video-stream-cutter.html](video-stream-cutter.html) | MP4 / MOV 关键帧对齐切割（约 57 KB） |
-| [audio-stream-cutter.html](audio-stream-cutter.html) | WAV / MP3 / M4A / FLAC / OGG 五种容器切割（约 90 KB） |
+| [video-stream-cutter.html](video-stream-cutter.html) | MP4 / MOV 关键帧对齐切割 |
+| [audio-stream-cutter.html](audio-stream-cutter.html) | WAV / MP3 / M4A / FLAC / OGG 五种容器切割 |
 
 双击打开即可使用：不上传、不联网、无任何 CDN 或第三方库。
 

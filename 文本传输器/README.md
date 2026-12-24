@@ -1,6 +1,6 @@
 # 文本传输器 · 离线文本二维码传输
 
-把一段文本或一个二进制文件 gzip 压缩后拆成多张标准 QR 二维码，在另一台设备上扫码或导入图片 / ZIP / Office 文件还原原文或原文件。页面文件是 [qr-transfer.html](qr-transfer.html)，当前 **438,448 字节**，SHA-256 `1f9a5fea34652fc31df704891a9d81b77007c03a98ad43c382da86d234871bd2`。
+把一段文本或一个二进制文件 gzip 压缩后拆成多张标准 QR 二维码，在另一台设备上扫码或导入图片 / ZIP / Office 文件还原原文或原文件。页面文件是 [qr-transfer.html](qr-transfer.html)。
 
 页面单文件运行，CSS、JS 和内嵌库全部在 HTML 里，双击 `file://` 即可打开，不依赖构建、npm、CDN、后端或网络。应用代码随 hellohtml 仓库以 MIT 许可证分发；内嵌 qrcode-generator 2.0.4（MIT）、jsQR 1.4.0（Apache-2.0）、fflate 0.8.4（MIT），许可和更新校验见下文。
 

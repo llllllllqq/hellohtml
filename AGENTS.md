@@ -2,7 +2,7 @@
 
 本文件写给在本仓库工作的 AI 代理（也适用于人类贡献者），只记录跨项目的约定、流程和容易踩的坑；功能、用法、实现细节和限制写在根 [README.md](README.md) 与各子项目 README 里，这里不重复。
 
-当前发布基线：**v2.1.1**；12 个子项目、14 个 HTML 页面。页面各自使用 `vN`（见 §6）。数量会随项目变化，规则不变。
+项目包含若干子项目和 HTML 页面，具体数量以仓库实际内容为准；页面各自使用 `vN`（见 §6）。文档不写死发布版本、子项目 / 页面数量或测试统计，避免每次发版都要同步修改。
 
 动手前建议按顺序读：
 
@@ -11,7 +11,7 @@
 3. 本文件：约定、流程、常见坑
 4. 改测试前，先看 [tests/structure.spec.js](tests/structure.spec.js) 和 [tests/utils.js](tests/utils.js)
 
-本文件里的 `X.Y.Z` / `vX.Y.Z` 是发布版本占位，`vN` 是页面版本占位；执行时替换成目标值。除顶部基线外不写死当前版本，避免每次发版反复改本文件。
+本文件里的 `X.Y.Z` / `vX.Y.Z` 是发布版本占位，`vN` 是页面版本占位；执行时替换成目标值。发布版本、子项目 / 页面数量、测试统计等易变数字不写死（或写成占位符），避免每次发版反复改文档。
 
 ## 1. 不可协商的约定
 
@@ -125,7 +125,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 1. 建中文子项目目录，放入英文 kebab-case 的单文件 HTML；从外部文件改造时先通读，保留功能，删掉统计、追踪、外部请求。除 `提醒器/config.txt`、`21点游戏/bg.jpg` 这两个可选文件外，页面不依赖同目录其他文件。
 2. 套 §5 的页面规范：`lang`、`charset`、viewport、`color-scheme`，页面可见标题里恰好一个版本标记，`<title>` 不带版本号。
 3. 写子项目 README（§8.1）和 `tests/<subproject>.spec.js`（§7）；用到第三方代码时按 §1 第 9 条处理。
-4. 更新根 README（§8.2）和本文件顶部基线 / 数量（如变化）。
+4. 更新根 README（§8.2）；文档里不写死当前发布版本、子项目 / 页面数量或测试统计。
 5. 补 CHANGELOG、运行 `npm run version:sync`、验证后提交发版（§6、§9）。
 
 ## 5. 单文件页面规范
@@ -296,8 +296,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 
 ### 7.5 运行与判读
 
-- CI 固定跑三个 project：`desktop-chromium`、`mobile-chrome`、`mobile-safari`；移动端会跳过桌面专属用例，所以有大量 skipped 是正常的。
-- v2.1.1 的基线是 **432 passed / 204 skipped / 0 failed**；数字会随用例增减变化，汇报时以本次 CI 为准。
+- CI 固定跑三个 project：`desktop-chromium`、`mobile-chrome`、`mobile-safari`；移动端会跳过桌面专属用例，所以有大量 skipped 是正常的。测试统计（passed / skipped / failed）以本次 CI 输出为准，不在文档里写死。
 - 失败时先看 `gh run view <id> --log-failed`，只截失败附近的片段（`grep -C` / `tail -n`），不要整份日志；需要细节再下载 `playwright-report` artifact，看 trace / screenshot。等 CI 与取证据按 §2.1 做，不要轮询。
 - 不要为了让测试变绿而放宽断言、加无理由的 `waitForTimeout` 或把真实 bug 标成 skip；如果只是环境差异，写清楚原因。
 - 修 bug 时先加一条能复现的回归用例，再修；用例名写清症状（例如“另一个标签页接管后，原页面不再响铃”）。
@@ -310,7 +309,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 
 ```text
 # 名称 · English Name
-一句话定位 + 页面文件与体积 + “零依赖/离线”声明
+一句话定位 + 页面文件 + “零依赖/离线”声明（不写页面体积、哈希这类易变数字）
 ## 功能
 ## 用法（含快捷键）
 ## 数据与状态（存哪、是否上传、刷新后怎样）
@@ -323,7 +322,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 
 写作要求：
 
-- 数字要具体：频率范围、文件大小、支持格式、超时时间，不要写“很快”“较大”。
+- 数字要具体：频率范围、功能上限（例如可处理的文件大小上限）、支持格式、超时时间，不要写“很快”“较大”。
 - 测试章节要指向 `tests/xxx.spec.js`，并列出覆盖点。
 - “已知限制”写真实会发生的降级：后台限速、必须点一次、`file://` 没有通知、iOS 差异等。
 - “浏览器兼容”写“最低版本 + 卡在哪”，不要只写“建议使用最新版”。
@@ -334,9 +333,8 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 根 README 是索引，改动时同步：
 
 - “项目结构”表格加一行 `[子项目](子项目/)`（新增子项目时）
-- 正文里的子项目数量（当前“十二个子项目”）和页面数量（当前“十四个页面”）
-- “测试覆盖”列表加上新子项目
-- 发布版本示例（`git tag vX.Y.Z`、版本规则表格）按当前发布版本更新；页面版本使用 `vN` 占位，不需要逐页维护具体数字
+- “测试覆盖”列表加上新子项目；不要更新子项目 / 页面数量——文档不写死数量
+- 发布版本示例统一用 `vX.Y.Z` 占位，不按当前发布版本改写；页面版本使用 `vN` 占位，不需要逐页维护具体数字
 - 如果新增了目录或测试文件，补对应说明
 - 每次发版同步 `CHANGELOG.md` 顶部的版本记录
 
@@ -344,7 +342,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 
 ### 9.1 流水线怎么跑
 
-- `ci.yml`：push 到 `main`、PR、Release published、手动触发都会调用 `test.yml`。只改 `AGENTS.md`、`CHANGELOG.md`、`LICENSE` 的推送 / PR 不触发 CI（`paths-ignore`），因为没有任何测试读这三个文件；`README.md` 故意不忽略，`tests/structure.spec.js` 会校验它。纯这类改动不需要浏览器测试，核对链接和基线即可；需要验证时去 Actions 手动「Run workflow」。只含这些路径的 PR 若启用了分支保护，必填检查会一直等（本仓库主要直推 main）。
+- `ci.yml`：push 到 `main`、PR、Release published、手动触发都会调用 `test.yml`。只改 `AGENTS.md`、`CHANGELOG.md`、`LICENSE` 的推送 / PR 不触发 CI（`paths-ignore`），因为没有任何测试读这三个文件；`README.md` 故意不忽略，`tests/structure.spec.js` 会校验它。纯这类改动不需要浏览器测试，核对链接和文档即可；需要验证时去 Actions 手动「Run workflow」。只含这些路径的 PR 若启用了分支保护，必填检查会一直等（本仓库主要直推 main）。
 - `test.yml`：checkout 使用 `fetch-depth: 0`（页面版本要数完整历史），先运行 `npm run version:check`，再在固定 `mcr.microsoft.com/playwright:v1.64.1-noble` 容器里 `npm ci` 后跑 `npx playwright test`，上传报告 artifact。
 - `wasm.yml`：只在 `差分补丁器/wasm-build/**` 或自身变化、以及手动触发时运行；按构建输入哈希缓存复用 wasm（命中则跳过安装 clang、下载上游和编译），未命中才在 `ubuntu-24.04` 用 clang/lld 18 编译并跑编码检查与三个 Node 回归。构建结果与页面不一致时上传 `wasm-built-page` artifact 并失败，**不自动提交**；本地只需要下载页面产物和 git 操作，不要手改页面里的 Base64。缓存键故意不含 `worker-src.js`：只改 Worker 时会复用 wasm 再重新内嵌比对页面；要强制重编就改缓存键里的工具链标记或删掉 Actions 缓存。
 - `release.yml`：推 `v*` 标签后，先跑测试，再校验标签为 `vX.Y.Z` 并运行 `npm run version:check` 逐页核对 `vN`，然后用 `git archive HEAD -- '*.html'` 打 zip，最后 `gh release create`（已存在则只更新附件）。
@@ -380,7 +378,7 @@ git push origin vX.Y.Z
 - `release.yml` 在打包前会跑 `node scripts/upstream.js check`：每个 `upstream.json` 记录的依赖版本必须等于上游最新版本（GitHub latest release 或 npm latest），否则发版失败。上游确实发了新版且这次不跟时，先把版本填进对应依赖的 `acknowledgedVersion`（老格式仍写在顶层；这是一次明确提交，不是跳过）；不要为了发版去改脚本或删步骤。
 - Release 的 zip 只包含 `*.html`，**不含 README、测试、`bg.jpg`**；`21点游戏` 的自定义背景因此不在包里，这是已知行为，README 里已说明。
 - 新文件必须先 `git add`；`git archive` 只打包已跟踪文件。
-- 发版时把根 README 的发布版本示例、本文件顶部基线和相关数字一起更新；页面版本不要求统一，不要新增逐页版本同步表；`AGENTS.md` 的修改尽量集中到这一次完成。
+- 发版时不更新文档里的易变数字（发布版本 / 子项目 / 页面数量 / 测试统计都用占位符或不写）；页面版本不要求统一，不要新增逐页版本同步表；`AGENTS.md` 的修改尽量集中到这一次完成。
 
 ### 9.3 Release notes
 
@@ -424,7 +422,7 @@ gh release edit vX.Y.Z --repo llllllllqq/hellohtml --notes-file notes.md
 - [ ] 恰好一个 `class="ver">vN<`，`<title>` 不含版本号
 - [ ] 新功能 / 修复有对应用例，旧用例没有被无理由放宽
 - [ ] 子项目 README 更新（功能、限制、兼容、测试）
-- [ ] 根 README 的表格 / 数量 / 测试覆盖 / 版本示例同步
+- [ ] 根 README 的结构表 / 测试覆盖描述同步（文档里不新增写死的发布版本、数量或测试统计）
 - [ ] CHANGELOG.md 顶部已记录本次版本（新增 / 变更 / 修复 / 测试）
 - [ ] 提交前运行 `npm run version:sync`，提交后 `npm run version:check` 通过；只有受影响页面的 `vN` 增加，其余页面不变
 - [ ] 推 main 后 CI 全绿（0 failed）

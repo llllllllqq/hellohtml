@@ -2,7 +2,7 @@
 
 一台只用 HTML/CSS/JS 做的生日老虎机：拉下魔法拉杆，看看今天你「被」谁怎么样。攒满幸运值还会掉彩蛋——「被」会悄悄变成「把」，句子就通啦。
 
-[birthday-slot-machine.html](birthday-slot-machine.html)（约 32 KB）就是全部代码，音效全部用 WebAudio 现场合成，不含任何外部资源。
+[birthday-slot-machine.html](birthday-slot-machine.html) 就是全部代码，音效全部用 WebAudio 现场合成，不含任何外部资源。
 
 ## 玩法
 

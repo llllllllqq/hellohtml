@@ -2,7 +2,7 @@
 
 一个斯特鲁普效应（Stroop）小游戏：屏幕上出现一个**颜色词**，但这个词是用另一种颜色写的，你要说出「字的颜色」而不是「字的意思」。
 
-[stroop-white.html](stroop-white.html)（约 8 KB）就是全部代码，白底大字、零依赖。
+[stroop-white.html](stroop-white.html) 就是全部代码，白底大字、零依赖。
 
 ## 玩法
 
