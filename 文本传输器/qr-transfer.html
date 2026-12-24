@@ -104,6 +104,37 @@ body.locked { overflow: hidden; }
   background: var(--accent);
   color: var(--accent-text);
 }
+.mode {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.mode label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.mode input[type="radio"] { margin: 0; }
+input[type="file"] {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  padding: 8px 10px;
+  outline: none;
+}
 .label {
   display: block;
   margin: 0 0 8px;
@@ -398,7 +429,7 @@ input[type="number"], select {
 <body>
 <div class="app">
   <header class="top">
-    <h1>文本二维码 <span class="ver">v1</span></h1>
+    <h1>文本二维码 <span class="ver">v2</span></h1>
     <span class="offline">离线 · 本地</span>
   </header>
 
@@ -409,8 +440,21 @@ input[type="number"], select {
 
   <main>
     <section id="viewGen" class="view" role="tabpanel" aria-labelledby="tabGen">
-      <label class="label" for="textInput">要传输的文本</label>
-      <textarea id="textInput" placeholder="在此粘贴或输入纯文本（粘贴时会丢弃原有格式）" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="mode" role="radiogroup" aria-label="发送内容">
+        <label><input type="radio" name="sendMode" value="text" checked>文本</label>
+        <label><input type="radio" name="sendMode" value="binary">二进制文件</label>
+      </div>
+
+      <div id="textWrap">
+        <label class="label" for="textInput">要传输的文本</label>
+        <textarea id="textInput" placeholder="在此粘贴或输入纯文本（粘贴时会丢弃原有格式）" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      </div>
+
+      <div id="binWrap" class="hidden">
+        <label class="label" for="binFileInput">选择二进制文件</label>
+        <input id="binFileInput" type="file">
+        <p class="hint" id="binInfo">文本与二进制文件只能二选一；切换模式会清空当前内容。</p>
+      </div>
 
       <div class="row">
         <label class="field" for="capInput">每张最大字节
@@ -450,10 +494,10 @@ input[type="number"], select {
 
     <section id="viewRestore" class="view hidden" role="tabpanel" aria-labelledby="tabRestore">
       <div class="actions">
-        <button type="button" id="btnPick" class="btn primary">选择图片 / ZIP</button>
+        <button type="button" id="btnPick" class="btn primary">选择图片 / ZIP / DOCX</button>
         <button type="button" id="btnCamera" class="btn">打开摄像头</button>
       </div>
-      <input id="fileInput" type="file" accept="image/*,.zip,application/zip" multiple hidden>
+      <input id="fileInput" type="file" accept="image/*,.zip,.docx,.xlsx,.pptx,application/zip" multiple hidden>
 
       <div id="cameraPick" class="camera-pick hidden">
         <label for="cameraSelect">摄像头</label>
@@ -464,7 +508,7 @@ input[type="number"], select {
         <video id="video" playsinline muted autoplay></video>
       </div>
 
-      <p class="hint" id="restoreHint">支持多选二维码图片、选择打包的 ZIP，或用摄像头扫描；顺序无关，可分批补扫。单张容量越大二维码越密，导入时请保证画面清晰完整。</p>
+      <p class="hint" id="restoreHint">支持多选二维码图片、选择 ZIP / DOCX / XLSX / PPTX，或用摄像头扫描；自动识别文本或二进制文件；顺序无关，可分批补扫。单张容量越大二维码越密，导入时请保证画面清晰完整。</p>
       <p class="hint danger hidden" id="cameraNote"></p>
 
       <div id="restoreProgress" class="progress hidden">
@@ -479,13 +523,22 @@ input[type="number"], select {
       </div>
 
       <div id="outputWrap" class="hidden">
-        <label class="label" for="textOutput">还原结果</label>
-        <textarea id="textOutput" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div id="textOutputWrap">
+          <label class="label" for="textOutput">还原结果</label>
+          <textarea id="textOutput" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <p class="hint">可直接在文本框中手动选择部分内容后复制。</p>
+        </div>
+        <div id="binaryOutputWrap" class="hidden">
+          <div class="summary-main" id="binResultName"></div>
+          <div class="summary-sub" id="binResultInfo"></div>
+          <div class="btn-row">
+            <button type="button" id="btnBinDownload" class="btn primary">重新下载文件</button>
+          </div>
+        </div>
         <div class="btn-row">
           <button type="button" id="btnCopy" class="btn primary">一键复制</button>
           <button type="button" id="btnReset" class="btn">清空重来</button>
         </div>
-        <p class="hint">可直接在文本框中手动选择部分内容后复制。</p>
       </div>
     </section>
   </main>
@@ -13386,7 +13439,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var viewGen = $('viewGen');
   var viewRestore = $('viewRestore');
 
+  var textWrap = $('textWrap');
+  var binWrap = $('binWrap');
   var textInput = $('textInput');
+  var binFileInput = $('binFileInput');
+  var binInfo = $('binInfo');
+  var textOutputWrap = $('textOutputWrap');
+  var binaryOutputWrap = $('binaryOutputWrap');
+  var binResultName = $('binResultName');
+  var binResultInfo = $('binResultInfo');
+  var btnBinDownload = $('btnBinDownload');
   var capInput = $('capInput');
   var eccInput = $('eccInput');
   var genEstimate = $('genEstimate');
@@ -13433,6 +13495,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var estimateTimer = null;
   var estimateBase = '';
   var estimateValid = false;
+  var sendMode = 'text';
+  var lastBinary = null;
   var toastTimer = null;
   var state = {
     gen: null,
@@ -13511,6 +13575,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (genBusy || !estimateValid) return;
     var capRes = parseCap();
     if (capRes.error) return;
+    if (sendMode === 'binary') {
+      var bf = binFileInput.files && binFileInput.files[0];
+      if (!bf) return;
+      genEstimate.className = 'hint';
+      genEstimate.textContent = estimateBase + ' · 文件 ' + withCommas(bf.size) +
+        '\u00a0B（' + safeFileName(bf.name) + '），生成时计算压缩后张数';
+      return;
+    }
     var text = textInput.value;
     if (!text) return;
     var bytes = utf8Encode(text);
@@ -13595,6 +13667,60 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     genResult.classList.add('hidden');
   }
 
+  var BIN_HEADER_BASE = 10; // 0x89 'Q' 'B' 0x01 + nameLen(2) + binLen(4)
+  function safeFileName(name) {
+    var s = String(name || '').replace(/\\/g, '/').split('/').pop();
+    s = s.replace(/[\x00-\x1f]/g, '').trim();
+    if (!s || s === '.' || s === '..') return 'restored.bin';
+    return s;
+  }
+  function buildBinaryEnvelope(file, bytes) {
+    var name = safeFileName(file.name);
+    var nameBytes = utf8Encode(name);
+    if (nameBytes.length > 255) {
+      name = safeFileName(utf8Decode(nameBytes.subarray(0, 255)).replace(/\uFFFD+$/, '')) || 'file.bin';
+      nameBytes = utf8Encode(name);
+    }
+    var out = new Uint8Array(BIN_HEADER_BASE + nameBytes.length + bytes.length);
+    out[0] = 0x89; out[1] = 0x51; out[2] = 0x42; out[3] = 0x01;
+    out[4] = nameBytes.length & 255;
+    out[5] = (nameBytes.length >>> 8) & 255;
+    out.set(nameBytes, 6);
+    var off = 6 + nameBytes.length;
+    writeU32(out, off, bytes.length);
+    out.set(bytes, off + 4);
+    return { raw: out, name: name, binLen: bytes.length };
+  }
+  function parseBinaryEnvelope(raw) {
+    if (raw.length < BIN_HEADER_BASE) return null;
+    if (raw[0] !== 0x89 || raw[1] !== 0x51 || raw[2] !== 0x42 || raw[3] !== 0x01) return null;
+    var nameLen = raw[4] | (raw[5] << 8);
+    if (nameLen < 1 || nameLen > 255) return null;
+    var off = 6 + nameLen;
+    if (raw.length < off + 4) return null;
+    var name;
+    try { name = safeFileName(utf8Decode(raw.subarray(6, off))); } catch (e) { return null; }
+    var binLen = readU32(raw, off);
+    if (binLen !== raw.length - (off + 4)) return null;
+    return { name: name, binLen: binLen, data: raw.subarray(off + 4) };
+  }
+
+  function setSendMode(mode) {
+    sendMode = mode;
+    var isBin = mode === 'binary';
+    textWrap.classList.toggle('hidden', isBin);
+    binWrap.classList.toggle('hidden', !isBin);
+    if (!isBin) {
+      binFileInput.value = '';
+      binInfo.textContent = '文本与二进制文件只能二选一；切换模式会清空当前内容。';
+    } else {
+      textInput.value = '';
+    }
+    setGenError('');
+    invalidateGen();
+    scheduleEstimate();
+  }
+
   async function doGenerate() {
     if (genBusy) return;
     clearTimeout(estimateTimer);
@@ -13602,11 +13728,6 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     hideGenResult();
     state.gen = null;
 
-    var text = textInput.value;
-    if (!text) {
-      setGenError('请先输入要传输的文本');
-      return;
-    }
     var capRes = parseCap();
     if (capRes.error) { setGenError(capRes.error); return; }
     var cap = capRes.value;
@@ -13614,28 +13735,45 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var check = makePlan(1, cap, ecc);
     if (check.error) { setGenError(check.error); return; }
 
-    var rawBytes;
-    try {
-      rawBytes = utf8Encode(text);
-    } catch (e) {
-      setGenError('文本编码失败');
-      return;
-    }
-    if (rawBytes.length > MAX_TEXT_BYTES) {
-      setGenError('文本过大：UTF-8 编码后 ' + withCommas(rawBytes.length) + ' 字节，上限 8 MB');
-      return;
-    }
+    var isBin = sendMode === 'binary';
+    var inFile = isBin ? (binFileInput.files && binFileInput.files[0]) : null;
+    if (isBin && !inFile) { setGenError('请先选择一个二进制文件'); return; }
+    if (!isBin && !textInput.value) { setGenError('请先输入要传输的文本'); return; }
 
     genBusy = true;
+    var modeRadiosBusy = document.querySelectorAll('input[name="sendMode"]');
+    for (var mbi = 0; mbi < modeRadiosBusy.length; mbi++) modeRadiosBusy[mbi].disabled = true;
     btnGenerate.disabled = true;
     btnGenerate.textContent = '生成中…';
     genProgress.classList.remove('hidden');
     genBar.style.width = '0%';
-    genProgressText.textContent = '压缩中…';
+    genProgressText.textContent = isBin ? '读取文件…' : '压缩中…';
     await nextTick();
 
+    var rawBytes;
+    var binMeta = null;
+    var gz;
     try {
-      var gz;
+      if (isBin) {
+        if (inFile.size > MAX_TEXT_BYTES) {
+          setGenError('文件过大：' + withCommas(inFile.size) + ' 字节，上限 8 MB');
+          return;
+        }
+        var ab = await inFile.arrayBuffer();
+        binMeta = buildBinaryEnvelope(inFile, new Uint8Array(ab));
+        rawBytes = binMeta.raw;
+        if (rawBytes.length > MAX_TEXT_BYTES) {
+          setGenError('文件过大：文件 ' + withCommas(inFile.size) + ' 字节，加文件名封装共 ' +
+            withCommas(rawBytes.length) + ' 字节，超过 8 MB 上限');
+          return;
+        }
+      } else {
+        rawBytes = utf8Encode(textInput.value);
+        if (rawBytes.length > MAX_TEXT_BYTES) {
+          setGenError('文本过大：UTF-8 编码后 ' + withCommas(rawBytes.length) + ' 字节，上限 8 MB');
+          return;
+        }
+      }
       try {
         gz = gzipBytes(rawBytes);
       } catch (e) {
@@ -13679,9 +13817,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       };
 
       genSummaryMain.textContent = '已生成 ' + plan.total + ' 张二维码 · 版本 ' + plan.version +
-        '（' + plan.modules + '×' + plan.modules + ' 模块）· 纠错 ' + ecc;
-      genSummarySub.textContent = '文本 ' + withCommas(rawBytes.length) + ' 字节 → gzip 后 ' +
-        withCommas(gz.length) + ' 字节；每张数据上限 ' + cap + ' 字节（另有 20 字节文件头）。';
+        '（' + plan.modules + '×' + plan.modules + ' 模块）· 纠错 ' + ecc +
+        (isBin ? ' · 二进制文件' : '');
+      genSummarySub.textContent = (isBin
+          ? '二进制文件 ' + binMeta.name + '（' + withCommas(binMeta.binLen) +
+            ' 字节，含文件名封装共 ' + withCommas(rawBytes.length) + ' 字节）'
+          : '文本 ' + withCommas(rawBytes.length) + ' 字节') +
+        ' → gzip 后 ' + withCommas(gz.length) + ' 字节；每张数据上限 ' + cap +
+        ' 字节（另有 20 字节文件头）。';
       genResult.classList.remove('hidden');
 
       if (plan.total === 1) {
@@ -13689,6 +13832,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       }
     } finally {
       genBusy = false;
+      var modeRadiosDone = document.querySelectorAll('input[name="sendMode"]');
+      for (var mdi = 0; mdi < modeRadiosDone.length; mdi++) modeRadiosDone[mdi].disabled = false;
       btnGenerate.disabled = false;
       btnGenerate.textContent = '生成二维码';
       genProgress.classList.add('hidden');
@@ -14065,6 +14210,30 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         withCommas(raw.length) + ' 字节），数据可能在传输中损坏。');
       return false;
     }
+    var envelope = parseBinaryEnvelope(raw);
+    if (envelope) {
+      var fileBlob = new Blob([envelope.data], { type: 'application/octet-stream' });
+      lastBinary = { name: envelope.name, blob: fileBlob };
+      textOutput.value = '';
+      textOutputWrap.classList.add('hidden');
+      binaryOutputWrap.classList.remove('hidden');
+      btnCopy.classList.add('hidden');
+      binResultName.textContent = '已还原二进制文件：' + envelope.name;
+      binResultInfo.textContent = withCommas(envelope.binLen) + ' 字节 · gzip 数据 ' +
+        withCommas(totalLen) + ' 字节 · 二维码批次 ' + padNum(s.sessionId % 10000, 4) + ' · 已尝试自动下载，可点「重新下载文件」';
+      outputWrap.classList.remove('hidden');
+      restore.lastAssembledSig = sig;
+      restoreStatus.classList.remove('error');
+      restoreMain.textContent = '还原成功 · 二进制文件 · 共 ' + s.total + ' 张';
+      restoreSub.textContent = envelope.name + '（' + withCommas(envelope.binLen) + ' 字节）· 已尝试自动下载';
+      restoreExtra.textContent = buildRestoreExtra();
+      restoreStatus.classList.remove('hidden');
+      triggerDownload(fileBlob, envelope.name);
+      return true;
+    }
+    textOutputWrap.classList.remove('hidden');
+    binaryOutputWrap.classList.add('hidden');
+    btnCopy.classList.remove('hidden');
     var text;
     try {
       text = utf8Decode(raw);
@@ -14251,6 +14420,39 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var t = (file.type || '').toLowerCase();
     return /\.zip$/.test(n) || t === 'application/zip' || t === 'application/x-zip-compressed';
   }
+  function isOfficeFile(file) {
+    var n = (file.name || '').toLowerCase();
+    var t = (file.type || '').toLowerCase();
+    return /\.(docx|xlsx|pptx)$/.test(n) ||
+      t === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+      t === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+      t === 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+  }
+  function isOfficeRel(name) {
+    return /^_rels\/\.rels$|^(word|xl|ppt)\/(.+\/)?_rels\/[^/]+\.rels$/.test(name);
+  }
+  function officeMediaPrefix(name) {
+    if (/^word\/media\//.test(name)) return 'word/';
+    if (/^xl\/media\//.test(name)) return 'xl/';
+    if (/^ppt\/media\//.test(name)) return 'ppt/';
+    return '';
+  }
+  function resolveOfficeTarget(relName, target) {
+    target = String(target || '').replace(/&amp;/g, '&').replace(/\\/g, '/');
+    try { target = decodeURIComponent(target); } catch (e) { /* 保留原值 */ }
+    if (target.charAt(0) === '/') return target.slice(1);
+    var relDir = relName.slice(0, relName.lastIndexOf('/') + 1);
+    var base = relDir.replace(/_rels\/$/, '');
+    var parts = (base + target).split('/');
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var seg = parts[i];
+      if (seg === '' || seg === '.') continue;
+      if (seg === '..') out.pop();
+      else out.push(seg);
+    }
+    return out.join('/');
+  }
   function isDirEntry(name) {
     return /\/$/.test(name);
   }
@@ -14291,7 +14493,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
       for (var i = 0; i < files.length; i++) {
         var f = files[i];
-        if (isZipFile(f)) {
+        if (isZipFile(f) || isOfficeFile(f)) {
+          var isOffice = isOfficeFile(f);
           showRestoreProgress('解压 ' + (f.name || 'ZIP') + '…', (i + 0.5) / files.length);
           await nextTick();
           try {
@@ -14304,6 +14507,19 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
               filter: function (info) {
                 var norm = String(info.name || '').replace(/\\/g, '/');
                 if (isDirEntry(norm) || isHiddenEntry(norm)) return false;
+                if (isOffice) {
+                  if (isOfficeRel(norm)) {
+                    var relSize = info.originalSize;
+                    if (!isFinite(relSize) || relSize < 0 || relSize > MAX_ZIP_ENTRY || zipTotal + relSize > MAX_ZIP_TOTAL) {
+                      zipTooLarge++;
+                      restore.info.skippedFiles++;
+                      return false;
+                    }
+                    zipTotal += relSize;
+                    return true;
+                  }
+                  if (!officeMediaPrefix(norm)) return false;
+                }
                 if (!isImageName(norm)) { restore.info.skippedFiles++; return false; }
                 var size = info.originalSize;
                 if (!isFinite(size) || size < 0 || size > MAX_ZIP_ENTRY || zipTotal + size > MAX_ZIP_TOTAL) {
@@ -14318,10 +14534,32 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
             if (zipTooLarge > 0) {
               toast('压缩包内图片过大或总量超限，已跳过 ' + zipTooLarge + ' 个');
             }
+            var allowedMedia = null;
+            if (isOffice) {
+              allowedMedia = {};
+              var relNames = Object.keys(entries);
+              for (var ri = 0; ri < relNames.length; ri++) {
+                var rn = relNames[ri];
+                if (!isOfficeRel(rn)) continue;
+                var rtxt = '';
+                try { rtxt = fflate.strFromU8(entries[rn]); } catch (e) { continue; }
+                var relRe = /<Relationship\b[^>]*>/g;
+                var rm;
+                while ((rm = relRe.exec(rtxt)) !== null) {
+                  if (!/Type="[^"]*\/image"/.test(rm[0])) continue;
+                  var tm = /Target="([^"]+)"/.exec(rm[0]);
+                  if (!tm) continue;
+                  var resolved = resolveOfficeTarget(rn, tm[1]);
+                  if (officeMediaPrefix(resolved)) allowedMedia[resolved] = true;
+                }
+              }
+            }
             var names = Object.keys(entries);
             for (var j = 0; j < names.length; j++) {
               var nm = names[j];
               var norm = nm.replace(/\\/g, '/');
+              if (isOffice && isOfficeRel(norm)) continue;
+              if (isOffice && allowedMedia && !allowedMedia[norm]) { restore.info.skippedFiles++; continue; }
               var data = entries[nm];
               if (!data || data.length > MAX_ZIP_ENTRY) { restore.info.skippedFiles++; continue; }
               queue.push({ name: norm, blob: new Blob([data], { type: mimeFromName(norm) }) });
@@ -14635,7 +14873,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     restore.lastSid = 0;
     restore.lastVariant = null;
     restore.lastAssembledSig = '';
+    lastBinary = null;
     textOutput.value = '';
+    textOutputWrap.classList.remove('hidden');
+    binaryOutputWrap.classList.add('hidden');
+    btnCopy.classList.remove('hidden');
     outputWrap.classList.add('hidden');
     restoreStatus.classList.add('hidden');
     restoreStatus.classList.remove('error');
@@ -14647,6 +14889,24 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   btnReset.addEventListener('click', resetRestore);
 
   // ---------- 输入事件 ----------
+  var modeRadios = document.querySelectorAll('input[name="sendMode"]');
+  for (var mi = 0; mi < modeRadios.length; mi++) {
+    modeRadios[mi].addEventListener('change', function () {
+      if (this.checked) setSendMode(this.value);
+    });
+  }
+  binFileInput.addEventListener('change', function () {
+    setGenError('');
+    invalidateGen();
+    var f = binFileInput.files && binFileInput.files[0];
+    binInfo.textContent = f
+      ? '已选择：' + safeFileName(f.name) + '（' + withCommas(f.size) + ' 字节；生成时计算压缩后张数）'
+      : '文本与二进制文件只能二选一；切换模式会清空当前内容。';
+    scheduleEstimate();
+  });
+  btnBinDownload.addEventListener('click', function () {
+    if (lastBinary) triggerDownload(lastBinary.blob, lastBinary.name);
+  });
   textInput.addEventListener('input', function () { setGenError(''); invalidateGen(); scheduleEstimate(); });
   capInput.addEventListener('input', function () { setGenError(''); invalidateGen(); scheduleEstimate(); });
   eccInput.addEventListener('change', function () { setGenError(''); invalidateGen(); scheduleEstimate(); });
@@ -14667,6 +14927,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   textInput.addEventListener('paste', function (e) {
+    if (sendMode !== 'text') return;
     var cd = e.clipboardData || window.clipboardData;
     if (!cd) return;
     var text = cd.getData('text/plain') || '';

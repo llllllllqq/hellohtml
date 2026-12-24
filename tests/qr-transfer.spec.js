@@ -61,6 +61,46 @@ async function generateZip(page) {
   return { text, zipBuffer, pngs };
 }
 
+/** 用页面内的 fflate 拼一个最小 DOCX，并只给 refs 列出的 PNG 建立 image 关系。 */
+async function makeDocx(page, pngs, refs) {
+  const base64 = await page.evaluate(({ items, refNames }) => {
+    const files = {
+      '[Content_Types].xml': fflate.strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>',
+      ),
+      'word/document.xml': fflate.strToU8(
+        '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body></w:body></w:document>',
+      ),
+    };
+    let rels =
+      '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+    items.forEach((item, index) => {
+      const binary = atob(item.base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      files[`word/media/${item.name}`] = bytes;
+      if (refNames.includes(item.name)) {
+        rels +=
+          `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"` +
+          ` Target="media/${item.name}"/>`;
+      }
+    });
+    rels += '</Relationships>';
+    files['word/_rels/document.xml.rels'] = fflate.strToU8(rels);
+    const zipped = fflate.zipSync(files, { level: 0 });
+    let text = '';
+    for (let i = 0; i < zipped.length; i += 0x8000) {
+      text += String.fromCharCode.apply(null, zipped.subarray(i, i + 0x8000));
+    }
+    return btoa(text);
+  }, { items: pngs.map((item) => ({ name: item.name, base64: item.buffer.toString('base64') })), refNames: refs });
+  return {
+    name: 'transfer.docx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    buffer: Buffer.from(base64, 'base64'),
+  };
+}
+
 test.describe('文本传输器', () => {
   test('初始状态：默认生成参数、离线资源、许可区和移动端布局', async ({ page }) => {
     const errors = [];
@@ -207,5 +247,105 @@ test.describe('文本传输器', () => {
     await expect(page.locator('#cameraNote')).toContainText('当前环境无法调用摄像头');
     await expect(page.locator('#btnCamera')).toBeEnabled();
     await expect(page.locator('#btnPick')).toBeEnabled();
+  });
+
+  test('二进制文件：按文件生成、还原后自动下载并可重新下载', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    const bytes = Buffer.alloc(260);
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = (i * 73 + (i % 7) * 19) & 0xff;
+
+    await page.locator('input[name="sendMode"][value="binary"]').check();
+    await expect(page.locator('#textWrap')).toBeHidden();
+    await expect(page.locator('#binWrap')).toBeVisible();
+    await page.locator('#capInput').fill('100');
+    await page.locator('#binFileInput').setInputFiles({
+      name: 'data sample.bin',
+      mimeType: 'application/octet-stream',
+      buffer: bytes,
+    });
+    await expect(page.locator('#binInfo')).toContainText('data sample.bin');
+
+    await page.locator('#btnGenerate').click();
+    await expect(page.locator('#genResult')).toBeVisible();
+    await expect(page.locator('#genSummaryMain')).toContainText('二进制文件');
+    await expect(page.locator('#genSummarySub')).toContainText('data sample.bin');
+    await expect(page.locator('#btnGenerate')).toBeEnabled();
+    await expect(page.locator('input[name="sendMode"][value="binary"]')).toBeEnabled();
+
+    const zipPromise = page.waitForEvent('download');
+    await page.locator('#btnZip').click();
+    const zip = await zipPromise;
+    expect(zip.suggestedFilename()).toMatch(/^qr-codes-\d+\.zip$/);
+    const zipBuffer = fs.readFileSync(await zip.path());
+
+    await page.locator('#tabRestore').click();
+    const restoreDownload = page.waitForEvent('download');
+    await page.locator('#fileInput').setInputFiles({
+      name: 'qr-codes.zip',
+      mimeType: 'application/zip',
+      buffer: zipBuffer,
+    });
+    const autoDownload = await restoreDownload;
+    expect(autoDownload.suggestedFilename()).toBe('data sample.bin');
+    expect(fs.readFileSync(await autoDownload.path())).toEqual(bytes);
+
+    await expect(page.locator('#binaryOutputWrap')).toBeVisible();
+    await expect(page.locator('#textOutputWrap')).toBeHidden();
+    await expect(page.locator('#btnCopy')).toBeHidden();
+    await expect(page.locator('#binResultName')).toContainText('已还原二进制文件：data sample.bin');
+    await expect(page.locator('#restoreMain')).toContainText('还原成功 · 二进制文件');
+
+    const reDownload = page.waitForEvent('download');
+    await page.locator('#btnBinDownload').click();
+    const again = await reDownload;
+    expect(again.suggestedFilename()).toBe('data sample.bin');
+    expect(fs.readFileSync(await again.path())).toEqual(bytes);
+    expect(errors).toEqual([]);
+  });
+
+  test('Office 文件还原：只取 image 关系引用的二维码图片', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    const { pngs, text } = await generateZip(page);
+    await page.locator('#tabRestore').click();
+
+    // 第二张二维码在包内但没有被 image 关系引用，应被忽略。
+    await page.locator('#fileInput').setInputFiles(
+      await makeDocx(page, pngs, ['part-001.png']),
+    );
+    await expect(page.locator('#restoreMain')).toContainText('已识别 1 / 2 张');
+    await expect(page.locator('#restoreSub')).toContainText('还缺第 2 张');
+    await expect(page.locator('#outputWrap')).toBeHidden();
+
+    await page.locator('#fileInput').setInputFiles(
+      await makeDocx(page, pngs, ['part-001.png', 'part-002.png']),
+    );
+    await expect(page.locator('#outputWrap')).toBeVisible();
+    await expect(page.locator('#textOutput')).toHaveValue(text);
+    await expect(page.locator('#restoreMain')).toContainText('还原成功 · 共 2 张');
+    expect(errors).toEqual([]);
+  });
+
+  test('模式切换：切换时清空当前内容，空文件给出提示', async ({ page }) => {
+    await page.goto(PAGE);
+
+    await page.locator('#textInput').fill('未发送的文本');
+    await page.locator('#btnGenerate').click();
+    await expect(page.locator('#genResult')).toBeVisible();
+
+    await page.locator('input[name="sendMode"][value="binary"]').check();
+    await expect(page.locator('#textWrap')).toBeHidden();
+    await expect(page.locator('#genResult')).toBeHidden();
+    await page.locator('#btnGenerate').click();
+    await expect(page.locator('#genError')).toContainText('请先选择一个二进制文件');
+
+    await page.locator('input[name="sendMode"][value="text"]').check();
+    await expect(page.locator('#textWrap')).toBeVisible();
+    await expect(page.locator('#textInput')).toHaveValue('');
   });
 });
