@@ -439,6 +439,8 @@ test.describe('文本对比器 · 英文界面', () => {
     await submit(page, 'A', 'same');
     await submit(page, 'B', 'same');
     await expect(page.locator('#stats')).toContainText('Identical');
+    // 「仅差异」视图下内容一致才显示覆盖层
+    await page.locator('[data-view="diff"]').click();
     await expect(page.locator('#emptyA')).toBeVisible();
     await expect(page.locator('#emptyA')).toContainText('Identical');
     await expect(page.locator('#emptyA')).toContainText('The two files are identical');
