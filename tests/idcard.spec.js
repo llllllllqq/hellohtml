@@ -223,13 +223,16 @@ test.describe('身份证扫描拼接工具', () => {
 
     const darkBody = await backgroundOf(page, 'body');
     const darkCard = await backgroundOf(page, '.container');
-    const darkUpload = await backgroundOf(page, '.upload-card');
-    const darkTip = await backgroundOf(page, '.tip:not([hidden])');
 
     expect(luminance(darkBody)).toBeLessThan(luminance(lightBody));
     expect(luminance(darkCard)).toBeLessThan(luminance(lightCard));
-    expect(luminance(darkUpload)).toBeLessThan(luminance(lightUpload));
-    expect(luminance(darkTip)).toBeLessThan(luminance(lightTip));
+    // .upload-card / .tip 带颜色过渡，等过渡结束后再比亮度
+    await expect
+      .poll(async () => luminance(await backgroundOf(page, '.upload-card')))
+      .toBeLessThan(luminance(lightUpload));
+    await expect
+      .poll(async () => luminance(await backgroundOf(page, '.tip:not([hidden])')))
+      .toBeLessThan(luminance(lightTip));
 
     // 身份证预览只是原图，不套滤镜 / 反色
     await uploadBoth(page);

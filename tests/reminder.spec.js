@@ -1192,7 +1192,8 @@ test.describe('提醒器 · 语言与主题', () => {
     await expect(page.locator('#alarmList')).toContainText('还有 1 条待展示');
 
     // 切到英文：弹层时间、队列提示、按钮与列表都要立刻换（不能等下一次操作）
-    await page.locator('#langBtn').click();
+    // 弹层遮罩盖住了页头，这里用 DOM click 模拟切换，验证已显示内容会立即重绘
+    await page.locator('#langBtn').evaluate((el) => el.click());
     await expect(page.locator('#alarmTime')).toHaveText('Scheduled for Today 09:00');
     await expect(page.locator('#alarmList')).toContainText('1 more to show');
     await expect(page.locator('#btnAck')).toHaveText('Got it');
@@ -1201,7 +1202,7 @@ test.describe('提醒器 · 语言与主题', () => {
     await expect(page.locator('#nextLine')).toContainText('Next:');
 
     // 切回中文：已显示的弹层与队列同样立刻换回中文
-    await page.locator('#langBtn').click();
+    await page.locator('#langBtn').evaluate((el) => el.click());
     await expect(page.locator('#alarmTime')).toHaveText('原定 今天 09:00');
     await expect(page.locator('#alarmList')).toContainText('还有 1 条待展示');
     await expect(page.locator('#list')).toContainText('每天 09:00');

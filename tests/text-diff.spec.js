@@ -434,6 +434,8 @@ test.describe('文本对比器 · 英文界面', () => {
     await expect(page.locator('#rowsB .row.add')).toHaveCount(2);
 
     // 内容一致时的统计与覆盖层
+    // 提交后编辑区会被结果替代，重新载入页面回到可输入状态
+    await page.goto(PAGE);
     await submit(page, 'A', 'same');
     await submit(page, 'B', 'same');
     await expect(page.locator('#stats')).toContainText('Identical');
