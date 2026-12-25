@@ -17,6 +17,7 @@
 <link rel="icon" href="data:,">
 <style>
 :root {
+  color-scheme: light dark;
   --bg: #f4f5f7;
   --card: #ffffff;
   --text: #14171a;
@@ -27,6 +28,8 @@
   --danger: #b42318;
   --bar: #111418;
   --bar-track: #e3e6eb;
+  --toast-bg: rgba(17, 20, 24, 0.92);
+  --toast-text: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -40,10 +43,13 @@
     --danger: #f97066;
     --bar: #e9ecf1;
     --bar-track: #2a2f38;
+    --toast-bg: rgba(233, 236, 241, 0.95);
+    --toast-text: #111418;
   }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+html { background: var(--bg); }
 body {
   background: var(--bg);
   color: var(--text);
@@ -64,20 +70,47 @@ body.locked { overflow: hidden; }
 }
 .top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  row-gap: 6px;
   margin-bottom: 14px;
 }
 .top h1 {
   margin: 0;
+  min-width: 0;
   font-size: 20px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
 .offline {
   font-size: 12px;
   color: var(--muted);
+  white-space: nowrap;
 }
+.lang {
+  min-height: 36px;
+  min-width: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.lang:active { opacity: 0.8; }
 .tabs {
   display: flex;
   background: var(--card);
@@ -135,6 +168,16 @@ input[type="file"] {
   padding: 8px 10px;
   outline: none;
 }
+input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
 .label {
   display: block;
   margin: 0 0 8px;
@@ -157,9 +200,22 @@ textarea {
   -webkit-user-select: text;
   user-select: text;
 }
+textarea::placeholder { color: var(--muted); opacity: 1; }
 textarea:focus, input:focus, select:focus {
   border-color: var(--accent);
 }
+textarea:focus-visible,
+input:focus-visible,
+select:focus-visible,
+.btn:focus-visible,
+.tab:focus-visible,
+.lang:focus-visible,
+.mode input[type="radio"]:focus-visible,
+.licenses summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+::selection { background: var(--accent); color: var(--accent-text); }
 input[type="number"], select {
   width: 100%;
   min-height: 44px;
@@ -171,6 +227,7 @@ input[type="number"], select {
   padding: 8px 10px;
   outline: none;
 }
+select option { background: var(--card); color: var(--text); }
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -363,18 +420,12 @@ input[type="number"], select {
   max-width: 80vw;
   padding: 10px 16px;
   border-radius: 999px;
-  background: rgba(17, 20, 24, 0.92);
-  color: #ffffff;
+  background: var(--toast-bg);
+  color: var(--toast-text);
   font-size: 14px;
   text-align: center;
   transform: translateX(-50%);
   pointer-events: none;
-}
-@media (prefers-color-scheme: dark) {
-  .toast {
-    background: rgba(233, 236, 241, 0.95);
-    color: #111418;
-  }
 }
 
 
@@ -429,38 +480,41 @@ input[type="number"], select {
 <body>
 <div class="app">
   <header class="top">
-    <h1>文本二维码 <span class="ver">v2</span></h1>
-    <span class="offline">离线 · 本地</span>
+    <h1><span data-i18n="app.title">文本二维码</span> <span class="ver">v3</span></h1>
+    <div class="top-actions">
+      <span class="offline" data-i18n="app.offline">离线 · 本地</span>
+      <button type="button" id="langBtn" class="lang" aria-label="切换到英文" title="切换到英文">EN</button>
+    </div>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="功能">
-    <button type="button" id="tabGen" class="tab active" role="tab" aria-controls="viewGen" aria-selected="true">生成</button>
-    <button type="button" id="tabRestore" class="tab" role="tab" aria-controls="viewRestore" aria-selected="false">还原</button>
+  <nav class="tabs" role="tablist" aria-label="功能" data-i18n-aria-label="tabs.aria">
+    <button type="button" id="tabGen" class="tab active" role="tab" aria-controls="viewGen" aria-selected="true" data-i18n="tab.gen">生成</button>
+    <button type="button" id="tabRestore" class="tab" role="tab" aria-controls="viewRestore" aria-selected="false" data-i18n="tab.restore">还原</button>
   </nav>
 
   <main>
     <section id="viewGen" class="view" role="tabpanel" aria-labelledby="tabGen">
-      <div class="mode" role="radiogroup" aria-label="发送内容">
-        <label><input type="radio" name="sendMode" value="text" checked>文本</label>
-        <label><input type="radio" name="sendMode" value="binary">二进制文件</label>
+      <div class="mode" role="radiogroup" aria-label="发送内容" data-i18n-aria-label="mode.aria">
+        <label><input type="radio" name="sendMode" value="text" checked><span data-i18n="mode.text">文本</span></label>
+        <label><input type="radio" name="sendMode" value="binary"><span data-i18n="mode.binary">二进制文件</span></label>
       </div>
 
       <div id="textWrap">
-        <label class="label" for="textInput">要传输的文本</label>
-        <textarea id="textInput" placeholder="在此粘贴或输入纯文本（粘贴时会丢弃原有格式）" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <label class="label" for="textInput" data-i18n="gen.textLabel">要传输的文本</label>
+        <textarea id="textInput" placeholder="在此粘贴或输入纯文本（粘贴时会丢弃原有格式）" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="gen.textPlaceholder"></textarea>
       </div>
 
       <div id="binWrap" class="hidden">
-        <label class="label" for="binFileInput">选择二进制文件</label>
+        <label class="label" for="binFileInput" data-i18n="gen.binLabel">选择二进制文件</label>
         <input id="binFileInput" type="file">
-        <p class="hint" id="binInfo">文本与二进制文件只能二选一；切换模式会清空当前内容。</p>
+        <p class="hint" id="binInfo" data-i18n="gen.binDefault">文本与二进制文件只能二选一；切换模式会清空当前内容。</p>
       </div>
 
       <div class="row">
-        <label class="field" for="capInput">每张最大字节
+        <label class="field" for="capInput"><span data-i18n="gen.capLabel">每张最大字节</span>
           <input id="capInput" type="number" min="1" max="2933" step="1" value="800" inputmode="numeric">
         </label>
-        <label class="field" for="eccInput">纠错率
+        <label class="field" for="eccInput"><span data-i18n="gen.eccLabel">纠错率</span>
           <select id="eccInput">
             <option value="L">L · 7%</option>
             <option value="M" selected>M · 15%</option>
@@ -474,7 +528,7 @@ input[type="number"], select {
       <p class="hint danger hidden" id="genError"></p>
 
       <div style="margin-top: 16px">
-        <button type="button" id="btnGenerate" class="btn primary block">生成二维码</button>
+        <button type="button" id="btnGenerate" class="btn primary block" data-i18n="btn.generate">生成二维码</button>
       </div>
 
       <div id="genProgress" class="progress hidden">
@@ -486,21 +540,21 @@ input[type="number"], select {
         <div class="summary-main" id="genSummaryMain"></div>
         <div class="summary-sub" id="genSummarySub"></div>
         <div class="btn-row">
-          <button type="button" id="btnPreview" class="btn primary">预览</button>
-          <button type="button" id="btnZip" class="btn">下载 ZIP</button>
+          <button type="button" id="btnPreview" class="btn primary" data-i18n="btn.preview">预览</button>
+          <button type="button" id="btnZip" class="btn" data-i18n="btn.zip">下载 ZIP</button>
         </div>
       </div>
     </section>
 
     <section id="viewRestore" class="view hidden" role="tabpanel" aria-labelledby="tabRestore">
       <div class="actions">
-        <button type="button" id="btnPick" class="btn primary">选择图片 / ZIP / DOCX</button>
-        <button type="button" id="btnCamera" class="btn">打开摄像头</button>
+        <button type="button" id="btnPick" class="btn primary" data-i18n="btn.pick">选择图片 / ZIP / DOCX</button>
+        <button type="button" id="btnCamera" class="btn" data-i18n="btn.openCamera">打开摄像头</button>
       </div>
       <input id="fileInput" type="file" accept="image/*,.zip,.docx,.xlsx,.pptx,application/zip" multiple hidden>
 
       <div id="cameraPick" class="camera-pick hidden">
-        <label for="cameraSelect">摄像头</label>
+        <label for="cameraSelect" data-i18n="camera.label">摄像头</label>
         <select id="cameraSelect"></select>
       </div>
 
@@ -508,7 +562,7 @@ input[type="number"], select {
         <video id="video" playsinline muted autoplay></video>
       </div>
 
-      <p class="hint" id="restoreHint">支持多选二维码图片、选择 ZIP / DOCX / XLSX / PPTX，或用摄像头扫描；自动识别文本或二进制文件；顺序无关，可分批补扫。单张容量越大二维码越密，导入时请保证画面清晰完整。</p>
+      <p class="hint" id="restoreHint" data-i18n="restore.hint">支持多选二维码图片、选择 ZIP / DOCX / XLSX / PPTX，或用摄像头扫描；自动识别文本或二进制文件；顺序无关，可分批补扫。单张容量越大二维码越密，导入时请保证画面清晰完整。</p>
       <p class="hint danger hidden" id="cameraNote"></p>
 
       <div id="restoreProgress" class="progress hidden">
@@ -524,30 +578,30 @@ input[type="number"], select {
 
       <div id="outputWrap" class="hidden">
         <div id="textOutputWrap">
-          <label class="label" for="textOutput">还原结果</label>
+          <label class="label" for="textOutput" data-i18n="restore.outputLabel">还原结果</label>
           <textarea id="textOutput" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-          <p class="hint">可直接在文本框中手动选择部分内容后复制。</p>
+          <p class="hint" data-i18n="restore.outputHint">可直接在文本框中手动选择部分内容后复制。</p>
         </div>
         <div id="binaryOutputWrap" class="hidden">
           <div class="summary-main" id="binResultName"></div>
           <div class="summary-sub" id="binResultInfo"></div>
           <div class="btn-row">
-            <button type="button" id="btnBinDownload" class="btn primary">重新下载文件</button>
+            <button type="button" id="btnBinDownload" class="btn primary" data-i18n="btn.redownload">重新下载文件</button>
           </div>
         </div>
         <div class="btn-row">
-          <button type="button" id="btnCopy" class="btn primary">一键复制</button>
-          <button type="button" id="btnReset" class="btn">清空重来</button>
+          <button type="button" id="btnCopy" class="btn primary" data-i18n="btn.copy">一键复制</button>
+          <button type="button" id="btnReset" class="btn" data-i18n="btn.reset">清空重来</button>
         </div>
       </div>
     </section>
   </main>
 
   <section class="licenses" aria-labelledby="licensesTitle">
-    <h2 id="licensesTitle">许可证</h2>
-    <p>本页内嵌 qrcode-generator 2.0.4（MIT）、jsQR 1.4.0（Apache-2.0）和 fflate 0.8.4（MIT），均按上游 dist 原样内嵌；本页应用代码随 hellohtml 仓库按 MIT 分发。完整许可文本同时保存在仓库的 <code>文本传输器/LICENSE-qrcode-generator.txt</code>、<code>LICENSE-jsqr.txt</code> 和 <code>LICENSE-fflate.txt</code>。</p>
+    <h2 id="licensesTitle" data-i18n="lic.title">许可证</h2>
+    <p><span data-i18n="lic.about">本页内嵌 qrcode-generator 2.0.4（MIT）、jsQR 1.4.0（Apache-2.0）和 fflate 0.8.4（MIT），均按上游 dist 原样内嵌；本页应用代码随 hellohtml 仓库按 MIT 分发。完整许可文本同时保存在仓库的</span> <code>文本传输器/LICENSE-qrcode-generator.txt</code><span data-i18n="lic.and1">、</span><code>LICENSE-jsqr.txt</code><span data-i18n="lic.and2">和</span><code>LICENSE-fflate.txt</code><span data-i18n="lic.period">。</span></p>
     <details id="third-party-licenses">
-      <summary>展开第三方许可证全文</summary>
+      <summary data-i18n="lic.show">展开第三方许可证全文</summary>
       <pre>================================================================
 文本传输器 / qr-transfer — 应用代码 (MIT)
 ================================================================
@@ -832,15 +886,15 @@ SOFTWARE.
   </section>
 </div>
 
-<div id="preview" class="preview hidden" role="dialog" aria-modal="true" aria-label="二维码预览">
+<div id="preview" class="preview hidden" role="dialog" aria-modal="true" aria-label="二维码预览" data-i18n-aria-label="preview.aria">
   <div class="preview-top" id="previewCounter"></div>
   <canvas id="previewCanvas"></canvas>
-  <div class="preview-bottom">点击二维码切换下一张 · 点击空白处退出</div>
+  <div class="preview-bottom" data-i18n="preview.bottom">点击二维码切换下一张 · 点击空白处退出</div>
 </div>
 
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-<noscript><p style="padding:16px">需要启用 JavaScript 才能使用。</p></noscript>
+<noscript><p style="padding:16px">需要启用 JavaScript 才能使用。 / JavaScript is required to use this page.</p></noscript>
 <!-- vendor:qrcode-generator 2.0.4 (MIT) -->
 <script>
 //---------------------------------------------------------------------
@@ -13285,6 +13339,315 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var textEncoder = new TextEncoder();
   var textDecoder = new TextDecoder('utf-8');
 
+  // ---------- 界面语言（简体中文 / English） ----------
+  var LANG_KEY = 'hellohtml-lang';
+  var I18N = {
+    zh: {
+      'page.title': '文本二维码 · 离线传输',
+      'app.title': '文本二维码',
+      'app.offline': '离线 · 本地',
+      'tabs.aria': '功能',
+      'tab.gen': '生成',
+      'tab.restore': '还原',
+      'mode.aria': '发送内容',
+      'mode.text': '文本',
+      'mode.binary': '二进制文件',
+      'gen.textLabel': '要传输的文本',
+      'gen.textPlaceholder': '在此粘贴或输入纯文本（粘贴时会丢弃原有格式）',
+      'gen.binLabel': '选择二进制文件',
+      'gen.binDefault': '文本与二进制文件只能二选一；切换模式会清空当前内容。',
+      'gen.binSelected': '已选择：{name}（{size} 字节；生成时计算压缩后张数）',
+      'gen.capLabel': '每张最大字节',
+      'gen.eccLabel': '纠错率',
+      'btn.generate': '生成二维码',
+      'btn.generating': '生成中…',
+      'btn.preview': '预览',
+      'btn.zip': '下载 ZIP',
+      'btn.pick': '选择图片 / ZIP / DOCX',
+      'btn.openCamera': '打开摄像头',
+      'btn.closeCamera': '关闭摄像头',
+      'btn.redownload': '重新下载文件',
+      'btn.copy': '一键复制',
+      'btn.reset': '清空重来',
+      'camera.label': '摄像头',
+      'camera.option': '摄像头 {n}',
+      'restore.hint': '支持多选二维码图片、选择 ZIP / DOCX / XLSX / PPTX，或用摄像头扫描；自动识别文本或二进制文件；顺序无关，可分批补扫。单张容量越大二维码越密，导入时请保证画面清晰完整。',
+      'restore.outputLabel': '还原结果',
+      'restore.outputHint': '可直接在文本框中手动选择部分内容后复制。',
+      'lic.title': '许可证',
+      'lic.about': '本页内嵌 qrcode-generator 2.0.4（MIT）、jsQR 1.4.0（Apache-2.0）和 fflate 0.8.4（MIT），均按上游 dist 原样内嵌；本页应用代码随 hellohtml 仓库按 MIT 分发。完整许可文本同时保存在仓库的',
+      'lic.and1': '、',
+      'lic.and2': '和',
+      'lic.period': '。',
+      'lic.show': '展开第三方许可证全文',
+      'preview.aria': '二维码预览',
+      'preview.bottom': '点击二维码切换下一张 · 点击空白处退出',
+      'preview.counter.many': '{index} / {total} · 点击二维码切换',
+      'preview.counter.one': '{index} / {total} · 点击二维码或空白退出',
+      'lang.switch': '切换到英文',
+      'list.sep': '、',
+      'gen.cap.invalid': '每张最大字节需为正整数',
+      'gen.ecc.invalid': '纠错率无效',
+      'gen.cap.tooLarge': '每张最多 {max}\u00a0字节（{ecc} 纠错，V40 上限 {limit}\u00a0字节中已扣除 20\u00a0字节文件头）',
+      'plan.headerTooSmall': '单张容量过小，无法容纳 20 字节文件头',
+      'plan.tooMany': '需 {units}，超过 {max} 张上限；请把每张字节数提高到至少 {need}（当前纠错率上限 {maxPayload} 字节）',
+      'gen.needFile': '请先选择一个二进制文件',
+      'gen.needText': '请先输入要传输的文本',
+      'gen.fileTooLarge': '文件过大：{size} 字节，上限 8 MB',
+      'gen.fileEnvelopeTooLarge': '文件过大：文件 {size} 字节，加文件名封装共 {total} 字节，超过 8 MB 上限',
+      'gen.textTooLarge': '文本过大：UTF-8 编码后 {size} 字节，上限 8 MB',
+      'gen.gzipFailed': 'gzip 压缩失败',
+      'gen.chunkFailed': '生成第 {n} 张二维码失败：{detail}',
+      'gen.estimate.base': '每张 {cap}\u00a0B + 20\u00a0B 文件头 · {ecc} 纠错最多 {max}\u00a0B',
+      'gen.estimate.binary': ' · 文件 {size}\u00a0B（{name}），生成时计算压缩后张数',
+      'gen.estimate.large': ' · 文本较大（{size} 字节），生成时再计算压缩后大小',
+      'gen.estimate.largeFallback': ' · 文本较大，生成时再计算压缩后大小',
+      'gen.estimate.gzip': ' · gzip 后 {gz}\u00a0B → 共 {units} · 版本 {version}（{modules}×{modules} 模块）{dense}',
+      'gen.estimate.dense': ' · 较密，扫码需清晰',
+      'gen.progress.readingFile': '读取文件…',
+      'gen.progress.compressing': '压缩中…',
+      'gen.progress.generating': '生成 {i} / {total}',
+      'gen.progress.packing': '打包 {i} / {total}',
+      'gen.summary.main': '已生成 {qrs}二维码 · 版本 {version}（{modules}×{modules} 模块）· 纠错 {ecc}{kind}',
+      'gen.summary.kindBinary': ' · 二进制文件',
+      'gen.summary.text': '文本 {raw} 字节 → gzip 后 {gz} 字节；每张数据上限 {cap} 字节（另有 20 字节文件头）。',
+      'gen.summary.binary': '二进制文件 {name}（{bin} 字节，含文件名封装共 {raw} 字节）→ gzip 后 {gz} 字节；每张数据上限 {cap} 字节（另有 20 字节文件头）。',
+      'toast.zipStarted': 'ZIP 已开始下载',
+      'toast.packFailed': '打包失败：{detail}',
+      'toast.unknownError': '未知错误',
+      'toast.zipSkipped': '压缩包内图片过大或总量超限，已跳过 {n} 个',
+      'toast.zipParseFailed': 'ZIP 解析失败：{name}',
+      'toast.unknownFile': '未知文件',
+      'toast.nothingToCopy': '没有可复制的内容',
+      'toast.copied': '已复制全部文本',
+      'toast.copyFailed': '复制失败，请长按文本框手动复制',
+      'toast.pastePlainOnly': '仅支持粘贴纯文本',
+      'toast.clipboardEmpty': '剪贴板中没有可粘贴的文本',
+      'err.pngUnsupported': '当前浏览器不支持 PNG 导出',
+      'err.pngExportFailed': 'PNG 导出失败',
+      'err.gzipTooShort': 'gzip 数据过短',
+      'err.gzipLengthHeader': 'gzip 长度与文件头不一致',
+      'err.gzipOverflow': 'gzip 输出超过声明长度',
+      'err.gzipLengthMismatch': 'gzip 解压长度不一致',
+      'err.gzipCrc': 'gzip CRC32 校验失败',
+      'err.imageDecode': '图片无法解码',
+      'err.imageSize': '图片尺寸无效',
+      'err.zipTooLarge': 'ZIP 过大',
+      'err.sheetsOutOfRange': '总张数越界',
+      'err.sheetIndex': '分片序号越界',
+      'err.chunkLength': '分片长度越界',
+      'err.textLength': '文本长度越界',
+      'err.session': '批次号越界',
+      'camera.unavailable': '当前环境无法调用摄像头（file:// 下可能被浏览器限制）。请用系统相机拍摄二维码图片，再用「选择图片 / ZIP」导入。',
+      'camera.started': '摄像头已开启：把二维码放进取景框，会自动识别并累积（支持镜像画面）。',
+      'camera.denied': '摄像头权限被拒绝，或当前页面（file://）不允许调用摄像头',
+      'camera.notFound': '未找到可用的摄像头',
+      'camera.busy': '摄像头被其他程序占用',
+      'camera.selectedUnavailable': '所选摄像头不可用',
+      'camera.startFailed': '摄像头启动失败',
+      'camera.retryHint': '。请用系统相机拍摄二维码图片，再用「选择图片 / ZIP」导入。',
+      'restore.noQr': '未识别到有效二维码',
+      'restore.noQrSub': '请确认导入的是本工具生成的二维码；拍照时保证画面清晰、完整。',
+      'restore.found': '已识别 {done} / {total} 张',
+      'restore.missing': '还缺第 {ranges} 张',
+      'restore.failed': '还原失败',
+      'restore.gzipFail': 'gzip 解压校验失败{detail}：二维码数据可能损坏，或解压结果超过文件头声明，请重新导入原始二维码。',
+      'restore.lengthMismatch': '文本长度校验不一致（预期 {expected} 字节，实际 {actual} 字节），数据可能在传输中损坏。',
+      'restore.decodeFailed': '文本编码无法解码',
+      'restore.binName': '已还原二进制文件：{name}',
+      'restore.binInfo': '{bytes} 字节 · gzip 数据 {gz} 字节 · 二维码批次 {batch} · 已尝试自动下载，可点「重新下载文件」',
+      'restore.main.binary': '还原成功 · 二进制文件 · 共 {units}',
+      'restore.sub.binary': '{name}（{bytes} 字节）· 已尝试自动下载',
+      'restore.main.text': '还原成功 · 共 {units}',
+      'restore.sub.text': '文本 {raw} 字节 · gzip 数据 {gz} 字节 · 二维码批次 {batch}',
+      'restore.extra.imagesFailed': '无法识别图片 {n} 张',
+      'restore.extra.foreign': '非本工具二维码 {n} 张',
+      'restore.extra.invalid': '数据校验失败 {n} 张',
+      'restore.extra.duplicates': '重复 {n} 张',
+      'restore.extra.conflict': '同序号内容冲突 {n} 张',
+      'restore.extra.skipped': '跳过文件 {n} 个',
+      'restore.extra.multiBatch': '检测到多个批次，当前使用最完整的一批',
+      'progress.reading': '读取文件…',
+      'progress.unzipping': '解压 {name}…',
+      'progress.recognizing': '识别 {i} / {total}'
+    },
+    en: {
+      'page.title': 'Text QR · Offline Transfer',
+      'app.title': 'Text QR',
+      'app.offline': 'Offline · Local',
+      'tabs.aria': 'Sections',
+      'tab.gen': 'Generate',
+      'tab.restore': 'Restore',
+      'mode.aria': 'Content to send',
+      'mode.text': 'Text',
+      'mode.binary': 'Binary file',
+      'gen.textLabel': 'Text to transfer',
+      'gen.textPlaceholder': 'Paste or type plain text here (formatting is discarded on paste)',
+      'gen.binLabel': 'Choose binary file',
+      'gen.binDefault': 'Text and binary file are mutually exclusive; switching modes clears the current input.',
+      'gen.binSelected': 'Selected: {name} ({size} bytes; sheet count is computed after compression when generating)',
+      'gen.capLabel': 'Max bytes per sheet',
+      'gen.eccLabel': 'Error correction',
+      'btn.generate': 'Generate QR codes',
+      'btn.generating': 'Generating…',
+      'btn.preview': 'Preview',
+      'btn.zip': 'Download ZIP',
+      'btn.pick': 'Choose images / ZIP / DOCX',
+      'btn.openCamera': 'Open camera',
+      'btn.closeCamera': 'Close camera',
+      'btn.redownload': 'Download file again',
+      'btn.copy': 'Copy all',
+      'btn.reset': 'Clear and start over',
+      'camera.label': 'Camera',
+      'camera.option': 'Camera {n}',
+      'restore.hint': 'Select multiple QR images, choose a ZIP / DOCX / XLSX / PPTX, or scan with the camera. Text or binary files are detected automatically; sheets can arrive in any order and in several batches. Larger per-sheet capacity means a denser QR code, so keep imported images sharp, complete and well lit.',
+      'restore.outputLabel': 'Restored result',
+      'restore.outputHint': 'You can also select part of the text in the box and copy it manually.',
+      'lic.title': 'Licenses',
+      'lic.about': 'This page embeds qrcode-generator 2.0.4 (MIT), jsQR 1.4.0 (Apache-2.0) and fflate 0.8.4 (MIT) verbatim from their upstream dist builds; the app code on this page is distributed under the MIT license as part of the hellohtml repository. The full license texts are also stored in the repository at',
+      'lic.and1': ', ',
+      'lic.and2': ' and ',
+      'lic.period': '.',
+      'lic.show': 'Show full third-party license texts',
+      'preview.aria': 'QR code preview',
+      'preview.bottom': 'Tap the QR code for the next sheet · Tap outside to close',
+      'preview.counter.many': '{index} / {total} · Tap the QR code for the next',
+      'preview.counter.one': '{index} / {total} · Tap the QR code or outside to close',
+      'lang.switch': 'Switch to Chinese',
+      'list.sep': ', ',
+      'gen.cap.invalid': 'Max bytes per sheet must be a positive integer',
+      'gen.ecc.invalid': 'Invalid error correction level',
+      'gen.cap.tooLarge': 'At most {max} bytes per sheet ({ecc} error correction; 20 bytes of the V40 limit of {limit} bytes are reserved for the file header)',
+      'plan.headerTooSmall': 'Per-sheet capacity is too small to hold the 20-byte file header',
+      'plan.tooMany': 'This needs {units}, above the {max}-sheet limit; raise the per-sheet byte limit to at least {need} (current error-correction limit: {maxPayload} bytes)',
+      'gen.needFile': 'Choose a binary file first',
+      'gen.needText': 'Enter the text to transfer first',
+      'gen.fileTooLarge': 'File too large: {size} bytes, limit 8 MB',
+      'gen.fileEnvelopeTooLarge': 'File too large: the file is {size} bytes and {total} bytes with the filename envelope, above the 8 MB limit',
+      'gen.textTooLarge': 'Text too large: {size} bytes after UTF-8 encoding, limit 8 MB',
+      'gen.gzipFailed': 'gzip compression failed',
+      'gen.chunkFailed': 'Failed to build QR sheet {n}: {detail}',
+      'gen.estimate.base': 'Each sheet up to {cap} B + 20 B header · {ecc} error correction holds up to {max} B',
+      'gen.estimate.binary': ' · file {size} B ({name}); sheet count is computed after compression when generating',
+      'gen.estimate.large': ' · large text ({size} bytes); compressed size is computed when generating',
+      'gen.estimate.largeFallback': ' · large text; compressed size is computed when generating',
+      'gen.estimate.gzip': ' · {gz} B after gzip → {units} · version {version} ({modules}×{modules} modules){dense}',
+      'gen.estimate.dense': ' · dense; keep the scan sharp',
+      'gen.progress.readingFile': 'Reading file…',
+      'gen.progress.compressing': 'Compressing…',
+      'gen.progress.generating': 'Generating {i} / {total}',
+      'gen.progress.packing': 'Packing {i} / {total}',
+      'gen.summary.main': 'Generated {qrs} · version {version} ({modules}×{modules} modules) · {ecc} error correction{kind}',
+      'gen.summary.kindBinary': ' · binary file',
+      'gen.summary.text': 'Text: {raw} bytes → {gz} bytes after gzip; up to {cap} bytes of data per sheet (plus a 20-byte header).',
+      'gen.summary.binary': 'Binary file {name} ({bin} bytes, {raw} bytes including the filename envelope) → {gz} bytes after gzip; up to {cap} bytes of data per sheet (plus a 20-byte header).',
+      'toast.zipStarted': 'ZIP download started',
+      'toast.packFailed': 'Packing failed: {detail}',
+      'toast.unknownError': 'unknown error',
+      'toast.zipSkipped': 'Skipped {n} archive entries that were too large or exceeded the total limit',
+      'toast.zipParseFailed': 'Could not read ZIP: {name}',
+      'toast.unknownFile': 'unknown file',
+      'toast.nothingToCopy': 'Nothing to copy',
+      'toast.copied': 'Copied all text',
+      'toast.copyFailed': 'Copy failed; select the text in the box and copy it manually',
+      'toast.pastePlainOnly': 'Only plain text can be pasted',
+      'toast.clipboardEmpty': 'The clipboard has no text to paste',
+      'err.pngUnsupported': 'This browser cannot export PNG',
+      'err.pngExportFailed': 'PNG export failed',
+      'err.gzipTooShort': 'gzip data is too short',
+      'err.gzipLengthHeader': 'gzip length does not match the file header',
+      'err.gzipOverflow': 'gzip output exceeds the declared length',
+      'err.gzipLengthMismatch': 'gzip decompressed length mismatch',
+      'err.gzipCrc': 'gzip CRC32 check failed',
+      'err.imageDecode': 'Image could not be decoded',
+      'err.imageSize': 'Invalid image dimensions',
+      'err.zipTooLarge': 'ZIP too large',
+      'err.sheetsOutOfRange': 'Sheet count out of range',
+      'err.sheetIndex': 'Sheet index out of range',
+      'err.chunkLength': 'Chunk length out of range',
+      'err.textLength': 'Text length out of range',
+      'err.session': 'Session id out of range',
+      'camera.unavailable': 'The camera is unavailable here (it may be restricted on file:// pages). Take photos of the QR codes with your system camera, then import them with "Choose images / ZIP".',
+      'camera.started': 'Camera is on: place the QR codes in the frame; they are detected and collected automatically (mirrored images work too).',
+      'camera.denied': 'Camera permission was denied, or this page (file://) is not allowed to use the camera',
+      'camera.notFound': 'No camera found',
+      'camera.busy': 'The camera is in use by another program',
+      'camera.selectedUnavailable': 'The selected camera is unavailable',
+      'camera.startFailed': 'Could not start the camera',
+      'camera.retryHint': '. Take photos of the QR codes with your system camera, then import them with "Choose images / ZIP".',
+      'restore.noQr': 'No valid QR codes found',
+      'restore.noQrSub': 'Make sure the QR codes were generated by this tool, and keep photos sharp and complete.',
+      'restore.found': 'Found {done} of {total} sheets',
+      'restore.missing': 'Missing sheets: {ranges}',
+      'restore.failed': 'Restore failed',
+      'restore.gzipFail': 'gzip validation failed{detail}: the QR data may be damaged, or the decompressed data exceeds the length declared in the header. Import the original QR codes again.',
+      'restore.lengthMismatch': 'Text length mismatch (expected {expected} bytes, got {actual} bytes); the data may have been damaged in transit.',
+      'restore.decodeFailed': 'The text encoding could not be decoded',
+      'restore.binName': 'Binary file restored: {name}',
+      'restore.binInfo': '{bytes} bytes · {gz} bytes of gzip data · QR batch {batch} · automatic download attempted; use "Download file again" if needed',
+      'restore.main.binary': 'Restored · binary file · {units}',
+      'restore.sub.binary': '{name} ({bytes} bytes) · automatic download attempted',
+      'restore.main.text': 'Restored · {units}',
+      'restore.sub.text': 'Text: {raw} bytes · {gz} bytes of gzip data · QR batch {batch}',
+      'restore.extra.imagesFailed': 'unreadable images: {n}',
+      'restore.extra.foreign': 'not from this tool: {n}',
+      'restore.extra.invalid': 'checksum failures: {n}',
+      'restore.extra.duplicates': 'duplicates: {n}',
+      'restore.extra.conflict': 'conflicting sheets: {n}',
+      'restore.extra.skipped': 'skipped files: {n}',
+      'restore.extra.multiBatch': 'multiple batches detected; using the most complete one',
+      'progress.reading': 'Reading file…',
+      'progress.unzipping': 'Extracting {name}…',
+      'progress.recognizing': 'Scanning {i} / {total}'
+    }
+  };
+  var lang = 'zh';
+
+  function detectLang() {
+    var saved = '';
+    try { saved = window.localStorage.getItem(LANG_KEY) || ''; } catch (e) { saved = ''; }
+    if (saved === 'zh' || saved === 'en') return saved;
+    var primary = '';
+    if (navigator.languages && navigator.languages.length) primary = navigator.languages[0];
+    if (!primary) primary = navigator.language || '';
+    return /^zh/i.test(String(primary)) ? 'zh' : 'en';
+  }
+
+  function t(key, vars) {
+    var dict = I18N[lang] || I18N.zh;
+    var str = dict[key];
+    if (str === undefined) str = I18N.zh[key];
+    if (str === undefined) return key;
+    if (vars) {
+      str = str.replace(/\{(\w+)\}/g, function (match, name) {
+        return vars[name] === undefined ? match : String(vars[name]);
+      });
+    }
+    return str;
+  }
+
+  function sheetUnits(n) {
+    if (lang === 'en') return n + ' ' + (n === 1 ? 'sheet' : 'sheets');
+    return n + ' 张';
+  }
+
+  function sheetQr(n) {
+    if (lang === 'en') return n + ' QR ' + (n === 1 ? 'sheet' : 'sheets');
+    return n + ' 张';
+  }
+
+  function makeError(key, vars) {
+    var err = new Error(t(key, vars));
+    err.i18nKey = key;
+    err.i18nVars = vars;
+    return err;
+  }
+
+  function errorText(err) {
+    if (err && err.i18nKey) return t(err.i18nKey, err.i18nVars);
+    return err && err.message ? err.message : String(err);
+  }
+
   // ---------- 小工具 ----------
   function $(id) { return document.getElementById(id); }
   function nextTick() {
@@ -13314,7 +13677,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       parts.push(start === end ? String(start) : (start + '–' + end));
       i++;
     }
-    return parts.join('、');
+    return parts.join(t('list.sep'));
   }
   function bytesEqual(a, b) {
     if (a.length !== b.length) return false;
@@ -13393,15 +13756,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function validateCap(cap, ecc) {
     var ei = eccIndex(ecc);
-    if (ei < 0) return { error: '纠错率无效' };
+    if (ei < 0) return { errorKey: 'gen.ecc.invalid' };
     if (!isFinite(cap) || cap < 1 || Math.floor(cap) !== cap) {
-      return { error: '每张最大字节需为正整数' };
+      return { errorKey: 'gen.cap.invalid' };
     }
     var maxP = CAP[39][ei] - HDR;
     if (cap > maxP) {
       return {
-        error: '每张最多 ' + maxP + '\u00a0字节（' + ecc + ' 纠错，V40 上限 ' + CAP[39][ei] +
-          '\u00a0字节中已扣除 20\u00a0字节文件头）'
+        errorKey: 'gen.cap.tooLarge',
+        errorArgs: { max: maxP, ecc: ecc, limit: CAP[39][ei] }
       };
     }
     return { maxPayload: maxP };
@@ -13409,18 +13772,18 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   function makePlan(gzLen, cap, ecc) {
     var vc = validateCap(cap, ecc);
-    if (vc.error) return vc;
+    if (vc.errorKey) return vc;
     var ei = eccIndex(ecc);
     // 版本按“实际最大分片”取最低可用：单张时按实际压缩长度，多张时按每张上限
     var effLen = Math.min(cap, Math.max(1, gzLen));
     var version = pickVersion(effLen + HDR, ei);
-    if (!version) return { error: '单张容量过小，无法容纳 20 字节文件头' };
+    if (!version) return { errorKey: 'plan.headerTooSmall' };
     var total = Math.max(1, Math.ceil(gzLen / cap));
     if (total > MAX_SHEETS) {
       var need = Math.ceil(gzLen / MAX_SHEETS);
       return {
-        error: '需 ' + total + ' 张，超过 ' + MAX_SHEETS + ' 张上限；请把每张字节数提高到至少 ' + need +
-          '（当前纠错率上限 ' + vc.maxPayload + ' 字节）'
+        errorKey: 'plan.tooMany',
+        errorArgs: { units: sheetUnits(total), max: MAX_SHEETS, need: need, maxPayload: vc.maxPayload }
       };
     }
     return {
@@ -13487,6 +13850,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var previewCanvas = $('previewCanvas');
   var previewCounter = $('previewCounter');
   var toastEl = $('toast');
+  var langBtn = $('langBtn');
 
   // ---------- 通用状态 ----------
   var activeTab = 'gen';
@@ -13504,13 +13868,82 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     savedScroll: 0
   };
 
-  function toast(msg) {
-    toastEl.textContent = msg;
+  // ---------- 语言切换与动态文案刷新 ----------
+  var genErrorRender = null;
+  var statusRender = null;
+  var binResultRender = null;
+  var toastRender = null;
+  var cameraNoteRender = null;
+  var cameraNoteIsError = false;
+  var genPhase = null;
+  var packPhase = null;
+  var restorePhase = null;
+  var i18nNodes = document.querySelectorAll('[data-i18n]');
+  var i18nAttrNodes = document.querySelectorAll('[data-i18n-placeholder],[data-i18n-aria-label],[data-i18n-title]');
+
+  function applyStaticI18n() {
+    for (var i = 0; i < i18nNodes.length; i++) {
+      var node = i18nNodes[i];
+      var text = t(node.getAttribute('data-i18n'));
+      if (node.textContent !== text) node.textContent = text;
+    }
+    for (var j = 0; j < i18nAttrNodes.length; j++) {
+      var el = i18nAttrNodes[j];
+      var ph = el.getAttribute('data-i18n-placeholder');
+      if (ph) el.setAttribute('placeholder', t(ph));
+      var al = el.getAttribute('data-i18n-aria-label');
+      if (al) el.setAttribute('aria-label', t(al));
+      var ti = el.getAttribute('data-i18n-title');
+      if (ti) el.setAttribute('title', t(ti));
+    }
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = t('page.title');
+    applyStaticI18n();
+    langBtn.textContent = lang === 'zh' ? 'EN' : '中文';
+    langBtn.setAttribute('aria-label', t('lang.switch'));
+    langBtn.setAttribute('title', t('lang.switch'));
+    refreshDynamicTexts();
+  }
+
+  function setLang(next) {
+    var normalized = next === 'en' ? 'en' : 'zh';
+    lang = normalized;
+    try { window.localStorage.setItem(LANG_KEY, lang); } catch (e) { /* 无法持久化时仍切换当前页面 */ }
+    applyLanguage();
+  }
+
+  function refreshDynamicTexts() {
+    renderGenError();
+    renderBinInfo();
+    renderGenSummary();
+    if (genBusy) btnGenerate.textContent = t('btn.generating');
+    if (genPhase) setGenPhase(genPhase);
+    if (packPhase) btnZip.textContent = t('gen.progress.packing', packPhase);
+    if (restorePhase) renderRestoreProgressText();
+    renderCameraButton();
+    renderCameraNote();
+    if (cam.devices && cam.devices.length >= 2 && !cameraPickRow.classList.contains('hidden')) {
+      renderCameraOptions(cameraSelect.value || cam.selectedId || cam.deviceId);
+    }
+    if (!preview.classList.contains('hidden')) renderPreviewCounter();
+    if (!toastEl.classList.contains('hidden') && toastRender) toastEl.textContent = toastRender();
+    renderBinResult();
+    if (statusRender && !restoreStatus.classList.contains('hidden')) renderRestoreStatus();
+    refreshEstimateLanguage();
+  }
+
+  function toast(render) {
+    toastRender = render;
+    toastEl.textContent = render();
     toastEl.classList.remove('hidden');
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       toastEl.classList.add('hidden');
       toastTimer = null;
+      toastRender = null;
     }, 1800);
   }
 
@@ -13536,9 +13969,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   // ---------- 生成：估算 ----------
   function parseCap() {
     var raw = String(capInput.value).trim();
-    if (!/^\d+$/.test(raw)) return { error: '每张最大字节需为正整数' };
+    if (!/^\d+$/.test(raw)) return { errorKey: 'gen.cap.invalid' };
     var n = parseInt(raw, 10);
-    if (!isFinite(n) || n < 1 || n > 99999) return { error: '每张最大字节需为正整数' };
+    if (!isFinite(n) || n < 1 || n > 99999) return { errorKey: 'gen.cap.invalid' };
     return { value: n };
   }
 
@@ -13546,20 +13979,19 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     estimateValid = false;
     var capRes = parseCap();
     var ecc = eccInput.value;
-    if (capRes.error) {
+    if (capRes.errorKey) {
       genEstimate.className = 'hint danger';
-      genEstimate.textContent = capRes.error;
+      genEstimate.textContent = t(capRes.errorKey);
       return;
     }
     var vc = validateCap(capRes.value, ecc);
-    if (vc.error) {
+    if (vc.errorKey) {
       genEstimate.className = 'hint danger';
-      genEstimate.textContent = vc.error;
+      genEstimate.textContent = t(vc.errorKey, vc.errorArgs);
       return;
     }
     estimateValid = true;
-    estimateBase = '每张 ' + capRes.value + '\u00a0B + 20\u00a0B 文件头 · ' +
-      ecc + ' 纠错最多 ' + vc.maxPayload + '\u00a0B';
+    estimateBase = t('gen.estimate.base', { cap: capRes.value, ecc: ecc, max: vc.maxPayload });
     genEstimate.className = 'hint';
     genEstimate.textContent = estimateBase;
   }
@@ -13574,39 +14006,50 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function renderEstimateWithGzip() {
     if (genBusy || !estimateValid) return;
     var capRes = parseCap();
-    if (capRes.error) return;
+    if (capRes.errorKey) return;
     if (sendMode === 'binary') {
       var bf = binFileInput.files && binFileInput.files[0];
       if (!bf) return;
       genEstimate.className = 'hint';
-      genEstimate.textContent = estimateBase + ' · 文件 ' + withCommas(bf.size) +
-        '\u00a0B（' + safeFileName(bf.name) + '），生成时计算压缩后张数';
+      genEstimate.textContent = estimateBase + t('gen.estimate.binary', {
+        size: withCommas(bf.size),
+        name: safeFileName(bf.name)
+      });
       return;
     }
     var text = textInput.value;
     if (!text) return;
     var bytes = utf8Encode(text);
     if (bytes.length > 256 * 1024) {
-      genEstimate.textContent = estimateBase + ' · 文本较大（' + withCommas(bytes.length) + ' 字节），生成时再计算压缩后大小';
+      genEstimate.textContent = estimateBase + t('gen.estimate.large', { size: withCommas(bytes.length) });
       return;
     }
     var gz;
     try {
       gz = gzipBytes(bytes);
     } catch (e) {
-      genEstimate.textContent = estimateBase + ' · 文本较大，生成时再计算压缩后大小';
+      genEstimate.textContent = estimateBase + t('gen.estimate.largeFallback');
       return;
     }
     var plan = makePlan(gz.length, capRes.value, eccInput.value);
-    if (plan.error) {
+    if (plan.errorKey) {
       genEstimate.className = 'hint danger';
-      genEstimate.textContent = plan.error;
+      genEstimate.textContent = t(plan.errorKey, plan.errorArgs);
       return;
     }
     genEstimate.className = 'hint';
-    genEstimate.textContent = estimateBase + ' · gzip 后 ' + withCommas(gz.length) + '\u00a0B → 共 ' +
-      plan.total + ' 张 · 版本 ' + plan.version + '（' + plan.modules + '×' + plan.modules + ' 模块）' +
-      (plan.version >= 30 ? ' · 较密，扫码需清晰' : '');
+    genEstimate.textContent = estimateBase + t('gen.estimate.gzip', {
+      gz: withCommas(gz.length),
+      units: sheetUnits(plan.total),
+      version: plan.version,
+      modules: plan.modules,
+      dense: plan.version >= 30 ? t('gen.estimate.dense') : ''
+    });
+  }
+
+  function refreshEstimateLanguage() {
+    renderEstimateBase();
+    if (!genBusy && estimateValid) renderEstimateWithGzip();
   }
 
   function invalidateGen() {
@@ -13616,9 +14059,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
   }
 
-  function setGenError(msg) {
-    if (msg) {
-      genError.textContent = msg;
+  function renderGenError() {
+    if (genErrorRender) {
+      genError.textContent = genErrorRender();
       genError.classList.remove('hidden');
     } else {
       genError.textContent = '';
@@ -13626,15 +14069,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
   }
 
+  function setGenError(render) {
+    genErrorRender = render || null;
+    renderGenError();
+  }
+
   // ---------- 生成：二维码矩阵 ----------
   function buildChunkQr(chunkIndex, total, sessionId, textLen, version, ecc, chunkBytes) {
     var payload = chunkBytes;
-    if (!(total >= 1 && total <= MAX_SHEETS)) throw new Error('总张数越界');
-    if (!(chunkIndex >= 0 && chunkIndex < total)) throw new Error('分片序号越界');
-    if (!(payload.length >= 1 && payload.length <= 0xFFFF)) throw new Error('分片长度越界');
-    if (!(textLen >= 1 && textLen <= MAX_TEXT_BYTES)) throw new Error('文本长度越界');
+    if (!(total >= 1 && total <= MAX_SHEETS)) throw makeError('err.sheetsOutOfRange');
+    if (!(chunkIndex >= 0 && chunkIndex < total)) throw makeError('err.sheetIndex');
+    if (!(payload.length >= 1 && payload.length <= 0xFFFF)) throw makeError('err.chunkLength');
+    if (!(textLen >= 1 && textLen <= MAX_TEXT_BYTES)) throw makeError('err.textLength');
     if (!(sessionId >= 0 && sessionId <= 0xFFFFFFFF && sessionId === Math.floor(sessionId))) {
-      throw new Error('批次号越界');
+      throw makeError('err.session');
     }
     var qrBytes = new Uint8Array(HDR + payload.length);
     qrBytes[0] = MAGIC0;
@@ -13712,42 +14160,103 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     binWrap.classList.toggle('hidden', !isBin);
     if (!isBin) {
       binFileInput.value = '';
-      binInfo.textContent = '文本与二进制文件只能二选一；切换模式会清空当前内容。';
     } else {
       textInput.value = '';
     }
-    setGenError('');
+    renderBinInfo();
+    setGenError(null);
     invalidateGen();
     scheduleEstimate();
+  }
+
+  function renderBinInfo() {
+    var f = binFileInput.files && binFileInput.files[0];
+    if (f) {
+      binInfo.textContent = t('gen.binSelected', { name: safeFileName(f.name), size: withCommas(f.size) });
+    } else {
+      binInfo.textContent = t('gen.binDefault');
+    }
+  }
+
+  function renderGenSummary() {
+    var g = state.gen;
+    if (!g) return;
+    genSummaryMain.textContent = t('gen.summary.main', {
+      qrs: sheetQr(g.total),
+      version: g.version,
+      modules: g.modules,
+      ecc: g.ecc,
+      kind: g.isBin ? t('gen.summary.kindBinary') : ''
+    });
+    genSummarySub.textContent = g.isBin
+      ? t('gen.summary.binary', {
+          name: g.binName,
+          bin: withCommas(g.binLen),
+          raw: withCommas(g.textLen),
+          gz: withCommas(g.gzLen),
+          cap: g.cap
+        })
+      : t('gen.summary.text', {
+          raw: withCommas(g.textLen),
+          gz: withCommas(g.gzLen),
+          cap: g.cap
+        });
+  }
+
+  function setGenPhase(phase) {
+    genPhase = phase || null;
+    if (!genPhase) {
+      genProgressText.textContent = '';
+      return;
+    }
+    if (genPhase.kind === 'generating') {
+      genProgressText.textContent = t('gen.progress.generating', { i: genPhase.i, total: genPhase.total });
+    } else if (genPhase.kind === 'readingFile') {
+      genProgressText.textContent = t('gen.progress.readingFile');
+    } else {
+      genProgressText.textContent = t('gen.progress.compressing');
+    }
   }
 
   async function doGenerate() {
     if (genBusy) return;
     clearTimeout(estimateTimer);
-    setGenError('');
+    setGenError(null);
     hideGenResult();
     state.gen = null;
 
     var capRes = parseCap();
-    if (capRes.error) { setGenError(capRes.error); return; }
+    if (capRes.errorKey) {
+      setGenError(function () { return t(capRes.errorKey); });
+      return;
+    }
     var cap = capRes.value;
     var ecc = eccInput.value;
     var check = makePlan(1, cap, ecc);
-    if (check.error) { setGenError(check.error); return; }
+    if (check.errorKey) {
+      setGenError(function () { return t(check.errorKey, check.errorArgs); });
+      return;
+    }
 
     var isBin = sendMode === 'binary';
     var inFile = isBin ? (binFileInput.files && binFileInput.files[0]) : null;
-    if (isBin && !inFile) { setGenError('请先选择一个二进制文件'); return; }
-    if (!isBin && !textInput.value) { setGenError('请先输入要传输的文本'); return; }
+    if (isBin && !inFile) {
+      setGenError(function () { return t('gen.needFile'); });
+      return;
+    }
+    if (!isBin && !textInput.value) {
+      setGenError(function () { return t('gen.needText'); });
+      return;
+    }
 
     genBusy = true;
     var modeRadiosBusy = document.querySelectorAll('input[name="sendMode"]');
     for (var mbi = 0; mbi < modeRadiosBusy.length; mbi++) modeRadiosBusy[mbi].disabled = true;
     btnGenerate.disabled = true;
-    btnGenerate.textContent = '生成中…';
+    btnGenerate.textContent = t('btn.generating');
     genProgress.classList.remove('hidden');
     genBar.style.width = '0%';
-    genProgressText.textContent = isBin ? '读取文件…' : '压缩中…';
+    setGenPhase({ kind: isBin ? 'readingFile' : 'compressing' });
     await nextTick();
 
     var rawBytes;
@@ -13756,33 +14265,41 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     try {
       if (isBin) {
         if (inFile.size > MAX_TEXT_BYTES) {
-          setGenError('文件过大：' + withCommas(inFile.size) + ' 字节，上限 8 MB');
+          setGenError(function () {
+            return t('gen.fileTooLarge', { size: withCommas(inFile.size) });
+          });
           return;
         }
         var ab = await inFile.arrayBuffer();
         binMeta = buildBinaryEnvelope(inFile, new Uint8Array(ab));
         rawBytes = binMeta.raw;
         if (rawBytes.length > MAX_TEXT_BYTES) {
-          setGenError('文件过大：文件 ' + withCommas(inFile.size) + ' 字节，加文件名封装共 ' +
-            withCommas(rawBytes.length) + ' 字节，超过 8 MB 上限');
+          setGenError(function () {
+            return t('gen.fileEnvelopeTooLarge', {
+              size: withCommas(inFile.size),
+              total: withCommas(rawBytes.length)
+            });
+          });
           return;
         }
       } else {
         rawBytes = utf8Encode(textInput.value);
         if (rawBytes.length > MAX_TEXT_BYTES) {
-          setGenError('文本过大：UTF-8 编码后 ' + withCommas(rawBytes.length) + ' 字节，上限 8 MB');
+          setGenError(function () {
+            return t('gen.textTooLarge', { size: withCommas(rawBytes.length) });
+          });
           return;
         }
       }
       try {
         gz = gzipBytes(rawBytes);
       } catch (e) {
-        setGenError('gzip 压缩失败');
+        setGenError(function () { return t('gen.gzipFailed'); });
         return;
       }
       var plan = makePlan(gz.length, cap, ecc);
-      if (plan.error) {
-        setGenError(plan.error);
+      if (plan.errorKey) {
+        setGenError(function () { return t(plan.errorKey, plan.errorArgs); });
         return;
       }
       var sessionId = randomU32();
@@ -13796,15 +14313,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         try {
           chunks.push(buildChunkQr(i, plan.total, sessionId, rawBytes.length, plan.version, ecc, payload));
         } catch (e) {
-          setGenError('生成第 ' + (i + 1) + ' 张二维码失败：' + (e && e.message ? e.message : String(e)));
+          setGenError(function () {
+            return t('gen.chunkFailed', { n: i + 1, detail: errorText(e) });
+          });
           return;
         }
         genBar.style.width = (((i + 1) / plan.total) * 100).toFixed(1) + '%';
-        genProgressText.textContent = '生成 ' + (i + 1) + ' / ' + plan.total;
+        setGenPhase({ kind: 'generating', i: i + 1, total: plan.total });
         await nextTick();
       }
 
       state.gen = {
+        isBin: isBin,
+        binName: isBin && binMeta ? binMeta.name : '',
+        binLen: isBin && binMeta ? binMeta.binLen : 0,
         textLen: rawBytes.length,
         gzLen: gz.length,
         ecc: ecc,
@@ -13816,15 +14338,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         chunks: chunks
       };
 
-      genSummaryMain.textContent = '已生成 ' + plan.total + ' 张二维码 · 版本 ' + plan.version +
-        '（' + plan.modules + '×' + plan.modules + ' 模块）· 纠错 ' + ecc +
-        (isBin ? ' · 二进制文件' : '');
-      genSummarySub.textContent = (isBin
-          ? '二进制文件 ' + binMeta.name + '（' + withCommas(binMeta.binLen) +
-            ' 字节，含文件名封装共 ' + withCommas(rawBytes.length) + ' 字节）'
-          : '文本 ' + withCommas(rawBytes.length) + ' 字节') +
-        ' → gzip 后 ' + withCommas(gz.length) + ' 字节；每张数据上限 ' + cap +
-        ' 字节（另有 20 字节文件头）。';
+      renderGenSummary();
       genResult.classList.remove('hidden');
 
       if (plan.total === 1) {
@@ -13835,7 +14349,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var modeRadiosDone = document.querySelectorAll('input[name="sendMode"]');
       for (var mdi = 0; mdi < modeRadiosDone.length; mdi++) modeRadiosDone[mdi].disabled = false;
       btnGenerate.disabled = false;
-      btnGenerate.textContent = '生成二维码';
+      btnGenerate.textContent = t('btn.generate');
+      setGenPhase(null);
       genProgress.classList.add('hidden');
       scheduleEstimate();
     }
@@ -13873,12 +14388,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function canvasToPngBlob(canvas) {
     return new Promise(function (resolve, reject) {
       if (!canvas.toBlob) {
-        reject(new Error('当前浏览器不支持 PNG 导出'));
+        reject(makeError('err.pngUnsupported'));
         return;
       }
       canvas.toBlob(function (blob) {
         if (blob) resolve(blob);
-        else reject(new Error('PNG 导出失败'));
+        else reject(makeError('err.pngExportFailed'));
       }, 'image/png');
     });
   }
@@ -13903,7 +14418,6 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!state.gen || zipBusy) return;
     zipBusy = true;
     btnZip.disabled = true;
-    var oldText = btnZip.textContent;
     try {
       var g = state.gen;
       var files = {};
@@ -13912,24 +14426,36 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         var blob = await canvasToPngBlob(zipCanvas);
         var buf = await blob.arrayBuffer();
         files['part-' + padNum(i + 1, 3) + '.png'] = new Uint8Array(buf);
-        btnZip.textContent = '打包 ' + (i + 1) + ' / ' + g.total;
+        packPhase = { i: i + 1, total: g.total };
+        btnZip.textContent = t('gen.progress.packing', packPhase);
         await nextTick();
       }
       var zipBytes = fflate.zipSync(files, { level: 0 });
       var zipBlob = new Blob([zipBytes], { type: 'application/zip' });
       triggerDownload(zipBlob, 'qr-codes-' + g.total + '.zip');
-      toast('ZIP 已开始下载');
+      toast(function () { return t('toast.zipStarted'); });
     } catch (e) {
-      toast('打包失败：' + (e && e.message ? e.message : '未知错误'));
+      toast(function () {
+        return t('toast.packFailed', { detail: errorText(e) || t('toast.unknownError') });
+      });
     } finally {
       zipBusy = false;
+      packPhase = null;
       btnZip.disabled = false;
-      btnZip.textContent = oldText;
+      btnZip.textContent = t('btn.zip');
     }
   }
   btnZip.addEventListener('click', doDownloadZip);
 
   // ---------- 预览 ----------
+  function renderPreviewCounter() {
+    if (!state.gen) return;
+    previewCounter.textContent = t(state.gen.total > 1 ? 'preview.counter.many' : 'preview.counter.one', {
+      index: state.previewIndex + 1,
+      total: state.gen.total
+    });
+  }
+
   function drawPreview() {
     if (!state.gen) return;
     var chunk = state.gen.chunks[state.previewIndex];
@@ -13945,6 +14471,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     previewCanvas.width = px;
     previewCanvas.height = px;
     var pctx = previewCanvas.getContext('2d');
+    // 二维码固定白底黑码，不随页面深色模式反色
     pctx.fillStyle = '#ffffff';
     pctx.fillRect(0, 0, px, px);
     pctx.fillStyle = '#000000';
@@ -13966,8 +14493,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var cssPx = Math.floor(avail);
     previewCanvas.style.width = cssPx + 'px';
     previewCanvas.style.height = cssPx + 'px';
-    previewCounter.textContent = (state.previewIndex + 1) + ' / ' + state.gen.total +
-      (state.gen.total > 1 ? ' · 点击二维码切换' : ' · 点击二维码或空白退出');
+    renderPreviewCounter();
   }
 
   function openPreview() {
@@ -14128,31 +14654,57 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function buildRestoreExtra() {
     var info = restore.info;
     var parts = [];
-    if (info.imagesFailed > 0) parts.push('无法识别图片 ' + info.imagesFailed + ' 张');
-    if (info.foreign > 0) parts.push('非本工具二维码 ' + info.foreign + ' 张');
-    if (info.invalid > 0) parts.push('数据校验失败 ' + info.invalid + ' 张');
-    if (info.duplicates > 0) parts.push('重复 ' + info.duplicates + ' 张');
-    if (info.conflict > 0) parts.push('同序号内容冲突 ' + info.conflict + ' 张');
-    if (info.skippedFiles > 0) parts.push('跳过文件 ' + info.skippedFiles + ' 个');
+    if (info.imagesFailed > 0) parts.push(t('restore.extra.imagesFailed', { n: info.imagesFailed }));
+    if (info.foreign > 0) parts.push(t('restore.extra.foreign', { n: info.foreign }));
+    if (info.invalid > 0) parts.push(t('restore.extra.invalid', { n: info.invalid }));
+    if (info.duplicates > 0) parts.push(t('restore.extra.duplicates', { n: info.duplicates }));
+    if (info.conflict > 0) parts.push(t('restore.extra.conflict', { n: info.conflict }));
+    if (info.skippedFiles > 0) parts.push(t('restore.extra.skipped', { n: info.skippedFiles }));
     if (Object.keys(restore.bank).length > 1) {
-      parts.push('检测到多个批次，当前使用最完整的一批');
+      parts.push(t('restore.extra.multiBatch'));
     }
     return parts.join(' · ');
   }
 
-  function showStatusError(mainText, subText) {
+  function renderRestoreStatus() {
+    if (!statusRender) return;
+    var view = statusRender();
+    restoreMain.textContent = view.main;
+    restoreSub.textContent = view.sub;
+    restoreExtra.textContent = buildRestoreExtra();
+  }
+
+  function setRestoreStatus(render, isError) {
+    statusRender = render;
+    restoreStatus.classList.toggle('error', !!isError);
+    restoreStatus.classList.remove('hidden');
+    renderRestoreStatus();
+  }
+
+  function hideRestoreStatus() {
+    statusRender = null;
+    restoreStatus.classList.add('hidden');
+    restoreStatus.classList.remove('error');
+  }
+
+  function renderBinResult() {
+    if (!binResultRender) return;
+    var view = binResultRender();
+    binResultName.textContent = view.name;
+    binResultInfo.textContent = view.info;
+  }
+
+  function showStatusError(subRender) {
     outputWrap.classList.add('hidden');
     textOutput.value = '';
-    restoreMain.textContent = mainText;
-    restoreSub.textContent = subText;
-    restoreExtra.textContent = buildRestoreExtra();
-    restoreStatus.classList.remove('hidden');
-    restoreStatus.classList.add('error');
+    setRestoreStatus(function () {
+      return { main: t('restore.failed'), sub: subRender() };
+    }, true);
   }
 
   function gunzipLimited(gz, expectedLen) {
-    if (gz.length < 20) throw new Error('gzip 数据过短');
-    if (readU32(gz, gz.length - 4) !== expectedLen) throw new Error('gzip 长度与文件头不一致');
+    if (gz.length < 20) throw makeError('err.gzipTooShort');
+    if (readU32(gz, gz.length - 4) !== expectedLen) throw makeError('err.gzipLengthHeader');
     var chunks = [];
     var total = 0;
     var overflow = false;
@@ -14161,20 +14713,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       total += chunk.length;
       if (total > expectedLen) {
         overflow = true;
-        throw new Error('gzip 输出超过声明长度');
+        throw makeError('err.gzipOverflow');
       }
       chunks.push(chunk);
     });
     try {
       stream.push(gz, true);
     } catch (e) {
-      if (overflow) throw new Error('gzip 输出超过声明长度');
+      if (overflow) throw makeError('err.gzipOverflow');
       throw e;
     }
-    if (total !== expectedLen) throw new Error('gzip 解压长度不一致');
+    if (total !== expectedLen) throw makeError('err.gzipLengthMismatch');
     var raw = concatBytes(chunks);
     if (crc32(raw, 0, raw.length) !== readU32(gz, gz.length - 8)) {
-      throw new Error('gzip CRC32 校验失败');
+      throw makeError('err.gzipCrc');
     }
     return raw;
   }
@@ -14199,15 +14751,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       raw = gunzipLimited(gz, s.textLen);
     } catch (e) {
       restore.lastAssembledSig = '';
-      var detail = e && e.message ? e.message : '';
-      showStatusError('还原失败', 'gzip 解压校验失败' + (detail ? '（' + detail + '）' : '') +
-        '：二维码数据可能损坏，或解压结果超过文件头声明，请重新导入原始二维码。');
+      showStatusError(function () {
+        var d = errorText(e);
+        var detail = d ? (lang === 'en' ? ' (' + d + ')' : '（' + d + '）') : '';
+        return t('restore.gzipFail', { detail: detail });
+      });
       return false;
     }
     if (raw.length !== s.textLen) {
       restore.lastAssembledSig = '';
-      showStatusError('还原失败', '文本长度校验不一致（预期 ' + withCommas(s.textLen) + ' 字节，实际 ' +
-        withCommas(raw.length) + ' 字节），数据可能在传输中损坏。');
+      showStatusError(function () {
+        return t('restore.lengthMismatch', {
+          expected: withCommas(s.textLen),
+          actual: withCommas(raw.length)
+        });
+      });
       return false;
     }
     var envelope = parseBinaryEnvelope(raw);
@@ -14218,19 +14776,29 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       textOutputWrap.classList.add('hidden');
       binaryOutputWrap.classList.remove('hidden');
       btnCopy.classList.add('hidden');
-      binResultName.textContent = '已还原二进制文件：' + envelope.name;
-      binResultInfo.textContent = withCommas(envelope.binLen) + ' 字节 · gzip 数据 ' +
-        withCommas(totalLen) + ' 字节 · 二维码批次 ' + padNum(s.sessionId % 10000, 4) + ' · 已尝试自动下载，可点「重新下载文件」';
+      binResultRender = function () {
+        return {
+          name: t('restore.binName', { name: envelope.name }),
+          info: t('restore.binInfo', {
+            bytes: withCommas(envelope.binLen),
+            gz: withCommas(totalLen),
+            batch: padNum(s.sessionId % 10000, 4)
+          })
+        };
+      };
+      renderBinResult();
       outputWrap.classList.remove('hidden');
       restore.lastAssembledSig = sig;
-      restoreStatus.classList.remove('error');
-      restoreMain.textContent = '还原成功 · 二进制文件 · 共 ' + s.total + ' 张';
-      restoreSub.textContent = envelope.name + '（' + withCommas(envelope.binLen) + ' 字节）· 已尝试自动下载';
-      restoreExtra.textContent = buildRestoreExtra();
-      restoreStatus.classList.remove('hidden');
+      setRestoreStatus(function () {
+        return {
+          main: t('restore.main.binary', { units: sheetUnits(s.total) }),
+          sub: t('restore.sub.binary', { name: envelope.name, bytes: withCommas(envelope.binLen) })
+        };
+      }, false);
       triggerDownload(fileBlob, envelope.name);
       return true;
     }
+    binResultRender = null;
     textOutputWrap.classList.remove('hidden');
     binaryOutputWrap.classList.add('hidden');
     btnCopy.classList.remove('hidden');
@@ -14239,18 +14807,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       text = utf8Decode(raw);
     } catch (e) {
       restore.lastAssembledSig = '';
-      showStatusError('还原失败', '文本编码无法解码');
+      showStatusError(function () { return t('restore.decodeFailed'); });
       return false;
     }
     textOutput.value = text;
     outputWrap.classList.remove('hidden');
     restore.lastAssembledSig = sig;
-    restoreStatus.classList.remove('error');
-    restoreMain.textContent = '还原成功 · 共 ' + s.total + ' 张';
-    restoreSub.textContent = '文本 ' + withCommas(raw.length) + ' 字节 · gzip 数据 ' +
-      withCommas(totalLen) + ' 字节 · 二维码批次 ' + padNum(s.sessionId % 10000, 4);
-    restoreExtra.textContent = buildRestoreExtra();
-    restoreStatus.classList.remove('hidden');
+    setRestoreStatus(function () {
+      return {
+        main: t('restore.main.text', { units: sheetUnits(s.total) }),
+        sub: t('restore.sub.text', {
+          raw: withCommas(raw.length),
+          gz: withCommas(totalLen),
+          batch: padNum(s.sessionId % 10000, 4)
+        })
+      };
+    }, false);
     return true;
   }
 
@@ -14259,13 +14831,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var s = pickSession();
     if (!s) {
       if (restore.info.attempts > 0 || restore.info.skippedFiles > 0) {
-        restoreMain.textContent = '未识别到有效二维码';
-        restoreSub.textContent = '请确认导入的是本工具生成的二维码；拍照时保证画面清晰、完整。';
-        restoreExtra.textContent = buildRestoreExtra();
-        restoreStatus.classList.remove('hidden');
-        restoreStatus.classList.remove('error');
+        setRestoreStatus(function () {
+          return { main: t('restore.noQr'), sub: t('restore.noQrSub') };
+        }, false);
       } else {
-        restoreStatus.classList.add('hidden');
+        hideRestoreStatus();
       }
       return false;
     }
@@ -14276,11 +14846,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       else missing.push(i + 1);
     }
     if (missing.length) {
-      restoreStatus.classList.remove('error');
-      restoreMain.textContent = '已识别 ' + done + ' / ' + s.total + ' 张';
-      restoreSub.textContent = '还缺第 ' + formatRanges(missing) + ' 张';
-      restoreExtra.textContent = buildRestoreExtra();
-      restoreStatus.classList.remove('hidden');
+      setRestoreStatus(function () {
+        return {
+          main: t('restore.found', { done: done, total: s.total }),
+          sub: t('restore.missing', { ranges: formatRanges(missing) })
+        };
+      }, false);
       return false;
     }
     return ensureAssembled(s);
@@ -14300,7 +14871,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       };
       img.onerror = function () {
         URL.revokeObjectURL(url);
-        reject(new Error('图片无法解码'));
+        reject(makeError('err.imageDecode'));
       };
       img.src = url;
     });
@@ -14372,7 +14943,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var img = await loadImage(blob);
     var iw = img.naturalWidth || img.width;
     var ih = img.naturalHeight || img.height;
-    if (!iw || !ih) throw new Error('图片尺寸无效');
+    if (!iw || !ih) throw makeError('err.imageSize');
     var maxDim = Math.max(iw, ih);
     var baseLimit = Math.min(maxDim, 1600);
     var baseSize = drawScaledSource(img, iw, ih, baseLimit);
@@ -14464,13 +15035,31 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   // ---------- 还原：进度 ----------
-  function showRestoreProgress(label, ratio) {
+  function renderRestoreProgressText() {
+    if (!restorePhase) {
+      restoreProgressText.textContent = '';
+      return;
+    }
+    if (restorePhase.kind === 'recognizing') {
+      restoreProgressText.textContent = t('progress.recognizing', {
+        i: restorePhase.i,
+        total: restorePhase.total
+      });
+    } else if (restorePhase.kind === 'unzipping') {
+      restoreProgressText.textContent = t('progress.unzipping', { name: restorePhase.name });
+    } else {
+      restoreProgressText.textContent = t('progress.reading');
+    }
+  }
+  function showRestoreProgress(phase, ratio) {
+    restorePhase = phase;
+    renderRestoreProgressText();
     restoreProgress.classList.remove('hidden');
-    restoreProgressText.textContent = label;
     var pct = Math.max(0, Math.min(1, ratio)) * 100;
     restoreBar.style.width = pct.toFixed(1) + '%';
   }
   function hideRestoreProgress() {
+    restorePhase = null;
     restoreProgress.classList.add('hidden');
   }
 
@@ -14488,19 +15077,19 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     btnPick.disabled = true;
     try {
       var queue = [];
-      showRestoreProgress('读取文件…', 0);
+      showRestoreProgress({ kind: 'reading' }, 0);
       await nextTick();
 
       for (var i = 0; i < files.length; i++) {
         var f = files[i];
         if (isZipFile(f) || isOfficeFile(f)) {
           var isOffice = isOfficeFile(f);
-          showRestoreProgress('解压 ' + (f.name || 'ZIP') + '…', (i + 0.5) / files.length);
+          showRestoreProgress({ kind: 'unzipping', name: f.name || 'ZIP' }, (i + 0.5) / files.length);
           await nextTick();
           try {
             var buf = await f.arrayBuffer();
             if (runId !== restore.runId) return;
-            if (buf.byteLength > MAX_ZIP_COMPRESSED) throw new Error('ZIP 过大');
+            if (buf.byteLength > MAX_ZIP_COMPRESSED) throw makeError('err.zipTooLarge');
             var zipTotal = 0;
             var zipTooLarge = 0;
             var entries = fflate.unzipSync(new Uint8Array(buf), {
@@ -14532,7 +15121,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
               }
             });
             if (zipTooLarge > 0) {
-              toast('压缩包内图片过大或总量超限，已跳过 ' + zipTooLarge + ' 个');
+              (function (count) {
+                toast(function () { return t('toast.zipSkipped', { n: count }); });
+              })(zipTooLarge);
             }
             var allowedMedia = null;
             if (isOffice) {
@@ -14566,7 +15157,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
             }
           } catch (e) {
             restore.info.skippedFiles++;
-            toast('ZIP 解析失败：' + (f.name || '未知文件'));
+            (function (fileName) {
+              toast(function () {
+                return t('toast.zipParseFailed', { name: fileName || t('toast.unknownFile') });
+              });
+            })(f.name || '');
           }
         } else if ((f.type && f.type.indexOf('image/') === 0) || isImageName(f.name || '')) {
           queue.push({ name: f.name || ('image-' + i), blob: f });
@@ -14582,7 +15177,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       }
 
       for (var k = 0; k < queue.length; k++) {
-        showRestoreProgress('识别 ' + (k + 1) + ' / ' + queue.length, k / queue.length);
+        showRestoreProgress({ kind: 'recognizing', i: k + 1, total: queue.length }, k / queue.length);
         await nextTick();
         if (runId !== restore.runId) return;
         var item = queue[k];
@@ -14599,7 +15194,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         }
         updateRestoreUI();
         if (k + 1 === queue.length) {
-          showRestoreProgress('识别 ' + queue.length + ' / ' + queue.length, 1);
+          showRestoreProgress({ kind: 'recognizing', i: queue.length, total: queue.length }, 1);
         }
         await nextTick();
       }
@@ -14637,11 +15232,35 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     seq: 0,
     deviceId: '',
     selectedId: '',
+    devices: [],
     canvas: document.createElement('canvas')
   };
 
+  function renderCameraButton() {
+    btnCamera.textContent = t(cam.running ? 'btn.closeCamera' : 'btn.openCamera');
+  }
+
+  function renderCameraOptions(current) {
+    var matched = false;
+    cameraSelect.innerHTML = '';
+    for (var j = 0; j < cam.devices.length; j++) {
+      var d = cam.devices[j];
+      var opt = document.createElement('option');
+      opt.value = d.deviceId;
+      opt.textContent = d.label || t('camera.option', { n: j + 1 });
+      cameraSelect.appendChild(opt);
+      if (current && d.deviceId === current) {
+        opt.selected = true;
+        matched = true;
+      }
+    }
+    if (!matched) cameraSelect.selectedIndex = 0;
+    if (cameraSelect.value) cam.selectedId = cameraSelect.value;
+  }
+
   function refreshCameraList(activeId, seq) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+      cam.devices = [];
       cameraPickRow.classList.add('hidden');
       return;
     }
@@ -14651,42 +15270,38 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       for (var i = 0; i < devices.length; i++) {
         if (devices[i].kind === 'videoinput' && devices[i].deviceId) inputs.push(devices[i]);
       }
+      cam.devices = inputs;
       if (inputs.length < 2) {
         cameraSelect.innerHTML = '';
         cameraPickRow.classList.add('hidden');
         return;
       }
       var current = activeId || cam.selectedId || cameraSelect.value || '';
-      cameraSelect.innerHTML = '';
-      var matched = false;
-      for (var j = 0; j < inputs.length; j++) {
-        var d = inputs[j];
-        var opt = document.createElement('option');
-        opt.value = d.deviceId;
-        opt.textContent = d.label || ('摄像头 ' + (j + 1));
-        cameraSelect.appendChild(opt);
-        if (current && d.deviceId === current) {
-          opt.selected = true;
-          matched = true;
-        }
-      }
-      if (!matched) cameraSelect.selectedIndex = 0;
-      if (cameraSelect.value) cam.selectedId = cameraSelect.value;
+      renderCameraOptions(current);
       cameraPickRow.classList.remove('hidden');
     }).catch(function () {
-      if (seq === cam.seq) cameraPickRow.classList.add('hidden');
+      if (seq === cam.seq) {
+        cam.devices = [];
+        cameraPickRow.classList.add('hidden');
+      }
     });
   }
 
-  function setCameraNote(msg, isError) {
-    if (!msg) {
+  function renderCameraNote() {
+    if (!cameraNoteRender) {
       cameraNote.textContent = '';
       cameraNote.classList.add('hidden');
       return;
     }
-    cameraNote.textContent = msg;
-    cameraNote.className = isError ? 'hint danger' : 'hint';
+    cameraNote.textContent = cameraNoteRender();
+    cameraNote.className = cameraNoteIsError ? 'hint danger' : 'hint';
     cameraNote.classList.remove('hidden');
+  }
+
+  function setCameraNote(render, isError) {
+    cameraNoteRender = render || null;
+    cameraNoteIsError = !!isError;
+    renderCameraNote();
   }
 
   function stopCamera() {
@@ -14707,7 +15322,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     try { videoEl.pause(); } catch (e) { /* ignore */ }
     try { videoEl.srcObject = null; } catch (e) { /* ignore */ }
     cameraBox.classList.add('hidden');
-    btnCamera.textContent = '打开摄像头';
+    renderCameraButton();
     btnCamera.disabled = false;
   }
 
@@ -14750,9 +15365,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (cam.running) return;
     cam.wanted = true;
     var seq = ++cam.seq;
-    setCameraNote('', false);
+    setCameraNote(null, false);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraNote('当前环境无法调用摄像头（file:// 下可能被浏览器限制）。请用系统相机拍摄二维码图片，再用「选择图片 / ZIP」导入。', true);
+      setCameraNote(function () { return t('camera.unavailable'); }, true);
       cam.wanted = false;
       return;
     }
@@ -14787,8 +15402,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       videoEl.srcObject = stream;
       cam.running = true;
       cameraBox.classList.remove('hidden');
-      btnCamera.textContent = '关闭摄像头';
-      setCameraNote('摄像头已开启：把二维码放进取景框，会自动识别并累积（支持镜像画面）。', false);
+      renderCameraButton();
+      setCameraNote(function () { return t('camera.started'); }, false);
       refreshCameraList(cam.deviceId, seq);
       try {
         var p = videoEl.play();
@@ -14799,20 +15414,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     } catch (e) {
       if (seq !== cam.seq) return;
       var name = e && e.name ? e.name : '';
-      var reason;
+      var reasonKey;
       if (name === 'NotAllowedError' || name === 'SecurityError') {
-        reason = '摄像头权限被拒绝，或当前页面（file://）不允许调用摄像头';
+        reasonKey = 'camera.denied';
       } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-        reason = '未找到可用的摄像头';
+        reasonKey = 'camera.notFound';
       } else if (name === 'NotReadableError') {
-        reason = '摄像头被其他程序占用';
+        reasonKey = 'camera.busy';
       } else if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
-        reason = '所选摄像头不可用';
+        reasonKey = 'camera.selectedUnavailable';
         cam.selectedId = '';
       } else {
-        reason = '摄像头启动失败';
+        reasonKey = 'camera.startFailed';
       }
-      setCameraNote(reason + '。请用系统相机拍摄二维码图片，再用「选择图片 / ZIP」导入。', true);
+      setCameraNote(function () {
+        return t(reasonKey) + t('camera.retryHint');
+      }, true);
       stopCamera();
     } finally {
       if (seq === cam.seq) btnCamera.disabled = false;
@@ -14848,20 +15465,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   async function copyOutput() {
     var text = textOutput.value;
     if (!text) {
-      toast('没有可复制的内容');
+      toast(function () { return t('toast.nothingToCopy'); });
       return;
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       try {
         await navigator.clipboard.writeText(text);
-        toast('已复制全部文本');
+        toast(function () { return t('toast.copied'); });
         return;
       } catch (e) {
         // 回退到 execCommand
       }
     }
-    if (fallbackCopy()) toast('已复制全部文本');
-    else toast('复制失败，请长按文本框手动复制');
+    if (fallbackCopy()) toast(function () { return t('toast.copied'); });
+    else toast(function () { return t('toast.copyFailed'); });
   }
   btnCopy.addEventListener('click', copyOutput);
 
@@ -14874,16 +15491,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     restore.lastVariant = null;
     restore.lastAssembledSig = '';
     lastBinary = null;
+    binResultRender = null;
     textOutput.value = '';
     textOutputWrap.classList.remove('hidden');
     binaryOutputWrap.classList.add('hidden');
     btnCopy.classList.remove('hidden');
     outputWrap.classList.add('hidden');
-    restoreStatus.classList.add('hidden');
-    restoreStatus.classList.remove('error');
+    hideRestoreStatus();
     hideRestoreProgress();
     fileInput.value = '';
-    setCameraNote('', false);
+    setCameraNote(null, false);
     stopCamera();
   }
   btnReset.addEventListener('click', resetRestore);
@@ -14896,20 +15513,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
   }
   binFileInput.addEventListener('change', function () {
-    setGenError('');
+    setGenError(null);
     invalidateGen();
-    var f = binFileInput.files && binFileInput.files[0];
-    binInfo.textContent = f
-      ? '已选择：' + safeFileName(f.name) + '（' + withCommas(f.size) + ' 字节；生成时计算压缩后张数）'
-      : '文本与二进制文件只能二选一；切换模式会清空当前内容。';
+    renderBinInfo();
     scheduleEstimate();
   });
   btnBinDownload.addEventListener('click', function () {
     if (lastBinary) triggerDownload(lastBinary.blob, lastBinary.name);
   });
-  textInput.addEventListener('input', function () { setGenError(''); invalidateGen(); scheduleEstimate(); });
-  capInput.addEventListener('input', function () { setGenError(''); invalidateGen(); scheduleEstimate(); });
-  eccInput.addEventListener('change', function () { setGenError(''); invalidateGen(); scheduleEstimate(); });
+  textInput.addEventListener('input', function () { setGenError(null); invalidateGen(); scheduleEstimate(); });
+  capInput.addEventListener('input', function () { setGenError(null); invalidateGen(); scheduleEstimate(); });
+  eccInput.addEventListener('change', function () { setGenError(null); invalidateGen(); scheduleEstimate(); });
 
   function htmlToPlain(html) {
     try {
@@ -14937,12 +15551,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     if (!text && cd.files && cd.files.length) {
       e.preventDefault();
-      toast('仅支持粘贴纯文本');
+      toast(function () { return t('toast.pastePlainOnly'); });
       return;
     }
     if (!text) {
       e.preventDefault();
-      toast('剪贴板中没有可粘贴的文本');
+      toast(function () { return t('toast.clipboardEmpty'); });
       return;
     }
     e.preventDefault();
@@ -14957,13 +15571,26 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         textInput.selectionStart = textInput.selectionEnd = pos;
       } catch (err) { /* ignore */ }
     }
-    setGenError('');
+    setGenError(null);
     invalidateGen();
     scheduleEstimate();
   });
 
-  // 首次估算
-  renderEstimateBase();
+  langBtn.addEventListener('click', function () {
+    setLang(lang === 'zh' ? 'en' : 'zh');
+  });
+  // 同源的其他页面（共用 hellohtml-lang）切换语言时，本页同步更新，不回写存储。
+  window.addEventListener('storage', function (e) {
+    if (e.key !== LANG_KEY) return;
+    var next = (e.newValue === 'zh' || e.newValue === 'en') ? e.newValue : detectLang();
+    if (next === lang) return;
+    lang = next;
+    applyLanguage();
+  });
+
+  // 首次确定界面语言并渲染估算
+  lang = detectLang();
+  applyLanguage();
 
   window.addEventListener('pagehide', function () {
     stopCamera();

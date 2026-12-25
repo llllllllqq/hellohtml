@@ -195,3 +195,133 @@ test.describe('视频剪切器 · 移动端兼容性', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('视频剪切器 · 界面语言', () => {
+  test.describe('浏览器语言为英文', () => {
+    test.use({ locale: 'en-US' });
+
+    test('默认英文：html lang、标题与关键文案为英文，页面不横向溢出', async ({ page }) => {
+      const errors = C.watchPageErrors(page);
+      await C.openCutter(page, 'video');
+
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(page).toHaveTitle('Lossless Video Cutter');
+      await expect(page.locator('h1')).toContainText('Lossless Video Cutter');
+      await expect(page.locator('#langBtn')).toHaveText('中文');
+      await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+      await expect(page.locator('#pickBtn')).toHaveText('Choose file');
+      await expect(page.locator('#fBack')).toHaveText('−1 frame');
+      await expect(page.locator('#fBack')).toHaveAttribute('title', 'Step back one frame');
+      await expect(page.locator('#fFwd')).toHaveText('+1 frame');
+      await expect(page.locator('#cutBtn')).toContainText('Start cut');
+      await expect(page.locator('.fmt-hint')).toContainText('m:ss');
+      await expect(page.locator('#logPanel')).toContainText('Ready. Choose or drop an MP4/MOV file');
+      await expect(page.locator('#unsupportedBox')).toBeHidden();
+
+      await expectResponsiveViewport(page);
+      await expectNoHorizontalScroll(page);
+      expect(errors).toEqual([]);
+    });
+
+    test('英文界面在 360px 宽不横向溢出', async ({ page, isMobile }) => {
+      test.skip(isMobile, '360px 宽度在桌面端验证；移动端 project 为 390–393px');
+      await page.setViewportSize({ width: 360, height: 740 });
+      await C.openCutter(page, 'video');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(page.locator('#langBtn')).toHaveText('中文');
+      await expectNoHorizontalScroll(page);
+    });
+  });
+
+  test('点页头按钮切换语言：立即更新、刷新保持、可切回中文', async ({ page }) => {
+    await C.openCutter(page, 'video');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', '切换到英文');
+
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Lossless Video Cutter');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+    await expect(page.locator('#pickBtn')).toHaveText('Choose file');
+    await expect(page.locator('#cutBtn')).toContainText('Start cut');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('en');
+
+    // 浏览器语言仍是 zh-CN，刷新后应保持手动选择的英文
+    await page.reload();
+    await page.locator('#dropZone').waitFor({ state: 'visible' });
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#pickBtn')).toHaveText('Choose file');
+
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page).toHaveTitle('视频无损剪切器 · Stream Copy Cutter');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', '切换到英文');
+    await expect(page.locator('#pickBtn')).toHaveText('选择文件');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('zh');
+
+    await page.reload();
+    await page.locator('#dropZone').waitFor({ state: 'visible' });
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    await expect(page.locator('#pickBtn')).toHaveText('选择文件');
+  });
+
+  test('切换语言后已显示的文件信息、区间提示与日志立即更新', async ({ page }) => {
+    await C.openCutter(page, 'video');
+    await C.uploadFile(page, C.videoPath('v5_noaudio.mp4'));
+    await expect(page.locator('#editor')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('#infoList')).toContainText('文件名');
+    await expect(page.locator('#infoList')).toContainText('视频编码');
+    await expect(page.locator('#snapNote')).toContainText('所选区间');
+    await expect(page.locator('#logPanel')).toContainText('载入文件');
+
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#infoList')).toContainText('File name');
+    await expect(page.locator('#infoList')).toContainText('Video codec');
+    await expect(page.locator('#infoList')).not.toContainText('文件名');
+    await expect(page.locator('#snapNote')).toContainText('Selected range');
+    await expect(page.locator('#logPanel')).toContainText('Loaded file');
+    await expect(page.locator('#logPanel')).toContainText('Parsed:');
+    await expect(page.locator('footer')).toContainText('Usage notes');
+    await expect(page.locator('#cutBtn')).toContainText('Start cut');
+    await expectNoHorizontalScroll(page);
+  });
+});
+
+test.describe('视频剪切器 · 深色模式', () => {
+  test('声明 light dark，系统深色下背景与时间线配色切换，切回浅色恢复', async ({ page }) => {
+    await C.openCutter(page, 'video');
+    const meta = await page.locator('meta[name="color-scheme"]').getAttribute('content');
+    expect(meta).toContain('light');
+    expect(meta).toContain('dark');
+
+    const readTheme = () =>
+      page.evaluate(() => {
+        const body = getComputedStyle(document.body);
+        const root = getComputedStyle(document.documentElement);
+        return {
+          bg: body.backgroundColor,
+          text: body.color,
+          tlBg: root.getPropertyValue('--tl-bg').trim(),
+          tlDensity: root.getPropertyValue('--tl-density').trim(),
+        };
+      });
+
+    const light = await readTheme();
+    expect(light.bg).toBe('rgb(244, 246, 250)');
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(async () => (await readTheme()).bg).toBe('rgb(15, 20, 28)');
+    const dark = await readTheme();
+    expect(dark.text).not.toBe(light.text);
+    expect(dark.tlBg).not.toBe(light.tlBg);
+    expect(dark.tlDensity).not.toBe(light.tlDensity);
+
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect.poll(async () => (await readTheme()).bg).toBe('rgb(244, 246, 250)');
+  });
+});

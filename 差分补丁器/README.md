@@ -2,10 +2,12 @@
 
 纯前端的差分补丁工具：选一个旧文件和新文件，生成只记录差别的补丁；把补丁和旧文件交给别人，就能还原出新文件。全部计算在浏览器里完成，文件不会上传。
 
-页面是单文件 [hdiffpatch-ultralow.html](hdiffpatch-ultralow.html)（含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。
+页面是单文件 [hdiffpatch-ultralow.html](hdiffpatch-ultralow.html)（含内联的 WebAssembly 模块和 Worker），双击用 `file://` 打开即可使用，零依赖、离线可用、不加载任何 CDN 资源。差分与合并算法内置 [HDiffPatch](https://github.com/sisong/HDiffPatch) 5.1.3，许可证见文末。界面支持简体中文 / English 两套文案并自动跟随系统深色模式，详见下文「界面语言与深色模式」。
 
 ## 功能
 
+- **简体中文 / English 双语界面**：默认按浏览器语言（`navigator.languages[0] || navigator.language`，以 `zh` 开头显示简体中文，其他或取不到显示英文）；页头 `#langBtn` 中文界面显示 `EN`、英文界面显示 `中文`，点击切换并写入 `localStorage` 的 `hellohtml-lang`，刷新后保持；`<html lang>` 与 `document.title` 同步更新
+- **自动深色模式**：`<meta name="color-scheme" content="light dark">` + CSS 变量 + `@media (prefers-color-scheme: dark)`，跟随系统自动切换，不提供手动主题开关
 - **生成补丁（Worker 流式）**：选旧文件 + 新文件 → 生成补丁；读取和 SHA-1 计算都在 Worker 里按 1 MB 分块完成，主线程不再把整份新文件载进内存；补丁下载名自动是「旧文件名 + `.hdiff`」（`game_v1.bin` → `game_v1.bin.hdiff`）
 - **匹配块大小可调**：生成前可选 32 / 64 / 128 / 256 / 512 / 1024 B（默认 64，沿用原行为）。小块匹配更细、补丁通常更小，但更慢、更耗内存；大块更快、更省内存，但补丁可能更大，密集小改动建议 64 或更小。该参数只影响生成，不写入补丁，还原端不使用；页面与 Worker 都会把非法值回退到 64
 - **补丁自带校验值**：生成时把新文件 SHA-1（20 字节二进制）写进补丁；还原后自动重算比对，一致显示「✓ 自动校验通过」，不一致明确告警且**不提供下载链接**
@@ -30,7 +32,26 @@
 4. 应用：在「2. 应用补丁」里选同一份旧文件和补丁，点「合并出新文件并自动校验 SHA-1」；`HDX3` 补丁会直接显示自动校验结果，通过才出现「下载新文件」
 5. 旧版 `HDX1` / `HDX2` 补丁没有内嵌校验值，需要手动把生成时的 SHA-1 粘到「预期」框里再比对
 
-没有快捷键；匹配块大小只影响生成，刷新页面后回到默认 64 B。所有状态都在内存里，刷新即清空。
+没有快捷键；匹配块大小只影响生成，刷新页面后回到默认 64 B。除界面语言偏好外，文件、补丁、匹配块和结果都在内存里，刷新即清空；语言偏好存在 `localStorage` 的 `hellohtml-lang`。
+
+## 界面语言与深色模式
+
+### 界面语言
+
+- **默认语言**：读取 `navigator.languages[0] || navigator.language`，首项以 `zh` 开头（`zh-CN`、`zh-TW`、`zh-HK` 等）显示简体中文，其他语言或取不到时显示英文；没有记录时不主动写存储
+- **切换与记忆**：页头 `#langBtn` 在中文界面显示 `EN`、英文界面显示 `中文`，`aria-label` 随语言变化；点击立即切换并把 `zh` / `en` 写入 `localStorage` 的 `hellohtml-lang`（读写包 `try/catch`），刷新后保持
+- **随语言更新的内容**：`<html lang>`（`zh-CN` / `en`）、`document.title`、标题 / 说明 / 区块标题、文件框标签与提示、`aria-label` / `placeholder`、匹配块说明与 `aria-valuetext`、按钮和下载链接、生成 / 还原状态与进度、兼容模式提示、错误消息、一键校验结果、许可证区标题
+- **动态文案**：静态节点用 `data-i18n` 键；动态文案（状态、进度、错误、结果）保存在 `genState` / `appState` / `verifyState` 里，切换语言时按当前语言重渲染已显示的内容，不重跑算法、不重新生成补丁
+- **Worker 消息**：Worker 只回传错误码（如 `err.applyFailed`、`err.diffFailed`）和原始 `detail`，主线程按当前界面语言渲染；`detail` 只在没有对应错误码时作为兜底显示。主线程与 Worker 的错误协议字段是 `cmd` / `code` / `detail`，改 Worker 时要同步页面内嵌的 `WORKER_SRC`（见 [wasm-build/README.md](wasm-build/README.md)）
+- **不翻译的内容**：补丁格式常量（`HDX3` / `HDX2` / `HDX1`）、下载文件名的既有生成规则（旧文件名 + `.hdiff`、补丁内文件名、`newfile.bin` / `patch.hdiff`）、用户输入的文件名、`class="ver"` 版本标记、HDiffPatch / libdivsufsort 的许可证正文（许可证区标题和说明会翻译）、`matchBlock` 参数名与字节单位等格式 / 技术标识
+- **存储限制**：`file://` 下部分浏览器会禁用或隔离 `localStorage`，此时语言选择不持久，刷新后回退到浏览器语言；存储读写失败不影响页面其它功能
+
+### 深色模式
+
+- `<meta name="color-scheme" content="light dark">`；所有界面颜色走 CSS 变量，深色覆盖写在 `@media (prefers-color-scheme: dark)`，跟随系统自动切换，不提供手动主题开关
+- 覆盖范围：页面背景 / 文字、区块标题分隔线、文件框（默认 / 悬停与聚焦 / 拖入 `over` / 已选 `filled` / 锁定）、提示与说明文字、结果区、按钮与禁用态、进度文字、下载链接、错误 / 成功文案、一键校验结果、许可证折叠区、滚动条和焦点框
+- 本页没有 Canvas、二维码或图片预览，不涉及反色；许可证正文随主题切换文字 / 背景色，不做颜色反转
+- 不支持 `prefers-color-scheme` 的旧浏览器显示浅色主题；`color-scheme: light dark` 只影响原生控件配色，不支持时页面仍可用
 
 ## 补丁格式
 
@@ -87,6 +108,8 @@
 - SHA-1 有两条路：Worker 里用自实现的增量 SHA-1（分块读文件，不整份载入），兼容模式回退主线程时用 `crypto.subtle.digest('SHA-1', bytes)`。两条路的输出必须一致，测试里对边界长度与随机数据做过对照；`file://` 下 Chrome 把页面当作安全上下文，Web Crypto 实测可用
 - 下载用 `Blob` + `URL.createObjectURL` + `<a download>`，换文件时 `revokeObjectURL` 回收上一个 URL
 - 结果区用 `textContent` / `createElement` 拼装，不把用户输入拼进 `innerHTML`
+- 文案统一走 `I18N` 词典的 `t()`：静态节点用 `data-i18n` / `data-i18n-html` / `data-i18n-aria` / `data-i18n-placeholder`，动态的状态、进度、错误和结果保存到 `genState` / `appState` / `verifyState`，切换语言时只按当前语言重渲染 DOM，不重跑生成 / 还原算法
+- Worker 的错误只回传错误码（`err.badHeadroom` / `err.diffFailed` / `err.invalidFile` / `err.applyFailed` / `err.sizeMismatch` 等，字符串与页面词典 key 一致）和原始 `detail`；主线程按当前语言渲染，`detail` 只用于未识别的异常。改 Worker 报错时要同步 `wasm-build/worker-src.js` 与页面里的 `WORKER_SRC`
 
 ### 生成端与还原端：Worker 流式读取
 
@@ -256,12 +279,15 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 - 非法补丁有明确错误提示，旧文件大小不匹配时提示「补丁应用失败」，都没有未捕获的 JS 异常
 - Worker 读缓存：1 MB 密集改动（触发旧/新文件小块缓存）与 1 MB 随机数据生成约 1 MB 大补丁（触发补丁预读缓存）在 Node 和浏览器测试中都能逐字节还原；下载字节不变
 - matchBlock：Node 覆盖 32 / 64 / 128 / 256 / 512 / 1024 六个档位的生成+还原与非法值回退；浏览器覆盖 32 与 1024 档产生不同大小的补丁、1024 档补丁仍能还原，并覆盖兼容模式下使用非默认档位
+- 界面语言：`locale: 'en-US'` 默认英文、`locale: 'zh-CN'` 默认中文；页头切换后 `localStorage` 记住、刷新保持；切换时已显示的生成结果 / 下载链接 / 校验入口立即更新且不重跑算法；Worker 错误码在英文下渲染为英文
+- 深色模式：`emulateMedia` 切到 `dark` 后 `body`、文件框、结果区背景与文字颜色变化，`meta[name="color-scheme"]` 含 `light dark`；浅色 / 深色下都没有横向滚动
 - wasm 里没有 SIMD / bulk-memory / trunc_sat 指令，`call_indirect` 立即数是规范 ULEB128（Chrome 89 旧 V8 不会拒绝），JS 里没有 Chrome 89 不支持的语法
 
 ## 数据与状态
 
 - 文件只在本机内存里处理，**不上传、不写盘、不联网**（页面里没有任何网络请求代码）
-- 刷新页面 = 清空一切；不写 `localStorage` / `IndexedDB`，没有「上次选的文件」；匹配块大小也不持久化，重新打开回到默认 64 B
+- 刷新页面 = 清空文件、补丁、结果和匹配块大小；唯一持久化的是界面语言：`localStorage` 的 `hellohtml-lang`（`zh` / `en`，读写包 `try/catch`）。`file://` 或隐私模式下写不进去时回退到浏览器语言，不影响使用
+- 不写 `IndexedDB`，没有「上次选的文件」；匹配块大小也不持久化，重新打开回到默认 64 B
 - 补丁下载名是「旧文件名 + `.hdiff`」，旧名字为空时回退 `patch.hdiff`；还原出的文件用补丁里保存的新文件名（中文也保留），旧 `HDX1` 补丁或名字清洗后为空时回退 `newfile.bin`
 - 换一次文件会 `revokeObjectURL` 回收上一次的下载链接，避免长时间使用漏内存
 
@@ -289,6 +315,11 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 - 5 MB 大文件还原：走 Worker 流式，输出跨过 4 MB 分块边界，wasm 保持 16 MB，下载字节和 SHA-1 一致，页面显示「流式还原」
 - 密集改动与大补丁：1 MB 上 5000 处零散改动、1 MB 随机数据生成大补丁，覆盖生成端小块缓存与还原端补丁预读缓存，生成/还原 SHA-1 一致
 - 旧文件大小不匹配：提示「补丁应用失败」，不给出下载链接
+- 英文默认：`locale: 'en-US'` 时 `<html lang="en">`、英文标题 / 按钮 / 文件框提示 / `aria-label` / `placeholder`、`mbRange` 的 `aria-valuetext` 为 `64 bytes`，移动端不横向溢出
+- 英文流程：英文界面下生成补丁、一键校验通过、Worker 返回 `err.applyFailed` 时页面显示英文「Patch application failed」，按钮恢复可用且不出现下载链接
+- 语言切换与记忆：中文界面点 `#langBtn` 切到英文并写入 `hellohtml-lang=en`，`<html lang>`、`document.title`、按钮、文件框提示与 `aria-valuetext` 同步变化；`reload` 后仍为英文；再切回中文并 `reload` 后保持中文；切换后已显示的生成结果、下载链接、校验入口说明立即变为英文，补丁下载 `href` 不变（不重新生成）
+- 深色模式：`meta[name="color-scheme"]` 含 `light dark`；`page.emulateMedia({ colorScheme: 'light' / 'dark' })` 前后 `body` 背景 / 文字、文件框和结果区背景变化，`matchMedia('(prefers-color-scheme: dark)')` 为真，深色下仍无横向滚动
+- Node 回归：`wasm-build/tests/test-worker.js` 对错误分支断言错误码（如 `err.applyFailed`），不再依赖中文文案
 
 ## 已知限制
 
@@ -311,6 +342,9 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 - **拖入主要面向桌面**：手机浏览器（尤其 iOS）从「文件」App 拖到网页的支持参差不齐，手机上优先用点击选择
 - **iOS Safari 未测超大文件**：手机内存紧张时系统可能直接杀掉页面；测试只覆盖到 200 KB 级别
 - **依赖 WebAssembly、Web Crypto 与 Worker**：非常老的浏览器打不开或算不了 SHA-1；没有 Worker 时会自动降级为兼容模式
+- **语言偏好只存在本机**：`hellohtml-lang` 是 `localStorage` 里的同源共享 key，换浏览器、换设备或清站点数据后不保留；`file://` 下部分浏览器会让 `localStorage` 不持久，此时刷新回退到浏览器语言
+- **深色模式只跟随系统**：没有手动深浅色开关；不支持 `prefers-color-scheme` 的旧浏览器固定显示浅色主题
+- **未识别的异常不翻译**：Worker 和浏览器抛出的未知异常只能原样显示 `detail`（通常是英文技术信息）；已识别的错误走错误码映射
 
 ## 浏览器兼容
 
@@ -319,6 +353,16 @@ HDiffPatch 是 C++，依赖 `std::vector` 和异常；Chrome 89 没有 wasm 异�
 | Chrome / Edge | 89 | 低于 89 的版本没有本项目用到的 sign-extension 等 wasm 指令，且 `BigInt` 与 wasm 的 i64 互操作要求 85+；89 是设计与实测目标 |
 | Firefox | 89 | 按特性支持推算（wasm i64 + Web Crypto），**未实测**；CI 矩阵不含 Firefox |
 | Safari（桌面 / iOS） | 15 | 需要 wasm 的 i64 支持与 `crypto.subtle`；CI 用 Playwright WebKit 模拟 iPhone 13 跑通，真机大文件未实测 |
+
+界面语言与深色模式依赖的特性都低于上表门槛（按特性支持推算，未逐项实测）：
+
+| 特性 | Chrome | Firefox | Safari | 缺失时的表现 |
+| --- | --- | --- | --- | --- |
+| `prefers-color-scheme`（自动深色） | 76 | 67 | 12.1 | 显示浅色主题 |
+| CSS 自定义属性（主题色） | 49 | 31 | 9.1 | 低于 89 不在支持范围 |
+| `color-scheme: light dark` | 81 | 96 | 13 | 原生控件配色不跟随，页面仍可用 |
+
+语言切换只用到 `navigator.languages` / `localStorage`（读写包 `try/catch`，失败回退浏览器语言）和普通 DOM 操作，没有引入新的高门槛语法；深色模式只增加变量和 `@media (prefers-color-scheme: dark)`。
 
 页面需要 `WebAssembly`、`crypto.subtle.digest`、`Blob` / `URL.createObjectURL`、HTML5 拖放（`dragenter` / `dragover` / `drop`），生成端、还原端和一键校验都需要 Worker + `FileReaderSync`（Worker 不可用时生成/还原自动回退主线程，功能不受影响；一键校验只在 Worker 模式下提供）；两列布局用 `flex: 1 1 0` + 子元素 `margin`，没有用 flex `gap`、`aspect-ratio`、`:has()`、`<dialog>` 这些会抬高门槛的特性。拖入时只读 `dataTransfer.files[0]`，不写 `input.files`，避免个别浏览器对 `FileList` 赋值的差异。
 

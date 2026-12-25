@@ -185,6 +185,7 @@ throw std::runtime_error( ... );  ->  __builtin_trap();
 - `src/wrapper.cpp`：声明 5 个导入函数，把 `hpatch_TStreamInput` / `hpatch_TStreamOutput` 的读写函数指针接过去，导出 3 个 C 函数（见下）。
 - `src/stubs/`：最小头文件。如果换 clang / 改编译选项后报缺头文件，先确认是不是应该补 stub，而不是去装完整 libc。
 - `worker-src.js`：页面 Worker 的可读源码；页面里的 `WORKER_SRC` 是 `JSON.stringify` 后的转义字符串，由 `embed.js` 生成，两者必须一致（`check-page-sync.js` 会检查）。
+- Worker 的错误协议：失败时 `postMessage({cmd:'error', code, detail})`，`code` 是页面词典里的 `err.*` 键（如 `err.applyFailed`、`err.diffFailed`），由主线程按当前界面语言渲染；`detail` 只在没有匹配错误码时作为兜底。`.catch` 统一走 `postErr()`，不要再往 Worker 里写用户可见的中文文案。
 
 ## wrapper 与 ABI
 
@@ -282,7 +283,7 @@ throw std::runtime_error( ... );  ->  __builtin_trap();
 
 ### test-worker.js
 
-在 Node 里用假的 `File` / `FileReaderSync` / `Blob` 执行 `worker-src.js`，覆盖：1 MB 密集改动生成（触发旧/新文件 64 KB 小块缓存）→ 1 MB 随机数据生成大补丁（触发 256 KB 补丁预读缓存）→ matchBlock 六个档位的生成/还原与非法值回退 → 流式还原 → 多块输出（测试时把 `OUT_CHUNK` 改小到 64 KiB）→ SHA-1 → 进度消息 → 错误分支。浏览器里的真实行为由 Playwright CI（桌面 Chrome / Pixel 5 / iPhone 13 WebKit）覆盖。
+在 Node 里用假的 `File` / `FileReaderSync` / `Blob` 执行 `worker-src.js`，覆盖：1 MB 密集改动生成（触发旧/新文件 64 KB 小块缓存）→ 1 MB 随机数据生成大补丁（触发 256 KB 补丁预读缓存）→ matchBlock 六个档位的生成/还原与非法值回退 → 流式还原 → 多块输出（测试时把 `OUT_CHUNK` 改小到 64 KiB）→ SHA-1 → 进度消息 → 错误分支（断言 `err.applyFailed` 等错误码）。浏览器里的真实行为由 Playwright CI（桌面 Chrome / Pixel 5 / iPhone 13 WebKit）覆盖。
 
 ## 替换页面里的 wasm
 

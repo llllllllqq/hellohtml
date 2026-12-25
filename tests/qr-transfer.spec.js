@@ -348,4 +348,156 @@ test.describe('文本传输器', () => {
     await expect(page.locator('#textWrap')).toBeVisible();
     await expect(page.locator('#textInput')).toHaveValue('');
   });
+
+  test('手动切换语言：已显示的摘要立即变英文，刷新保持并可切回中文', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page).toHaveTitle('文本二维码 · 离线传输');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', '切换到英文');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBeNull();
+
+    // 先生成一张结果，切换语言后已显示的摘要与估算也要立即更新。
+    await page.locator('#textInput').fill('语言切换测试');
+    await page.locator('#btnGenerate').click();
+    await expect(page.locator('#genResult')).toBeVisible();
+    await expect(page.locator('#genSummaryMain')).toContainText('已生成 1 张二维码');
+    await expect(page.locator('#genEstimate')).toContainText('gzip 后');
+
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Text QR · Offline Transfer');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+    await expect(page.locator('#tabGen')).toHaveText('Generate');
+    await expect(page.locator('#tabRestore')).toHaveText('Restore');
+    await expect(page.locator('label[for="textInput"]')).toContainText('Text to transfer');
+    await expect(page.locator('#btnGenerate')).toHaveText('Generate QR codes');
+    await expect(page.locator('#genSummaryMain')).toContainText('Generated 1 QR sheet');
+    await expect(page.locator('#genSummaryMain')).not.toContainText('已生成');
+    await expect(page.locator('#genSummarySub')).toContainText('bytes after gzip');
+    await expect(page.locator('#genEstimate')).toContainText('after gzip');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('en');
+
+    // 刷新后保持用户手动选择的英文，不再按浏览器语言回到中文。
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Text QR · Offline Transfer');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#tabGen')).toHaveText('Generate');
+    await expect(page.locator('#genEstimate')).toContainText('Each sheet up to 800 B');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('en');
+
+    // 切回中文并刷新，中文选择同样被记住。
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page).toHaveTitle('文本二维码 · 离线传输');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    await expect(page.locator('#tabGen')).toHaveText('生成');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('zh');
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#tabGen')).toHaveText('生成');
+    expect(errors).toEqual([]);
+  });
+
+  test('深色模式：跟随系统切换底色，二维码预览保持白底黑码', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(PAGE);
+
+    const colorSchemeMeta = await page.locator('meta[name="color-scheme"]').getAttribute('content');
+    expect(colorSchemeMeta).toContain('light');
+    expect(colorSchemeMeta).toContain('dark');
+
+    const readTheme = () => page.evaluate(() => ({
+      bodyBg: getComputedStyle(document.body).backgroundColor,
+      bodyColor: getComputedStyle(document.body).color,
+      tabsBg: getComputedStyle(document.querySelector('.tabs')).backgroundColor,
+      inputBg: getComputedStyle(document.getElementById('textInput')).backgroundColor,
+      primaryBtnBg: getComputedStyle(document.getElementById('btnGenerate')).backgroundColor,
+    }));
+    const light = await readTheme();
+
+    // 先生成一张二维码并打开预览，记录此刻的白底黑码像素。
+    await page.locator('#textInput').fill('dark mode');
+    await page.locator('#btnGenerate').click();
+    await expect(page.locator('#genResult')).toBeVisible();
+    await page.locator('#btnPreview').click();
+    await expect(page.locator('#preview')).toBeVisible();
+
+    const readQr = () => page.evaluate(() => {
+      const canvas = document.getElementById('previewCanvas');
+      const ctx = canvas.getContext('2d');
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const corner = Array.from(ctx.getImageData(1, 1, 1, 1).data).slice(0, 3);
+      let black = 0;
+      let nonWhite = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] === 0 && data[i + 1] === 0 && data[i + 2] === 0) black += 1;
+        if (data[i] !== 255 || data[i + 1] !== 255 || data[i + 2] !== 255) nonWhite += 1;
+      }
+      return { corner, black, nonWhite };
+    });
+    const lightQr = await readQr();
+    expect(lightQr.corner).toEqual([255, 255, 255]);
+    expect(lightQr.black).toBeGreaterThan(0);
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const dark = await readTheme();
+    expect(dark.bodyBg).not.toBe(light.bodyBg);
+    expect(dark.bodyColor).not.toBe(light.bodyColor);
+    expect(dark.tabsBg).not.toBe(light.tabsBg);
+    expect(dark.inputBg).not.toBe(light.inputBg);
+    expect(dark.primaryBtnBg).not.toBe(light.primaryBtnBg);
+
+    // 深色模式下二维码仍只用纯白与纯黑像素，外框保持白底。
+    const darkQr = await readQr();
+    expect(darkQr.corner).toEqual([255, 255, 255]);
+    expect(darkQr.black).toBeGreaterThan(0);
+    expect(darkQr.nonWhite).toBe(darkQr.black);
+    expect(await page.locator('#preview').evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toBe('rgb(0, 0, 0)');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('文本传输器 · 英文界面', () => {
+  // 英文默认 + 360px 窄屏：验证英文界面不横向溢出。
+  test.use({ locale: 'en-US', viewport: { width: 360, height: 740 } });
+
+  test('英文浏览器默认显示英文，360px 宽度下不横向溢出', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Text QR · Offline Transfer');
+    await expect(page.locator('h1')).toContainText('Text QR');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+    await expect(page.locator('#tabGen')).toHaveText('Generate');
+    await expect(page.locator('#tabRestore')).toHaveText('Restore');
+    await expect(page.locator('#textInput')).toHaveAttribute('placeholder', /plain text/i);
+    await expect(page.locator('label[for="textInput"]')).toContainText('Text to transfer');
+    await expect(page.locator('label[for="capInput"]')).toContainText('Max bytes per sheet');
+    await expect(page.locator('#genEstimate')).toContainText('Each sheet up to 800 B');
+    await expect(page.locator('#btnGenerate')).toHaveText('Generate QR codes');
+    await expect(page.locator('#textInput')).not.toHaveAttribute('placeholder', /纯文本/);
+
+    await page.locator('#tabRestore').click();
+    await expect(page.locator('#btnPick')).toHaveText('Choose images / ZIP / DOCX');
+    await expect(page.locator('#btnCamera')).toHaveText('Open camera');
+    await expect(page.locator('#restoreHint')).toContainText('Select multiple QR images');
+    await expect(page.locator('#restoreHint')).not.toContainText('支持多选');
+
+    await expectResponsiveViewport(page);
+    await expectNoHorizontalScroll(page);
+    expect(errors).toEqual([]);
+  });
 });

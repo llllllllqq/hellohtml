@@ -54,7 +54,7 @@ async function openSecondTab(context, time) {
   await second.clock.install({ time: at });
   await second.clock.pauseAt(at);
   await second.goto(PAGE);
-  await expect(second.locator('#statusText')).not.toHaveText('正在检查声音状态…');
+  await expect(second.locator('#footInfo')).not.toBeEmpty();
   return second;
 }
 
@@ -75,10 +75,15 @@ async function setRange(page, selector, value) {
   }, value);
 }
 
-/** 打开页面并等待首屏 boot 结束（状态条不再显示「正在检查…」）。 */
+/** 等待首屏 boot 结束：页脚写入条数后，列表 / 状态 / 提示条都已就绪（不依赖界面语言）。 */
+async function waitBoot(page) {
+  await expect(page.locator('#footInfo')).not.toBeEmpty();
+}
+
+/** 打开页面并等待首屏 boot 结束。 */
 async function openPage(page) {
   await page.goto(PAGE);
-  await expect(page.locator('#statusText')).not.toHaveText('正在检查声音状态…');
+  await waitBoot(page);
 }
 
 /** 生成一份可直接导入的 config.txt 备份内容。 */
@@ -1076,6 +1081,174 @@ test.describe('提醒器', () => {
 
     await page.locator('#btnAck').click();
     await expect(page.locator('#alarmMask')).toHaveClass(/hidden/);
+  });
+});
+
+test.describe('提醒器 · 语言与主题', () => {
+  test.describe('英文浏览器默认', () => {
+    test.use({ locale: 'en-US' });
+
+    test('默认显示英文：标题、按钮、表单与空状态', async ({ page }) => {
+      await openPage(page);
+
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(page).toHaveTitle('Reminder');
+      await expect(page.locator('#langBtn')).toHaveText('中文');
+      await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+      await expect(page.locator('#statusText')).toContainText('Sound is off');
+      await expect(page.locator('#statusTag')).toHaveText('Enable');
+      await expect(page.locator('#banner')).toContainText('No reminders yet');
+      await expect(page.locator('#list')).toContainText('No reminders yet');
+      await expect(page.locator('#addBtn')).toHaveText('+ Add reminder');
+      await expect(page.locator('#btnSettings')).toContainText('Settings');
+      await expect(page.locator('#footInfo')).toContainText('0 reminders');
+      await expect(page.locator('#nextLine')).toBeHidden();
+
+      // 表单文案、占位符与星期名称同样是英文
+      await page.locator('#addBtn').click();
+      await expect(page.locator('#editorTitle')).toHaveText('Add reminder');
+      await expect(page.locator('#fLabel')).toHaveAttribute('placeholder', 'e.g. Take medication');
+      await expect(page.locator('#segType button[data-type="daily"]')).toHaveText('Daily');
+      await expect(page.locator('#segType button[data-type="monthly"]')).toHaveText('Monthly');
+      await page.locator('#segType button[data-type="weekly"]').click();
+      await expect(page.locator('#dowsBox span').first()).toHaveText('Sun');
+      await expect(page.locator('#dowsBox span').last()).toHaveText('Sat');
+      await expect(page.locator('#editorCancel')).toHaveText('Cancel');
+      await expect(page.locator('#editorSave')).toHaveText('Save');
+      await expectNoHorizontalScroll(page);
+
+      await page.locator('#editorCancel').click();
+      await expect(page.locator('#editorMask')).toHaveClass(/hidden/);
+      await expectNoHorizontalScroll(page);
+    });
+  });
+
+  test('页头按钮切换语言：列表与状态立即更新，刷新保持，再切回中文', async ({ page }) => {
+    await installClock(page, BASE);
+    await openPage(page);
+    await page.locator('#statusBar').click();
+    await addJob(page, { label: '喝水' });
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page).toHaveTitle('提醒器');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', '切换到英文');
+    await expect(page.locator('#list')).toContainText('每天 09:00');
+    await expect(page.locator('#nextLine')).toContainText('下一个：');
+
+    await page.locator('#langBtn').click();
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Reminder');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+    await expect(page.locator('#addBtn')).toHaveText('+ Add reminder');
+    await expect(page.locator('#statusTag')).toHaveText('Watching');
+    await expect(page.locator('#list')).toContainText('Daily 09:00');
+    await expect(page.locator('#nextLine')).toContainText('Next:');
+    await expect(page.locator('#footInfo')).toContainText('1 reminder');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('en');
+    // 切换前显示的「已保存」toast 也立即换成英文
+    await expect(page.locator('#toast')).toHaveText('Saved');
+    // 英文列表（编辑 / 暂停 / 删除）与「下一个」在窄屏同样不横向溢出
+    await expectNoHorizontalScroll(page);
+
+    // 刷新后手动选择仍然生效（不回到浏览器默认的中文）
+    await page.reload();
+    await waitBoot(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Reminder');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#addBtn')).toHaveText('+ Add reminder');
+    await expect(page.locator('#list')).toContainText('Daily 09:00');
+    await expect(page.locator('#footInfo')).toContainText('1 reminder');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('en');
+
+    // 英文下点状态条出现英文 toast，再切回中文时 toast 也立即更新
+    await page.locator('#statusBar').click();
+    await expect(page.locator('#toast')).toHaveText('Sound enabled');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page).toHaveTitle('提醒器');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    await expect(page.locator('#addBtn')).toHaveText('+ 添加提醒');
+    await expect(page.locator('#list')).toContainText('每天 09:00');
+    await expect(page.locator('#nextLine')).toContainText('下一个：');
+    await expect(page.locator('#toast')).toHaveText('声音已启用');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('zh');
+  });
+
+  test('切换语言时，已弹出的提醒弹层、队列与列表立即更新', async ({ page, isMobile }) => {
+    test.skip(isMobile, '只在桌面端跑');
+    await installClock(page, '2026-03-10T08:59:30+08:00');
+    await openPage(page);
+    await page.locator('#statusBar').click();
+    await addJob(page, { label: '吃降压药' });
+    await addJob(page, { label: '喝水' });
+
+    await page.clock.runFor(31_000);
+    await expect(page.locator('#alarmLabel')).toHaveText('吃降压药');
+    await expect(page.locator('#alarmTime')).toHaveText('原定 今天 09:00');
+    await expect(page.locator('#alarmList')).toContainText('还有 1 条待展示');
+
+    // 切到英文：弹层时间、队列提示、按钮与列表都要立刻换（不能等下一次操作）
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#alarmTime')).toHaveText('Scheduled for Today 09:00');
+    await expect(page.locator('#alarmList')).toContainText('1 more to show');
+    await expect(page.locator('#btnAck')).toHaveText('Got it');
+    await expect(page.locator('#btnSnooze')).toHaveText('Snooze');
+    await expect(page.locator('#list')).toContainText('Daily 09:00');
+    await expect(page.locator('#nextLine')).toContainText('Next:');
+
+    // 切回中文：已显示的弹层与队列同样立刻换回中文
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#alarmTime')).toHaveText('原定 今天 09:00');
+    await expect(page.locator('#alarmList')).toContainText('还有 1 条待展示');
+    await expect(page.locator('#list')).toContainText('每天 09:00');
+
+    // 队列与确认逻辑不受语言切换影响
+    await page.locator('#btnAck').click();
+    await expect(page.locator('#alarmMask')).toHaveClass(/hidden/);
+    await page.clock.runFor(1_000);
+    await expect(page.locator('#alarmMask')).not.toHaveClass(/hidden/);
+    await expect(page.locator('#alarmLabel')).toHaveText('喝水');
+  });
+
+  test('深色模式：跟随系统配色，背景与文字对比反转', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openPage(page);
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'light dark');
+    await page.locator('#addBtn').click();
+    await expect(page.locator('#fLabel')).toBeVisible();
+
+    const readColors = () =>
+      page.evaluate(() => ({
+        body: getComputedStyle(document.body).backgroundColor,
+        card: getComputedStyle(document.querySelector('.app')).backgroundColor,
+        dialog: getComputedStyle(document.querySelector('#editorMask .dialog')).backgroundColor,
+        input: getComputedStyle(document.querySelector('#fLabel')).backgroundColor,
+        text: getComputedStyle(document.body).color,
+        selected: getComputedStyle(document.querySelector('#segType button.on')).backgroundColor,
+      }));
+    const luminance = (rgb) => {
+      const c = rgb.match(/\d+/g).map(Number);
+      return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+    };
+
+    const light = await readColors();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const dark = await readColors();
+
+    // 背景、卡片、输入框、选中态都换成深色变量
+    expect(dark.body).not.toBe(light.body);
+    expect(dark.card).not.toBe(light.card);
+    expect(dark.dialog).not.toBe(light.dialog);
+    expect(dark.input).not.toBe(light.input);
+    expect(dark.selected).not.toBe(light.selected);
+    // 深色下背景更暗、正文更亮，保证可读
+    expect(luminance(dark.body)).toBeLessThan(luminance(light.body));
+    expect(luminance(dark.text)).toBeGreaterThan(luminance(light.text));
+    await expectNoHorizontalScroll(page);
   });
 });
 

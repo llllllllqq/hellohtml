@@ -62,6 +62,13 @@ SHA1.prototype.digest=function(){
 
 function decodeB64(b64){var bin=atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;}
 
+/* 错误只回传错误码和原始细节，由主线程按当前界面语言渲染文案；错误码与页面 I18N 的 key 一致 */
+function mkErr(code){var e=new Error(code);e.workerCode=code;return e;}
+function postErr(e){
+  var code=(e&&e.workerCode)||'err.worker';
+  postMessage({cmd:'error',code:code,detail:String(e&&e.message||e)});
+}
+
 /* ---------- 生成补丁：文件留在 JS，wasm 只拿算法工作区 ---------- */
 var E=null,oldF=null,newF=null,diffWrites=[],fr=new FileReaderSync();
 var wasmView=null,newCache=null,oldCache=null;
@@ -228,7 +235,7 @@ onmessage=function(ev){
       newCache={file:newF,blocks:[],lastSmall:-1,nearRun:0};
       var headroom=Number(d.headroom)||0;
       var mb=Number(d.mb);if(MATCH_BLOCK_STEPS.indexOf(mb)<0)mb=64;
-      if(headroom<30)throw new Error('补丁头预留空间无效');
+      if(headroom<30)throw mkErr('err.badHeadroom');
       /* 先流式算新文件 SHA-1 */
       var digest=sha1File(newF);
       /* 空新文件：wasm 仍会写出 24 字节 diff 头，还原端会判「大小 0 却带 diff」而拒绝，这里直接给空 diff */
@@ -239,7 +246,7 @@ onmessage=function(ev){
       }
       WebAssembly.instantiate(decodeB64(WASM_B64),genImports()).then(function(r){
         E=r.instance.exports;E.hd_set_heap(E.hd_heap_base());
-        if(!E.hd_diff_jsstream(BigInt(newF.size),BigInt(oldF.size),mb))throw new Error('差分计算失败（可能是文件读取失败或内存不足）');
+        if(!E.hd_diff_jsstream(BigInt(newF.size),BigInt(oldF.size),mb))throw mkErr('err.diffFailed');
         var total=0;for(var k=0;k<diffWrites.length;k++)total=Math.max(total,diffWrites[k].pos+diffWrites[k].data.length);
         /* 补丁壳头的位置先空出来，diff 直接写在 headroom 之后；不再先拼 raw 再复制 */
         var out=new Uint8Array(headroom+total);
@@ -247,7 +254,7 @@ onmessage=function(ev){
         diffWrites.length=0;
         /* 所有权转移给主线程：不产生结构化克隆的额外一份 */
         postMessage({cmd:'done',patch:out.buffer,rawLen:total,digest:digest,mem:Math.round(E.memory.buffer.byteLength/1048576)},[out.buffer]);
-      }).catch(function(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});});
+      }).catch(function(e){postErr(e);});
       return;
     }
     if(d.cmd==='apply'){
@@ -255,12 +262,12 @@ onmessage=function(ev){
       verifyOnly=!!d.verifyOnly;
       patchCache=null;patchCachePos=0;patchCacheLen=0;
       outParts=[];outBuf=null;outLen=0;outWrote=0;outSHA=new SHA1();lastProgress=0;
-      if(!oldF||!patchF)throw new Error('文件无效');
+      if(!oldF||!patchF)throw mkErr('err.invalidFile');
       WebAssembly.instantiate(decodeB64(WASM_B64),applyImports()).then(function(r){
         E=r.instance.exports;E.hd_set_heap(E.hd_heap_base());
         if(!E.hd_patch_jsstream(BigInt(oldF.size),BigInt(patchF.size-patchOff),BigInt(outSize),0))
-          throw new Error('补丁应用失败（旧文件不匹配或补丁损坏）');
-        if(outWrote!==outSize)throw new Error('合并结果大小与补丁头不一致');
+          throw mkErr('err.applyFailed');
+        if(outWrote!==outSize)throw mkErr('err.sizeMismatch');
         if(verifyOnly){
           /* 只回报 SHA-1：主线程不需要新文件，也不会拿到 Blob */
           postMessage({cmd:'done',verifyOnly:true,digest:outSHA.digest(),wrote:outWrote,mem:Math.round(E.memory.buffer.byteLength/1048576)});
@@ -269,8 +276,8 @@ onmessage=function(ev){
         flushOut();
         var blob=outParts.length===1?outParts[0]:new Blob(outParts);
         postMessage({cmd:'done',blob:blob,digest:outSHA.digest(),wrote:outWrote,mem:Math.round(E.memory.buffer.byteLength/1048576)});
-      }).catch(function(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});});
+      }).catch(function(e){postErr(e);});
       return;
     }
-  }catch(e){postMessage({cmd:'error',msg:String(e&&e.message||e)});}
+  }catch(e){postErr(e);}
 };

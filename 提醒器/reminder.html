@@ -3,15 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>提醒器</title>
 <style>
 :root{
+  color-scheme:light;
   --bg:#f2f3f5; --card:#fff; --line:#e3e5e8; --line2:#f0f1f3;
   --t1:#1f2329; --t2:#646a73; --t3:#8f959e; --t4:#b0b4ba;
   --pri:#1a6dd4; --priBg:#eef4fc; --priLine:#c3daf5;
+  --priHover:#1560bd;
   --ok:#1a7f43; --okBg:#eef7f0; --okLine:#cde4d5;
   --warn:#a86200; --warnBg:#fdf6e8; --warnLine:#f0dcb4;
   --dan:#c93838; --danBg:#fdeeee; --danLine:#f2cccc;
+  --card2:#fafbfc; --hover:#f7f8f9; --input:#fff; --addBg:#f7fafd;
+  --tagBg:#fff; --btnBg:#1a6dd4; --btnBgHover:#1560bd; --btnFg:#fff;
+  --thumbBorder:#fff;
+  --mask:rgba(18,20,24,.55);
+  --shadow:0 1px 3px rgba(0,0,0,.04);
+  --dlgShadow:0 12px 40px rgba(0,0,0,.22);
+  --thumbShadow:0 1px 3px rgba(0,0,0,.25);
+  --toastBg:rgba(31,35,41,.92); --toastFg:#fff;
+  --flash:rgba(201,56,56,.55); --flashEnd:rgba(201,56,56,0);
+  --selBg:#cfe3fb; --selFg:#1f2329;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --bg:#0d1117; --card:#161b22; --line:#30363d; --line2:#21262d;
+    --t1:#e6edf3; --t2:#b1bac4; --t3:#8b949e; --t4:#6e7681;
+    --pri:#79c0ff; --priBg:#132339; --priLine:#1f4a7a;
+    --priHover:#a5d6ff;
+    --ok:#56d364; --okBg:#12261a; --okLine:#1f4d2c;
+    --warn:#e3b341; --warnBg:#2b2313; --warnLine:#5a451c;
+    --dan:#ff7b72; --danBg:#2d1517; --danLine:#5c2629;
+    --card2:#12171e; --hover:#1c2128; --input:#0d1117; --addBg:#111a26;
+    --tagBg:#161b22; --btnBg:#1f6feb; --btnBgHover:#388bfd; --btnFg:#fff;
+    --thumbBorder:#161b22;
+    --mask:rgba(0,0,0,.68);
+    --shadow:0 1px 3px rgba(0,0,0,.4);
+    --dlgShadow:0 12px 40px rgba(0,0,0,.62);
+    --thumbShadow:0 1px 3px rgba(0,0,0,.6);
+    --toastBg:rgba(230,237,243,.95); --toastFg:#0d1117;
+    --flash:rgba(255,123,114,.65); --flashEnd:rgba(255,123,114,0);
+    --selBg:#1f4a7a; --selFg:#e6edf3;
+  }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;}
@@ -20,22 +55,29 @@ body{
   font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   -webkit-font-smoothing:antialiased;
 }
+::selection{background:var(--selBg);color:var(--selFg);}
 button{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer;}
+button:focus-visible{outline:2px solid var(--pri);outline-offset:2px;}
 input,select{font:inherit;color:inherit;}
 input[type=text],input[type=number],input[type=time],input[type=date],select{
   width:100%;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:6px;
-  background:#fff;outline:none;
+  background:var(--input);outline:none;
 }
+input::placeholder{color:var(--t4);opacity:1;}
 input[type=text]:focus,input[type=number]:focus,input[type=time]:focus,
 input[type=date]:focus,select:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--priBg);}
 input[type=number]{-moz-appearance:textfield;}
 
 .wrap{max-width:660px;margin:0 auto;padding:20px 16px 48px;}
-.app{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04);}
+.app{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:var(--shadow);}
 
 /* ---- 顶栏 ---- */
 .hd{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line2);}
-.hd-title{font-size:15px;font-weight:600;letter-spacing:.2px;}
+.hd-title{font-size:15px;font-weight:600;letter-spacing:.2px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hd-right{display:flex;align-items:center;flex:none;margin-left:10px;}
+.lang-btn{font-size:12px;line-height:1.5;color:var(--t2);border:1px solid var(--line);
+  background:var(--card);border-radius:4px;padding:2px 8px;margin-right:10px;white-space:nowrap;}
+.lang-btn:hover{color:var(--t1);background:var(--hover);}
 .hd-time{font-size:13px;color:var(--t3);font-variant-numeric:tabular-nums;letter-spacing:.3px;}
 
 /* ---- 状态条 ---- */
@@ -44,14 +86,14 @@ input[type=number]{-moz-appearance:textfield;}
 .status.ok{background:var(--okBg);color:var(--ok);}
 .status.warn{background:var(--warnBg);color:var(--warn);}
 .status.bad{background:var(--danBg);color:var(--dan);}
-.status .tag{font-size:12px;padding:2px 8px;border-radius:4px;background:#fff;white-space:nowrap;}
+.status .tag{font-size:12px;padding:2px 8px;border-radius:4px;background:var(--tagBg);white-space:nowrap;}
 .status.ok .tag{border:1px solid var(--okLine);}
 .status.warn .tag{border:1px solid var(--warnLine);}
 .status.bad .tag{border:1px solid var(--danLine);}
 .status-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
 /* ---- 下一个 ---- */
-.next{padding:11px 18px;background:#fafbfc;border-bottom:1px solid var(--line2);
+.next{padding:11px 18px;background:var(--card2);border-bottom:1px solid var(--line2);
   font-size:12.5px;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .next b{color:var(--t1);font-weight:500;}
 .next .cd{color:var(--pri);font-variant-numeric:tabular-nums;}
@@ -75,7 +117,7 @@ input[type=number]{-moz-appearance:textfield;}
   border-radius:4px;padding:0 6px;white-space:nowrap;}
 .item-ops{display:flex;flex:none;padding-left:12px;}
 .item-ops button{font-size:12.5px;padding:3px 10px;border-radius:4px;border:1px solid var(--line);color:var(--t2);margin-left:6px;white-space:nowrap;}
-.item-ops button:hover{background:#f7f8f9;}
+.item-ops button:hover{background:var(--hover);}
 .item-ops button.del{color:var(--dan);border-color:var(--danLine);}
 .item-ops button.del:hover{background:var(--danBg);}
 
@@ -85,12 +127,12 @@ input[type=number]{-moz-appearance:textfield;}
 /* ---- 添加 ---- */
 .addbox{padding:16px 18px;}
 .addbtn{display:block;width:100%;text-align:center;font-size:13.5px;font-weight:500;color:var(--pri);
-  border:1px dashed var(--priLine);border-radius:6px;padding:10px;background:#f7fafd;transition:.15s;}
+  border:1px dashed var(--priLine);border-radius:6px;padding:10px;background:var(--addBg);transition:.15s;}
 .addbtn:hover{background:var(--priBg);}
 
 /* ---- 页脚 ---- */
 .foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
-  padding:12px 18px;border-top:1px solid var(--line2);background:#fafbfc;font-size:12px;color:var(--t3);}
+  padding:12px 18px;border-top:1px solid var(--line2);background:var(--card2);font-size:12px;color:var(--t3);}
 .foot .links{white-space:nowrap;}
 .foot button.link{color:var(--pri);margin-left:12px;font-size:12px;}
 .foot button.link:hover{text-decoration:underline;}
@@ -104,10 +146,10 @@ input[type=number]{-moz-appearance:textfield;}
 
 /* ---- 遮罩与对话框 ---- */
 .mask{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100;
-  background:rgba(18,20,24,.55);display:flex;align-items:center;justify-content:center;padding:20px;}
+  background:var(--mask);display:flex;align-items:center;justify-content:center;padding:20px;}
 .mask.hidden{display:none;}
-.dialog{background:#fff;border-radius:10px;width:100%;max-width:460px;
-  max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.22);}
+.dialog{background:var(--card);border-radius:10px;width:100%;max-width:460px;
+  max-height:92vh;overflow:auto;box-shadow:var(--dlgShadow);}
 
 .dlg-hd{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 12px;}
 .dlg-hd h3{margin:0;font-size:15px;font-weight:600;}
@@ -140,19 +182,19 @@ input[type=number]{-moz-appearance:textfield;}
 input[type=range]{-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;
   background:var(--line);outline:none;margin:15px 0;}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
-  width:18px;height:18px;border-radius:50%;background:var(--pri);border:2px solid #fff;
-  box-shadow:0 1px 3px rgba(0,0,0,.25);cursor:pointer;}
+  width:18px;height:18px;border-radius:50%;background:var(--pri);border:2px solid var(--thumbBorder);
+  box-shadow:var(--thumbShadow);cursor:pointer;}
 input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
-  background:var(--pri);border:2px solid #fff;cursor:pointer;}
+  background:var(--pri);border:2px solid var(--thumbBorder);cursor:pointer;}
 .rangeVal{width:52px;text-align:right;flex:none;font-size:13px;color:var(--t2);
   font-variant-numeric:tabular-nums;}
 .unit{flex:none;line-height:36px;font-size:13px;color:var(--t3);}
 
 .btn{display:inline-block;padding:8px 18px;border-radius:6px;font-size:13px;font-weight:500;text-align:center;}
-.btn.pri{background:var(--pri);color:#fff;}
-.btn.pri:hover{background:#1560bd;}
+.btn.pri{background:var(--btnBg);color:var(--btnFg);}
+.btn.pri:hover{background:var(--btnBgHover);}
 .btn.ghost{border:1px solid var(--line);color:var(--t2);margin-left:10px;}
-.btn.ghost:hover{background:#f7f8f9;}
+.btn.ghost:hover{background:var(--hover);}
 .btn.mini{padding:5px 10px;font-size:12px;font-weight:400;}
 
 /* ---- 提醒弹层 ---- */
@@ -166,21 +208,22 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
 .alarm-list{margin:14px 0 20px;font-size:12.5px;color:var(--t2);line-height:1.9;}
 /* 被后来的提醒顶替时闪一下，提醒用户弹层里的内容已经换了 */
 @keyframes takeoverFlash{
-  0%{box-shadow:0 0 0 0 rgba(201,56,56,.55),0 12px 40px rgba(0,0,0,.22);}
-  100%{box-shadow:0 0 0 22px rgba(201,56,56,0),0 12px 40px rgba(0,0,0,.22);}
+  0%{box-shadow:0 0 0 0 var(--flash),var(--dlgShadow);}
+  100%{box-shadow:0 0 0 22px var(--flashEnd),var(--dlgShadow);}
 }
 .alarm .dialog.takeover{animation:takeoverFlash .8s ease-out 2;}
 @media (prefers-reduced-motion: reduce){.alarm .dialog.takeover{animation:none;}}
 
 /* ---- toast ---- */
 #toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%) translateY(10px);
-  background:rgba(31,35,41,.92);color:#fff;font-size:13px;padding:9px 16px;border-radius:6px;
+  background:var(--toastBg);color:var(--toastFg);font-size:13px;padding:9px 16px;border-radius:6px;
   opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:200;
   max-width:86vw;text-align:center;line-height:1.5;}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
 @media (max-width:520px){
   .wrap{padding:12px 10px 40px;}
+  .lang-btn{padding:2px 6px;margin-right:8px;}
   .item{padding:13px 14px;}
   .item-ops{padding-left:8px;}
   .item-ops button{font-size:11.5px;padding:3px 7px;margin-left:4px;}
@@ -200,13 +243,16 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
   <div class="app">
 
     <div class="hd">
-      <div class="hd-title">提醒器 <span class="ver">v29</span></div>
-      <div class="hd-time" id="clock">--:--:--</div>
+      <div class="hd-title"><span data-i18n="appName">提醒器</span> <span class="ver">v30</span></div>
+      <div class="hd-right">
+        <button class="lang-btn" id="langBtn" type="button" aria-label="切换到英文">EN</button>
+        <div class="hd-time" id="clock">--:--:--</div>
+      </div>
     </div>
 
     <div class="status bad" id="statusBar">
-      <span class="status-text" id="statusText">正在检查声音状态…</span>
-      <span class="tag" id="statusTag">点击启用</span>
+      <span class="status-text" id="statusText" data-i18n="statusChecking">正在检查声音状态…</span>
+      <span class="tag" id="statusTag" data-i18n="tagEnable">点击启用</span>
     </div>
 
     <div class="banner" id="banner"></div>
@@ -216,15 +262,15 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
     <div class="list" id="list"></div>
 
     <div class="addbox">
-      <button class="addbtn" id="addBtn">+ 添加提醒</button>
+      <button class="addbtn" id="addBtn" data-i18n="addReminderBtn">+ 添加提醒</button>
     </div>
 
     <div class="foot">
       <span id="footInfo"></span>
       <span class="links">
-        <button class="link" id="btnSettings">⚙ 设置</button>
-        <button class="link" id="btnSave">导出备份</button>
-        <button class="link" id="btnLoad">从备份导入</button>
+        <button class="link" id="btnSettings" data-i18n="settingsBtn">⚙ 设置</button>
+        <button class="link" id="btnSave" data-i18n="exportBtn">导出备份</button>
+        <button class="link" id="btnLoad" data-i18n="importBtn">从备份导入</button>
       </span>
     </div>
 
@@ -235,65 +281,65 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
 <div class="mask hidden" id="editorMask">
   <div class="dialog">
     <div class="dlg-hd">
-      <h3 id="editorTitle">添加提醒</h3>
-      <button class="x" id="editorClose">×</button>
+      <h3 id="editorTitle" data-i18n="addReminder">添加提醒</h3>
+      <button class="x" id="editorClose" aria-label="关闭" data-i18n-aria="closeAria">×</button>
     </div>
     <div class="dlg-bd">
 
       <div class="field">
-        <label>提醒内容</label>
-        <input type="text" id="fLabel" placeholder="例如：吃降压药" maxlength="40">
+        <label data-i18n="formLabel">提醒内容</label>
+        <input type="text" id="fLabel" placeholder="例如：吃降压药" data-i18n-ph="formLabelPh" maxlength="40">
       </div>
 
       <div class="field">
-        <label>重复方式</label>
+        <label data-i18n="repeatLabel">重复方式</label>
         <div class="seg" id="segType">
-          <button data-type="daily" class="on">每天</button>
-          <button data-type="weekly">每周</button>
-          <button data-type="monthly">每月</button>
-          <button data-type="once">一次性</button>
+          <button data-type="daily" class="on" data-i18n="typeDaily">每天</button>
+          <button data-type="weekly" data-i18n="typeWeekly">每周</button>
+          <button data-type="monthly" data-i18n="typeMonthly">每月</button>
+          <button data-type="once" data-i18n="typeOnce">一次性</button>
         </div>
       </div>
 
       <div class="field" id="rowWeekly" style="display:none">
-        <label>星期几（可多选）</label>
+        <label data-i18n="weekLabel">星期几（可多选）</label>
         <div class="dows" id="dowsBox"></div>
       </div>
 
       <div class="field" id="rowMonthly" style="display:none">
-        <label>每月几号</label>
+        <label data-i18n="monthDayLabel">每月几号</label>
         <div class="row">
           <input type="number" id="fDay" min="1" max="31" value="15" class="grow">
-          <span style="line-height:36px;color:var(--t3);font-size:13px;margin-right:0">日</span>
+          <span style="line-height:36px;color:var(--t3);font-size:13px;margin-right:0" data-i18n="unitDay">日</span>
         </div>
-        <div class="hintline">若该月没有这天（如 2 月 31 日），默认按当月最后一天提醒。</div>
+        <div class="hintline" data-i18n="monthDayHint">若该月没有这天（如 2 月 31 日），这个月会跳过，不会提前到月末。</div>
       </div>
 
       <div class="field" id="rowOnce" style="display:none">
-        <label>日期</label>
+        <label data-i18n="dateLabel">日期</label>
         <input type="date" id="fDate">
       </div>
 
       <div class="field">
-        <label>提醒时间</label>
+        <label data-i18n="timeLabel">提醒时间</label>
         <div class="row">
           <input type="time" id="fTime" value="09:00" class="grow">
         </div>
       </div>
 
       <div class="field">
-        <label>提示音文件（可选）</label>
+        <label data-i18n="audioLabel">提示音文件（可选）</label>
         <div class="row">
-          <input type="text" id="fAudio" class="grow" placeholder="留空则使用内置提示音">
-          <button class="btn ghost mini" id="btnPreview" style="margin-left:8px;height:36px;flex:none;">试听</button>
+          <input type="text" id="fAudio" class="grow" placeholder="留空则使用内置提示音" data-i18n-ph="audioPh">
+          <button class="btn ghost mini" id="btnPreview" style="margin-left:8px;height:36px;flex:none;" data-i18n="previewBtn">试听</button>
         </div>
-        <div class="hintline">填与本网页同文件夹的音频文件名，例如 <code>a.mp3</code> 或 <code>sounds/ding.wav</code>，支持 mp3 / wav / ogg / m4a。</div>
+        <div class="hintline"><span data-i18n="audioHintA">填与本网页同文件夹的音频文件名，例如 </span><code>a.mp3</code><span data-i18n="audioHintB"> 或 </span><code>sounds/ding.wav</code><span data-i18n="audioHintC">，支持 mp3 / wav / ogg / m4a。</span></div>
       </div>
 
     </div>
     <div class="dlg-ft">
-      <button class="btn ghost" id="editorCancel" style="margin-left:0;margin-right:10px;">取消</button>
-      <button class="btn pri" id="editorSave">保存</button>
+      <button class="btn ghost" id="editorCancel" style="margin-left:0;margin-right:10px;" data-i18n="cancelBtn">取消</button>
+      <button class="btn pri" id="editorSave" data-i18n="saveBtn">保存</button>
     </div>
   </div>
 </div>
@@ -302,58 +348,58 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
 <div class="mask hidden" id="settingsMask">
   <div class="dialog">
     <div class="dlg-hd">
-      <h3>设置</h3>
-      <button class="x" id="settingsClose">×</button>
+      <h3 data-i18n="settingsTitle">设置</h3>
+      <button class="x" id="settingsClose" aria-label="关闭" data-i18n-aria="closeAria">×</button>
     </div>
     <div class="dlg-bd">
 
       <div class="field">
-        <label>默认音量</label>
+        <label data-i18n="volumeLabel">默认音量</label>
         <div class="row" style="align-items:center">
           <input type="range" id="setVolume" min="0" max="100" step="5" class="grow">
           <span class="rangeVal" id="setVolumeVal">80%</span>
         </div>
-        <div class="hintline">拖动滑杆即时生效，松手试听一声；0% 等于静音。</div>
+        <div class="hintline" data-i18n="volumeHint">拖动滑杆即时生效，松手试听一声；0% 等于静音。</div>
       </div>
 
       <div class="field">
-        <label>提示音</label>
+        <label data-i18n="soundLabel">提示音</label>
         <div class="seg" id="setSoundSeg">
-          <button data-sound="on" class="on">开</button>
-          <button data-sound="off">关</button>
+          <button data-sound="on" class="on" data-i18n="soundOn">开</button>
+          <button data-sound="off" data-i18n="soundOff">关</button>
         </div>
       </div>
 
       <div class="field">
-        <label>响铃最长时长</label>
+        <label data-i18n="ringMaxLabel">响铃最长时长</label>
         <div class="row" style="align-items:center">
           <input type="number" id="setRingMax" min="5" max="600" step="5" value="120" class="grow">
-          <span class="unit">秒</span>
+          <span class="unit" data-i18n="unitSeconds">秒</span>
         </div>
-        <div class="hintline">到点自动静音（弹层保留）。提示音文件比这个长时只播前这么多秒，比它短则循环播放。</div>
+        <div class="hintline" data-i18n="ringMaxHint">到点自动静音（弹层保留）。提示音文件比这个长时只播前这么多秒，比它短则循环播放。</div>
       </div>
 
       <div class="field">
-        <label>稍后再说</label>
+        <label data-i18n="snoozeLabel">稍后再说</label>
         <div class="row" style="align-items:center">
           <input type="number" id="setSnooze" min="1" max="60" value="5" class="grow">
-          <span class="unit">分钟</span>
+          <span class="unit" data-i18n="unitMinutes">分钟</span>
         </div>
       </div>
 
       <div class="field">
-        <label>错过补提醒</label>
+        <label data-i18n="catchUpLabel">错过补提醒</label>
         <div class="row" style="align-items:center">
           <input type="number" id="setCatchUp" min="0" max="180" value="60" class="grow">
-          <span class="unit">分钟</span>
+          <span class="unit" data-i18n="unitMinutes">分钟</span>
         </div>
-        <div class="hintline">重新打开页面时，补提醒这么久以内错过的提醒；0 表示不补。</div>
+        <div class="hintline" data-i18n="catchUpHint">重新打开页面时，补提醒这么久以内错过的提醒；0 表示不补。</div>
       </div>
 
     </div>
     <div class="dlg-ft">
-      <button class="btn ghost" id="settingsCancel" style="margin-left:0;margin-right:10px;">取消</button>
-      <button class="btn pri" id="settingsSave">保存</button>
+      <button class="btn ghost" id="settingsCancel" style="margin-left:0;margin-right:10px;" data-i18n="cancelBtn">取消</button>
+      <button class="btn pri" id="settingsSave" data-i18n="saveBtn">保存</button>
     </div>
   </div>
 </div>
@@ -361,14 +407,14 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
 <!-- 提醒弹层 -->
 <div class="mask hidden alarm" id="alarmMask">
   <div class="dialog" id="alarmDlg">
-    <div class="alarm-kicker">提 醒</div>
+    <div class="alarm-kicker" data-i18n="alarmKicker">提 醒</div>
     <div class="alarm-label" id="alarmLabel">—</div>
     <div class="alarm-time" id="alarmTime"></div>
     <div class="alarm-extra" id="alarmExtra"></div>
     <div class="alarm-list" id="alarmList"></div>
     <div class="alarm-btns">
-      <button class="btn pri" id="btnAck">我知道了</button>
-      <button class="btn ghost" id="btnSnooze" style="margin-left:10px;">稍后再说</button>
+      <button class="btn pri" id="btnAck" data-i18n="ackBtn">我知道了</button>
+      <button class="btn ghost" id="btnSnooze" style="margin-left:10px;" data-i18n="snoozeBtn">稍后再说</button>
     </div>
   </div>
 </div>
@@ -388,6 +434,373 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
 (function () {
 'use strict';
 
+/* ---------- 语言（简体中文 / English） ---------- */
+/* 默认按浏览器语言选择：以 zh 开头用中文，其它或取不到用英文；手动切换后记在 localStorage。
+   只做界面文案，不动数据字段、存储 key、用户填写的提醒内容与导出文件名。 */
+var LANG_KEY = 'hellohtml-lang';
+var I18N = {
+  zh: {
+    week: ['日', '一', '二', '三', '四', '五', '六'],
+    docTitle: '提醒器',
+    appName: '提醒器',
+    langBtn: 'EN',
+    langAria: '切换到英文',
+    statusChecking: '正在检查声音状态…',
+    tagEnable: '点击启用',
+    tagBlocked: '需要点击',
+    tagReady: '守护中',
+    statusDisabled: '声音未启用，点此启用（必须点一次）',
+    statusBlocked: '声音被浏览器拦截，点此重新启用',
+    statusReady: '声音已就绪，正在后台守候',
+    statusNotifyAllowed: ' · 系统通知已允许',
+    addReminderBtn: '+ 添加提醒',
+    settingsBtn: '⚙ 设置',
+    exportBtn: '导出备份',
+    importBtn: '从备份导入',
+    addReminder: '添加提醒',
+    editReminder: '编辑提醒',
+    formLabel: '提醒内容',
+    formLabelPh: '例如：吃降压药',
+    repeatLabel: '重复方式',
+    typeDaily: '每天',
+    typeWeekly: '每周',
+    typeMonthly: '每月',
+    typeOnce: '一次性',
+    weekLabel: '星期几（可多选）',
+    monthDayLabel: '每月几号',
+    unitDay: '日',
+    monthDayHint: '若该月没有这天（如 2 月 31 日），这个月会跳过，不会提前到月末。',
+    dateLabel: '日期',
+    timeLabel: '提醒时间',
+    audioLabel: '提示音文件（可选）',
+    audioPh: '留空则使用内置提示音',
+    previewBtn: '试听',
+    audioHintA: '填与本网页同文件夹的音频文件名，例如 ',
+    audioHintB: ' 或 ',
+    audioHintC: '，支持 mp3 / wav / ogg / m4a。',
+    cancelBtn: '取消',
+    saveBtn: '保存',
+    closeAria: '关闭',
+    settingsTitle: '设置',
+    volumeLabel: '默认音量',
+    volumeHint: '拖动滑杆即时生效，松手试听一声；0% 等于静音。',
+    soundLabel: '提示音',
+    soundOn: '开',
+    soundOff: '关',
+    ringMaxLabel: '响铃最长时长',
+    unitSeconds: '秒',
+    ringMaxHint: '到点自动静音（弹层保留）。提示音文件比这个长时只播前这么多秒，比它短则循环播放。',
+    snoozeLabel: '稍后再说',
+    unitMinutes: '分钟',
+    catchUpLabel: '错过补提醒',
+    catchUpHint: '重新打开页面时，补提醒这么久以内错过的提醒；0 表示不补。',
+    alarmKicker: '提 醒',
+    ackBtn: '我知道了',
+    snoozeBtn: '稍后再说',
+    defaultLabel: '提醒',
+    today: '今天',
+    tomorrow: '明天',
+    dayAfter: '后天',
+    yesterday: '昨天',
+    monthDay: '{m} 月 {d} 日',
+    fullDate: '{y} 年 {m} 月 {d} 日',
+    overNo: '已超时',
+    overMin: '已超时 {n} 分钟',
+    overHour: '已超时 {n} 小时',
+    remainSec: '还有 {n} 秒',
+    remainMin: '还有 {n} 分钟',
+    remainHour: '还有 {n} 小时 {m} 分',
+    remainDay: '还有 {n} 天 {m} 小时',
+    gapSec: '{n} 秒',
+    gapMin: '{n} 分钟',
+    ruleDaily: '每天 {time}',
+    ruleOnce: '{date} {time} · 一次性',
+    ruleMonthly: '每月 {day} 日 {time}',
+    ruleWeekly: '每周{days} {time}',
+    ruleNoDays: '未选择星期',
+    ruleWeekdays: '工作日 {time}',
+    ruleWeekend: '周末 {time}',
+    nextSnooze: '稍后提醒：',
+    nextPaused: '所有提醒都已暂停',
+    nextUpcoming: '下一个：',
+    listNext: ' · 下次 {when}',
+    listDone: ' · 已完成',
+    listPaused: ' · 已暂停',
+    audioInline: '音频 {name}',
+    audioMissing: '音频 {name} 缺失',
+    editBtn: '编辑',
+    pauseBtn: '暂停',
+    enableBtn: '启用',
+    deleteBtn: '删除',
+    emptyTitle: '还没有任何提醒',
+    emptyBody: '点下面的「+ 添加提醒」开始。',
+    emptyTip: '记得先点一下顶部状态条启用声音。',
+    footIdb: '已存入浏览器数据库',
+    footLocal: '已存入本地存储（降级）',
+    footCountOne: '共 1 条',
+    footCountMany: '共 {n} 条',
+    unbacked: '未备份',
+    snoozeTagText: '稍后 {time}',
+    snoozeTagTitle: '已稍后提醒，{when} 再响',
+    alarmTime: '原定 {when}',
+    alarmWake: '页面被挂起约 {gap}，这条提醒在挂起期间到点',
+    alarmBoot: '页面刚打开，这条提醒 {n} 分钟前已到点',
+    alarmLate: '晚了 {n} 分钟才提醒你',
+    alarmMissedOne: '另有 1 次未提醒已跳过',
+    alarmMissedMany: '另有 {n} 次未提醒已跳过',
+    alarmSkippedOne: '另有 1 条超出补提醒窗口，未补提醒',
+    alarmSkippedMany: '另有 {n} 条超出补提醒窗口，未补提醒',
+    alarmReplaced: '上一条提醒还没确认，已被这条顶替',
+    alarmQueue: '还有 {n} 条待展示，{sec} 秒后自动切换；点「我知道了」立即看下一条',
+    toastAudioEnabled: '声音已启用',
+    toastEnablePrompt: '点一下顶部状态条启用声音',
+    toastSnoozeOne: '将在 1 分钟后再次提醒',
+    toastSnoozeMany: '将在 {n} 分钟后再次提醒',
+    toastSnoozeRest: '；还有 {n} 条待展示，会接着弹出',
+    toastSteppedDown: '另一个标签页已接管提醒',
+    toastOtherClosed: '另一个标签页已关闭，本页已接管提醒',
+    toastTookOver: '本页已接管',
+    toastSaved: '已保存',
+    toastNeedLabel: '请填写提醒内容',
+    toastBadTime: '时间格式不正确',
+    toastNeedDate: '请选择日期',
+    toastNeedDow: '请至少选择一个星期几',
+    toastBadDay: '日期需在 1–31 之间',
+    confirmPast: '这个时间已经过去了，仍然保存吗？保存后会立刻提醒一次。',
+    confirmDelete: '删除「{label}」？',
+    confirmEmptyImport: '这个文件里没有任何提醒，确定要导入并清空当前列表吗？',
+    toastImportedOne: '已导入 1 条提醒',
+    toastImportedMany: '已导入 {n} 条提醒',
+    toastImportFailed: '文件解析失败，请确认是 config.txt 备份文件',
+    toastExported: '已导出备份 config.txt',
+    toastExpiredOne: '1 条一次性提醒已过期，已标记为完成',
+    toastExpiredMany: '{n} 条一次性提醒已过期，已标记为完成',
+    toastTzChanged: '时区已变化，已按本地时间重算下次提醒',
+    toastClockChanged: '系统时间已变化，已重算下次提醒',
+    toastWake: '页面被挂起约 {gap}，已重新校准时间',
+    toastWakeSkippedOne: '；1 条提醒超出补提醒窗口，已跳过',
+    toastWakeSkippedMany: '；{n} 条提醒超出补提醒窗口，已跳过',
+    toastSettingsSaved: '设置已保存',
+    toastSoundOffPreview: '提示音已关闭，先打开再试听',
+    toastBadFileName: '文件名不合法',
+    toastPreviewFailed: '无法播放：文件不在同目录，或格式不支持',
+    toastFileNotFound: '找不到文件：{name}',
+    muted: '静音',
+    notifyTitle: '提醒：{label}',
+    ownerBanner: '另一个标签页正在负责提醒，本页不会重复响铃。',
+    takeoverBtn: '由本页接管',
+    firstrunIdb: '还没有提醒。点下面的「+ 添加提醒」开始，内容会自动存进这台电脑的浏览器数据库，不用管文件。',
+    firstrunLocal: '还没有提醒。注意：浏览器数据库打不开，已降级用本地存储兜底，容量较小。',
+    seeded: '已从同目录的 config.txt 读取 {n} 条提醒，并存进浏览器数据库。之后以数据库里的内容为准。',
+    migrated: '已把 {n} 条提醒从旧版本迁移到浏览器数据库。',
+    exportComment: '/* 提醒器配置备份\n' +
+      '   提醒内容平时保存在浏览器数据库里，这个文件只是备份/迁移用。\n' +
+      '   恢复方式：打开 reminder.html，点页脚「从备份导入」选择本文件。\n' +
+      '   注意：它不会自动覆盖页面里的配置。*/\n'
+  },
+  en: {
+    week: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    docTitle: 'Reminder',
+    appName: 'Reminder',
+    langBtn: '中文',
+    langAria: 'Switch to Chinese',
+    statusChecking: 'Checking sound status…',
+    tagEnable: 'Enable',
+    tagBlocked: 'Tap needed',
+    tagReady: 'Watching',
+    statusDisabled: 'Sound is off — tap to enable',
+    statusBlocked: 'Sound blocked — tap to enable',
+    statusReady: 'Sound ready — watching',
+    statusNotifyAllowed: ' · notifications allowed',
+    addReminderBtn: '+ Add reminder',
+    settingsBtn: '⚙ Settings',
+    exportBtn: 'Export backup',
+    importBtn: 'Import backup',
+    addReminder: 'Add reminder',
+    editReminder: 'Edit reminder',
+    formLabel: 'Reminder',
+    formLabelPh: 'e.g. Take medication',
+    repeatLabel: 'Repeat',
+    typeDaily: 'Daily',
+    typeWeekly: 'Weekly',
+    typeMonthly: 'Monthly',
+    typeOnce: 'One-time',
+    weekLabel: 'Days of week (select any)',
+    monthDayLabel: 'Day of month',
+    unitDay: 'day',
+    monthDayHint: 'If a month has no such day (e.g. Feb 31), that month is skipped and the reminder will not fire earlier.',
+    dateLabel: 'Date',
+    timeLabel: 'Reminder time',
+    audioLabel: 'Sound file (optional)',
+    audioPh: 'Leave blank to use the built-in sound',
+    previewBtn: 'Preview',
+    audioHintA: 'Enter an audio file in the same folder as this page, e.g. ',
+    audioHintB: ' or ',
+    audioHintC: ', supporting mp3 / wav / ogg / m4a.',
+    cancelBtn: 'Cancel',
+    saveBtn: 'Save',
+    closeAria: 'Close',
+    settingsTitle: 'Settings',
+    volumeLabel: 'Default volume',
+    volumeHint: 'Applies as you drag; release to hear a preview. 0% is muted.',
+    soundLabel: 'Sound',
+    soundOn: 'On',
+    soundOff: 'Off',
+    ringMaxLabel: 'Max ring duration',
+    unitSeconds: 'seconds',
+    ringMaxHint: 'Sound stops automatically when the time is up (the dialog stays open). A sound file longer than this plays only this many seconds; a shorter one loops.',
+    snoozeLabel: 'Snooze',
+    unitMinutes: 'minutes',
+    catchUpLabel: 'Catch-up window',
+    catchUpHint: 'When the page reopens, reminders missed within this many minutes are caught up; 0 turns catch-up off.',
+    alarmKicker: 'REMINDER',
+    ackBtn: 'Got it',
+    snoozeBtn: 'Snooze',
+    defaultLabel: 'Reminder',
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    dayAfter: 'Day after tomorrow',
+    yesterday: 'Yesterday',
+    monthDay: '{month} {d}',
+    fullDate: '{month} {d}, {y}',
+    overNo: 'Overdue',
+    overMin: 'Overdue by {n} min',
+    overHour: 'Overdue by {n} hr',
+    remainSec: 'in {n} sec',
+    remainMin: 'in {n} min',
+    remainHour: 'in {n} hr {m} min',
+    remainDay: 'in {n} d {m} hr',
+    gapSec: '{n} sec',
+    gapMin: '{n} min',
+    ruleDaily: 'Daily {time}',
+    ruleOnce: '{date} {time} · One-time',
+    ruleMonthly: 'Monthly, day {day}, {time}',
+    ruleWeekly: 'Weekly {days} {time}',
+    ruleNoDays: 'No days selected',
+    ruleWeekdays: 'Weekdays {time}',
+    ruleWeekend: 'Weekends {time}',
+    nextSnooze: 'Snoozed: ',
+    nextPaused: 'All reminders are paused',
+    nextUpcoming: 'Next: ',
+    listNext: ' · Next {when}',
+    listDone: ' · Done',
+    listPaused: ' · Paused',
+    audioInline: 'Sound {name}',
+    audioMissing: 'Sound {name} missing',
+    editBtn: 'Edit',
+    pauseBtn: 'Pause',
+    enableBtn: 'Enable',
+    deleteBtn: 'Delete',
+    emptyTitle: 'No reminders yet',
+    emptyBody: 'Tap “+ Add reminder” below to start.',
+    emptyTip: 'Remember to tap the status bar at the top to enable sound.',
+    footIdb: 'Saved in browser database',
+    footLocal: 'Saved in local storage (fallback)',
+    footCountOne: '1 reminder',
+    footCountMany: '{n} reminders',
+    unbacked: 'Not backed up',
+    snoozeTagText: 'Snoozed {time}',
+    snoozeTagTitle: 'Snoozed; will ring again {when}',
+    alarmTime: 'Scheduled for {when}',
+    alarmWake: 'The page was suspended for about {gap}; this reminder fell due during the suspension',
+    alarmBoot: 'The page just opened; this reminder was due {n} minutes ago',
+    alarmLate: 'This reminder is {n} minutes late',
+    alarmMissedOne: '1 other missed occurrence was skipped',
+    alarmMissedMany: '{n} other missed occurrences were skipped',
+    alarmSkippedOne: '1 other reminder was beyond the catch-up window and was not caught up',
+    alarmSkippedMany: '{n} other reminders were beyond the catch-up window and were not caught up',
+    alarmReplaced: 'The previous reminder was not acknowledged and was replaced by this one',
+    alarmQueue: '{n} more to show; switching automatically in {sec} seconds. Click “Got it” to see the next one now.',
+    toastAudioEnabled: 'Sound enabled',
+    toastEnablePrompt: 'Tap the status bar at the top to enable sound',
+    toastSnoozeOne: 'Will remind again in 1 minute',
+    toastSnoozeMany: 'Will remind again in {n} minutes',
+    toastSnoozeRest: '; {n} more waiting and will show next',
+    toastSteppedDown: 'Another tab took over reminders',
+    toastOtherClosed: 'The other tab closed; this page took over reminders',
+    toastTookOver: 'This page took over',
+    toastSaved: 'Saved',
+    toastNeedLabel: 'Enter the reminder text',
+    toastBadTime: 'Invalid time format',
+    toastNeedDate: 'Choose a date',
+    toastNeedDow: 'Select at least one day of the week',
+    toastBadDay: 'Day must be between 1 and 31',
+    confirmPast: 'That time is already in the past. Save anyway? It will ring once right away.',
+    confirmDelete: 'Delete “{label}”?',
+    confirmEmptyImport: 'This file contains no reminders. Import it and clear the current list?',
+    toastImportedOne: '1 reminder imported',
+    toastImportedMany: '{n} reminders imported',
+    toastImportFailed: 'Could not read the file; make sure it is a config.txt backup',
+    toastExported: 'Backup exported as config.txt',
+    toastExpiredOne: '1 one-time reminder expired and was marked as done',
+    toastExpiredMany: '{n} one-time reminders expired and were marked as done',
+    toastTzChanged: 'Time zone changed; next reminders were recalculated in local time',
+    toastClockChanged: 'System time changed; next reminders were recalculated',
+    toastWake: 'The page was suspended for about {gap}; time has been recalibrated',
+    toastWakeSkippedOne: '; 1 reminder was beyond the catch-up window and was skipped',
+    toastWakeSkippedMany: '; {n} reminders were beyond the catch-up window and were skipped',
+    toastSettingsSaved: 'Settings saved',
+    toastSoundOffPreview: 'Sound is off; turn it on before previewing',
+    toastBadFileName: 'Invalid file name',
+    toastPreviewFailed: 'Cannot play: the file is not in the same folder, or the format is unsupported',
+    toastFileNotFound: 'File not found: {name}',
+    muted: 'Muted',
+    notifyTitle: 'Reminder: {label}',
+    ownerBanner: 'Another tab is handling reminders; this page will not ring too.',
+    takeoverBtn: 'Take over on this page',
+    firstrunIdb: 'No reminders yet. Tap “+ Add reminder” below to start; reminders are saved in this computer’s browser database automatically, so there are no files to manage.',
+    firstrunLocal: 'No reminders yet. Note: the browser database could not be opened, so local storage is used as a fallback; its capacity is small.',
+    seeded: 'Read {n} reminders from config.txt in the same folder and saved them to the browser database. From now on, the database is the source of truth.',
+    migrated: 'Migrated {n} reminders from the old version to the browser database.',
+    exportComment: '/* Reminder config backup\n' +
+      '   Reminders are normally stored in the browser database; this file is only for backup/migration.\n' +
+      '   To restore: open reminder.html and choose this file via “Import backup” in the footer.\n' +
+      '   Note: it will not overwrite the page’s config automatically. */\n'
+  }
+};
+var LANG = 'zh';
+
+/* 按浏览器语言选默认值：首选语言以 zh 开头 → 中文，否则英文；手动选择优先 */
+function detectLang() {
+  try {
+    var saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'zh' || saved === 'en') return saved;
+  } catch (e) {}
+  var nav = '';
+  try {
+    nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+  } catch (e) {}
+  return String(nav).toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
+}
+
+function t(key, vars) {
+  var dict = I18N[LANG] || I18N.zh;
+  var s = dict[key];
+  if (s === undefined) s = I18N.zh[key];
+  if (s === undefined) s = key;
+  if (vars) {
+    s = String(s).replace(/\{(\w+)\}/g, function (m, k) {
+      return vars[k] === undefined ? m : String(vars[k]);
+    });
+  }
+  return s;
+}
+
+function weekShort(i) {
+  var w = (I18N[LANG] || I18N.zh).week || I18N.zh.week;
+  return w[i];
+}
+
+function monthShort(m) {
+  var arr = (I18N.en && I18N.en.months) || [];
+  return arr[m] || '';
+}
+
+LANG = detectLang();
+document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+document.title = t('docTitle');
+
 /* ---------- 常量 ---------- */
 var LS_KEY = 'reminder_v1::data';
 var OWNER_KEY = 'reminder_v1::owner';
@@ -396,8 +809,6 @@ var DB_VER = 1;
 var DB_STORE = 'kv';
 var DB_KEY = 'config';
 var SILENT_WAV = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
-var WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
-
 /* ---------- 运行时状态 ---------- */
 var data = null;            // { version, settings, jobs:[] }
 var alarms = [];            // 当前弹层里的那一条（数组，沿用原有的确认 / 稍后逻辑）
@@ -418,6 +829,7 @@ var alarmStartedAt = 0;      // 本次响铃开始时间，用于响铃时长上
 var flashTimer = null;
 var origTitle = document.title;
 var faviconLink = null;   // 动态的标签页图标，有提醒时带红点
+var faviconAlerting = false;   // 当前图标是否带红点，系统配色变化时按它重画
 var tickTimer = null;
 var lastTickAt = Date.now();   // 上一次 tick 的墙钟时间，用来发现页面被挂起
 var frozenAt = 0;               // 收到 Page Lifecycle freeze 的时间
@@ -428,12 +840,63 @@ var WAKE_NOTICE_MS = 15000;     // 挂起超过 15 秒才提示
 var isOwner = false;
 var myOwnerTs = 0;      // 本页最后一次写 owner 的时间戳，用来判断是否被别人接管
 var TAB_ID = '';
+var bannerRole = '';    // '' | 'owner' | 'firstrun' | 'seeded' | 'migrated'，切换语言时按它重画提示条
 
 /* ---------- DOM ---------- */
 function $(id) { return document.getElementById(id); }
 var elClock = $('clock'), elStatus = $('statusBar'), elStatusText = $('statusText'),
     elStatusTag = $('statusTag'), elBanner = $('banner'), elNext = $('nextLine'),
     elList = $('list'), elFootInfo = $('footInfo');
+
+/* 把带 data-i18n* 的静态文案按当前语言重画一遍（对话里的动态内容由各自 paint 函数负责） */
+function paintStatic() {
+  var nodes = document.querySelectorAll('[data-i18n]');
+  for (var i = 0; i < nodes.length; i++) nodes[i].textContent = t(nodes[i].getAttribute('data-i18n'));
+  nodes = document.querySelectorAll('[data-i18n-ph]');
+  for (var j = 0; j < nodes.length; j++) nodes[j].setAttribute('placeholder', t(nodes[j].getAttribute('data-i18n-ph')));
+  nodes = document.querySelectorAll('[data-i18n-aria]');
+  for (var k = 0; k < nodes.length; k++) nodes[k].setAttribute('aria-label', t(nodes[k].getAttribute('data-i18n-aria')));
+  var lb = $('langBtn');
+  if (lb) {
+    lb.textContent = t('langBtn');
+    lb.setAttribute('aria-label', t('langAria'));
+  }
+}
+
+/* 切换语言：更新文档语言 / 标题 / 静态文案，并把当前已显示的动态内容立即重画 */
+function setLang(lang, persist) {
+  LANG = lang === 'en' ? 'en' : 'zh';
+  if (persist) { try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} }
+  document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('docTitle');
+  origTitle = document.title;
+  paintStatic();
+
+  var editorOpen = !$('editorMask').classList.contains('hidden');
+  if (editorOpen) {
+    $('editorTitle').textContent = editorJob ? t('editReminder') : t('addReminder');
+    paintDows();
+  }
+  paintVolumeValue();
+
+  if (data) {
+    paintStatus();
+    renderList();
+    paintNext();
+    paintFoot();
+    renderBanner();
+    if (alarmOpen) paintAlarmText();
+  }
+  // 标题闪烁期间切换语言：用新的标题重启动画，避免停在旧语言标题上
+  if (flashTimer && alarmOpen && alarms[0] && alarms[0].job) startFlash(alarms[0].job.label);
+  // 正在显示中的 toast 也按新语言就地重写（不重置 2.6 秒的显示计时）
+  var toastEl = $('toast');
+  if (toastEl.className === 'show' && typeof toast._rerender === 'function') {
+    toastEl.textContent = toast._rerender();
+  }
+}
+
+paintStatic();
 
 /* =====================================================================
    工具函数
@@ -456,10 +919,14 @@ function fmtClock(d) {
   return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
 }
 
-function fmtMonthDay(d) { return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
+function fmtMonthDay(d) {
+  if (LANG === 'en') return t('monthDay', { month: monthShort(d.getMonth()), d: d.getDate() });
+  return t('monthDay', { m: d.getMonth() + 1, d: d.getDate() });
+}
 
 function fmtFullDate(d) {
-  return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+  if (LANG === 'en') return t('fullDate', { month: monthShort(d.getMonth()), d: d.getDate(), y: d.getFullYear() });
+  return t('fullDate', { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() });
 }
 
 /* 把某个时间点显示成「今天 09:00」这种 */
@@ -467,29 +934,44 @@ function fmtWhen(ms) {
   var d = new Date(ms), now = new Date();
   var diff = dayDiff(ms, now.getTime());
   var hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  if (diff === 0) return '今天 ' + hm;
-  if (diff === 1) return '明天 ' + hm;
-  if (diff === 2) return '后天 ' + hm;
-  if (diff === -1) return '昨天 ' + hm;
+  if (diff === 0) return t('today') + ' ' + hm;
+  if (diff === 1) return t('tomorrow') + ' ' + hm;
+  if (diff === 2) return t('dayAfter') + ' ' + hm;
+  if (diff === -1) return t('yesterday') + ' ' + hm;
   if (d.getFullYear() === now.getFullYear()) return fmtMonthDay(d) + ' ' + hm;
   return fmtFullDate(d) + ' ' + hm;
 }
 
 /* 倒计时文字 */
 function fmtRemain(ms) {
+  if (LANG === 'en') {
+    if (ms < 0) {
+      var late = -ms;
+      if (late < 60000) return 'Overdue';
+      if (late < 3600000) return 'Overdue by ' + Math.floor(late / 60000) + ' min';
+      return 'Overdue by ' + Math.floor(late / 3600000) + ' hr';
+    }
+    var es = Math.floor(ms / 1000);
+    if (es < 60) return 'in ' + es + ' sec';
+    var em = Math.floor(es / 60);
+    if (em < 60) return 'in ' + em + ' min';
+    var eh = Math.floor(em / 60);
+    if (eh < 24) return 'in ' + eh + ' hr' + (em % 60 ? ' ' + (em % 60) + ' min' : '');
+    return 'in ' + Math.floor(eh / 24) + ' d' + (eh % 24 ? ' ' + (eh % 24) + ' hr' : '');
+  }
   if (ms < 0) {
     var late = -ms;
-    if (late < 60000) return '已超时';
-    if (late < 3600000) return '已超时 ' + Math.floor(late / 60000) + ' 分钟';
-    return '已超时 ' + Math.floor(late / 3600000) + ' 小时';
+    if (late < 60000) return t('overNo');
+    if (late < 3600000) return t('overMin', { n: Math.floor(late / 60000) });
+    return t('overHour', { n: Math.floor(late / 3600000) });
   }
   var s = Math.floor(ms / 1000);
-  if (s < 60) return '还有 ' + s + ' 秒';
+  if (s < 60) return t('remainSec', { n: s });
   var m = Math.floor(s / 60);
-  if (m < 60) return '还有 ' + m + ' 分钟';
+  if (m < 60) return t('remainMin', { n: m });
   var h = Math.floor(m / 60);
-  if (h < 24) return '还有 ' + h + ' 小时 ' + (m % 60) + ' 分';
-  return '还有 ' + Math.floor(h / 24) + ' 天 ' + (h % 24) + ' 小时';
+  if (h < 24) return t('remainHour', { n: h, m: m % 60 });
+  return t('remainDay', { n: Math.floor(h / 24), m: h % 24 });
 }
 
 /* 音频相对路径安全编码：逐段 encodeURIComponent，处理中文/空格/# */
@@ -564,25 +1046,28 @@ function nextAt(rule, fromMs) {
 /* 规则的人话描述 */
 function describeRule(rule) {
   if (!rule) return '';
-  var t = pad2(rule.h) + ':' + pad2(rule.m);
+  var tm = pad2(rule.h) + ':' + pad2(rule.m);
 
-  if (rule.type === 'daily') return '每天 ' + t;
+  if (rule.type === 'daily') return t('ruleDaily', { time: tm });
 
   if (rule.type === 'once') {
     var d = new Date(rule.at);
-    return fmtFullDate(d) + ' ' + t + ' · 一次性';
+    return t('ruleOnce', { date: fmtFullDate(d), time: tm });
   }
 
   if (rule.type === 'weekly') {
     var ds = rule.dows.slice().sort(function (a, b) { return a - b; });
-    if (!ds.length) return '未选择星期';
-    if (ds.length === 7) return '每天 ' + t;
-    if (ds.length === 5 && ds.join(',') === '1,2,3,4,5') return '工作日 ' + t;
-    if (ds.length === 2 && ds.join(',') === '0,6') return '周末 ' + t;
-    return '每周' + ds.map(function (x) { return WEEK_CN[x]; }).join('、') + ' ' + t;
+    if (!ds.length) return t('ruleNoDays');
+    if (ds.length === 7) return t('ruleDaily', { time: tm });
+    if (ds.length === 5 && ds.join(',') === '1,2,3,4,5') return t('ruleWeekdays', { time: tm });
+    if (ds.length === 2 && ds.join(',') === '0,6') return t('ruleWeekend', { time: tm });
+    return t('ruleWeekly', {
+      days: ds.map(weekShort).join(LANG === 'en' ? ', ' : '、'),
+      time: tm
+    });
   }
 
-  if (rule.type === 'monthly') return '每月 ' + rule.day + ' 日 ' + t;
+  if (rule.type === 'monthly') return t('ruleMonthly', { day: rule.day, time: tm });
 
   return '';
 }
@@ -656,7 +1141,7 @@ function normalize(raw) {
 
     return {
       id: j.id || ('j' + Math.random().toString(36).slice(2, 9)),
-      label: String(j.label || '提醒').slice(0, 40),
+      label: String(j.label || t('defaultLabel')).slice(0, 40),
       rule: rule,
       audio: String(j.audio || '').trim(),
       enabled: j.enabled !== false,
@@ -830,7 +1315,9 @@ function checkMissedOnBoot() {
     renderList();
     paintNext();
     paintFoot();
-    toast(expired + ' 条一次性提醒已过期，已标记为完成');
+    toastMsg(function () {
+      return expired === 1 ? t('toastExpiredOne') : t('toastExpiredMany', { n: expired });
+    });
   }
 
   if (missed.length) {
@@ -866,7 +1353,7 @@ function checkClockChange(now, timerGap) {
   }
   renderList();
   paintNext();
-  toast(tzChanged ? '时区已变化，已按本地时间重算下次提醒' : '系统时间已变化，已重算下次提醒');
+  toastMsg(function () { return tzChanged ? t('toastTzChanged') : t('toastClockChanged'); });
 }
 
 function findJob(id) {
@@ -931,9 +1418,15 @@ function tick() {
       // 到点的提醒全部入队、逐条弹出；弹层开着时也入队，不能丢
       queueDue(due, wakeGap, wakeSkipped);
     } else if (wakeGap >= WAKE_NOTICE_MS && !alarmOpen) {
-      var msg = '页面被挂起约 ' + gapText(wakeGap) + '，已重新校准时间';
-      if (wakeSkipped) msg += '；' + wakeSkipped + ' 条提醒超出补提醒窗口，已跳过';
-      toast(msg);
+      toastMsg(function () {
+        var msg = t('toastWake', { gap: gapText(wakeGap) });
+        if (wakeSkipped) {
+          msg += wakeSkipped === 1
+            ? t('toastWakeSkippedOne')
+            : t('toastWakeSkippedMany', { n: wakeSkipped });
+        }
+        return msg;
+      });
     }
 
     // 挂起期间可能已经把响铃时长走完，恢复后重新核对一次自动静音
@@ -954,8 +1447,16 @@ function startTick() {
 /* 把毫秒差写成「30 秒 / 5 分钟」 */
 function gapText(ms) {
   var sec = Math.round(ms / 1000);
-  if (sec < 60) return Math.max(1, sec) + ' 秒';
-  return Math.max(1, Math.round(ms / 60000)) + ' 分钟';
+  if (LANG === 'en') {
+    if (sec < 60) {
+      var enSec = Math.max(1, sec);
+      return enSec + ' second' + (enSec === 1 ? '' : 's');
+    }
+    var enMin = Math.max(1, Math.round(ms / 60000));
+    return enMin + ' minute' + (enMin === 1 ? '' : 's');
+  }
+  if (sec < 60) return t('gapSec', { n: Math.max(1, sec) });
+  return t('gapMin', { n: Math.max(1, Math.round(ms / 60000)) });
 }
 
 /* 记下挂起时长，等下一次 tick 统一处理（可能同时收到 freeze + visibilitychange） */
@@ -1045,9 +1546,45 @@ function queueDue(dueList, wakeGap, wakeSkipped) {
 function paintAlarmQueueHint() {
   var n = alarmQueue.length;
   $('alarmList').innerHTML = n
-    ? '还有 ' + n + ' 条待展示，' + Math.round(BATCH_HOLD_MS / 1000) +
-      ' 秒后自动切换；点「我知道了」立即看下一条'
+    ? esc(t('alarmQueue', { n: n, sec: Math.round(BATCH_HOLD_MS / 1000) }))
     : '';
+}
+
+/* 弹层里那句补充说明：挂起 / 补提醒 / 晚点 / 被顶替，按当前语言和这条提醒的字段重算 */
+function alarmExtraText(cur) {
+  if (!cur) return '';
+  var extra = '';
+  var comma = LANG === 'en' ? '; ' : '，';
+  var semi = LANG === 'en' ? '; ' : '；';
+  if (cur.wakeGap >= WAKE_NOTICE_MS) {
+    extra = t('alarmWake', { gap: gapText(cur.wakeGap) });
+  } else if (cur.onBoot) {
+    extra = t('alarmBoot', { n: Math.round(cur.late / 60000) });
+  } else if (cur.late > 60000) {
+    extra = t('alarmLate', { n: Math.round(cur.late / 60000) });
+  }
+  if (cur.missed > 1) {
+    var mn = cur.missed - 1;
+    extra += (extra ? comma : '') + (mn === 1 ? t('alarmMissedOne') : t('alarmMissedMany', { n: mn }));
+  }
+  if (cur.wakeSkipped > 0) {
+    extra += (extra ? comma : '') + (cur.wakeSkipped === 1
+      ? t('alarmSkippedOne')
+      : t('alarmSkippedMany', { n: cur.wakeSkipped }));
+  }
+  if (cur.replaced > 0) extra += (extra ? semi : '') + t('alarmReplaced');
+  return extra;
+}
+
+/* 重画当前弹层的原定时间 / 补充说明 / 队列提示（切换语言时立即生效） */
+function paintAlarmText() {
+  var cur = alarms[0];
+  if (!cur) return '';
+  $('alarmTime').textContent = t('alarmTime', { when: fmtWhen(cur.at) });
+  var extra = alarmExtraText(cur);
+  $('alarmExtra').textContent = extra;
+  paintAlarmQueueHint();
+  return extra;
 }
 
 /* 展示队列里的下一条；队列空了就收起弹层 */
@@ -1061,29 +1598,14 @@ function showAlarmNext(replaced) {
   }
 
   var cur = alarmQueue.shift();
+  cur.replaced = replaced || 0;
   var job = cur.job;
 
   alarmOpen = true;
   alarms = [cur];
 
   $('alarmLabel').textContent = job.label;
-  $('alarmTime').textContent = '原定 ' + fmtWhen(cur.at);
-
-  var extra = '';
-  if (cur.wakeGap >= WAKE_NOTICE_MS) {
-    extra = '页面被挂起约 ' + gapText(cur.wakeGap) + '，这条提醒在挂起期间到点';
-  } else if (cur.onBoot) {
-    extra = '页面刚打开，这条提醒 ' + Math.round(cur.late / 60000) + ' 分钟前已到点';
-  } else if (cur.late > 60000) {
-    extra = '晚了 ' + Math.round(cur.late / 60000) + ' 分钟才提醒你';
-  }
-
-  if (cur.missed > 1) extra += (extra ? '，' : '') + '另有 ' + (cur.missed - 1) + ' 次未提醒已跳过';
-  if (cur.wakeSkipped > 0) extra += (extra ? '，' : '') + '另有 ' + cur.wakeSkipped + ' 条超出补提醒窗口，未补提醒';
-  if (replaced > 0) extra += (extra ? '；' : '') + '上一条提醒还没确认，已被这条顶替';
-  $('alarmExtra').textContent = extra;
-
-  paintAlarmQueueHint();
+  var extra = paintAlarmText();
 
   $('alarmMask').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
@@ -1175,7 +1697,10 @@ function snoozeAll() {
   dismissCurrent();
   renderList();
   paintNext();
-  toast('将在 ' + mins + ' 分钟后再次提醒' + (rest ? '；还有 ' + rest + ' 条待展示，会接着弹出' : ''));
+  toastMsg(function () {
+    return (mins === 1 ? t('toastSnoozeOne') : t('toastSnoozeMany', { n: mins })) +
+      (rest ? t('toastSnoozeRest', { n: rest }) : '');
+  });
 }
 
 /* =====================================================================
@@ -1310,7 +1835,7 @@ function unlockAudio(silent) {
   audioReady = true;
   audioBlocked = false;
   paintStatus();
-  if (!silent) toast('声音已启用');
+  if (!silent) toastKey('toastAudioEnabled');
 }
 
 /* 演示音（试听 / 无文件时的预览） */
@@ -1320,13 +1845,13 @@ function previewSound(src) {
   if (!src) { startSynthLoop(); setTimeout(stopSound, 2600); return; }
 
   var a;
-  try { a = new Audio(audioUrl(src)); } catch (e) { toast('文件名不合法'); return; }
+  try { a = new Audio(audioUrl(src)); } catch (e) { toastKey('toastBadFileName'); return; }
   a.volume = Math.max(0, Math.min(1, data.settings.volume));
   var p = a.play();
   if (p && p.catch) {
-    p.catch(function () { toast('无法播放：文件不在同目录，或格式不支持'); });
+    p.catch(function () { toastKey('toastPreviewFailed'); });
   }
-  a.onerror = function () { toast('找不到文件：' + src); };
+  a.onerror = function () { toastKey('toastFileNotFound', { name: src }); };
   var capMs = Math.max(1000, Math.min(8000, clampRange(data.settings.ringMaxSec, 5, 600, 120) * 1000));
   setTimeout(function () { try { a.pause(); } catch (e) {} }, capMs);
 }
@@ -1348,7 +1873,7 @@ function askNotifyPermission() {
 function notifyDesktop(job, extra) {
   if (!canNotify() || Notification.permission !== 'granted') return;
   try {
-    var n = new Notification('提醒：' + job.label, {
+    var n = new Notification(t('notifyTitle', { label: job.label }), {
       body: extra || '',
       tag: 'reminder-' + job.id,
       requireInteraction: true
@@ -1374,6 +1899,14 @@ function stopFlash() {
 /* =====================================================================
    标签页图标：有提醒时右上角点一个红点
    ===================================================================== */
+/* 画布颜色全部读 CSS 变量（不写死颜色），深色模式下重新取值重画 */
+function cssVar(name) {
+  try {
+    var v = getComputedStyle(document.documentElement).getPropertyValue(name);
+    return v ? v.trim() : '';
+  } catch (e) { return ''; }
+}
+
 function faviconHref(alerting) {
   var size = 64;
   var c = document.createElement('canvas');
@@ -1390,11 +1923,11 @@ function faviconHref(alerting) {
   g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
   g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
   g.closePath();
-  g.fillStyle = '#1a6dd4';
+  g.fillStyle = cssVar('--btnBg');
   g.fill();
 
   // 白色小闹钟
-  g.strokeStyle = '#fff';
+  g.strokeStyle = cssVar('--btnFg');
   g.lineWidth = 5;
   g.lineCap = 'round';
   g.beginPath(); g.arc(32, 34, 15, 0, Math.PI * 2); g.stroke();
@@ -1403,15 +1936,16 @@ function faviconHref(alerting) {
 
   if (alerting) {
     g.beginPath(); g.arc(50, 14, 11, 0, Math.PI * 2);
-    g.fillStyle = '#fff'; g.fill();
+    g.fillStyle = cssVar('--btnFg'); g.fill();
     g.beginPath(); g.arc(50, 14, 7.5, 0, Math.PI * 2);
-    g.fillStyle = '#c93838'; g.fill();
+    g.fillStyle = cssVar('--dan'); g.fill();
   }
 
   return c.toDataURL('image/png');
 }
 
 function paintFavicon(alerting) {
+  faviconAlerting = !!alerting;
   if (!faviconLink) {
     faviconLink = document.createElement('link');
     faviconLink.rel = 'icon';
@@ -1434,22 +1968,22 @@ function paintStatus() {
 
   if (audioBlocked) {
     elStatus.classList.add('bad');
-    elStatusText.textContent = '声音被浏览器拦截，点此重新启用';
-    elStatusTag.textContent = '需要点击';
+    elStatusText.textContent = t('statusBlocked');
+    elStatusTag.textContent = t('tagBlocked');
     return;
   }
 
   if (!audioReady) {
     elStatus.classList.add('bad');
-    elStatusText.textContent = '声音未启用，点此启用（必须点一次）';
-    elStatusTag.textContent = '点击启用';
+    elStatusText.textContent = t('statusDisabled');
+    elStatusTag.textContent = t('tagEnable');
     return;
   }
 
   elStatus.classList.add('ok');
-  var extra = canNotify() && Notification.permission === 'granted' ? ' · 系统通知已允许' : '';
-  elStatusText.textContent = '声音已就绪，正在后台守候' + extra;
-  elStatusTag.textContent = '守护中';
+  var extra = canNotify() && Notification.permission === 'granted' ? t('statusNotifyAllowed') : '';
+  elStatusText.textContent = t('statusReady') + extra;
+  elStatusTag.textContent = t('tagReady');
 }
 
 function paintNext() {
@@ -1477,18 +2011,18 @@ function paintNext() {
   }
   if (sn && (!best || sn.at < best.nextAt)) {
     var snLabel = sn.job.label.length > 14 ? sn.job.label.slice(0, 14) + '…' : sn.job.label;
-    elNext.innerHTML = '稍后提醒：<b>' + esc(snLabel) + '</b> · ' + esc(fmtWhen(sn.at)) +
+    elNext.innerHTML = esc(t('nextSnooze')) + '<b>' + esc(snLabel) + '</b> · ' + esc(fmtWhen(sn.at)) +
       ' · <span class="cd">' + esc(fmtRemain(sn.at - now)) + '</span>';
     return;
   }
 
   if (!best) {
-    elNext.innerHTML = '所有提醒都已暂停';
+    elNext.innerHTML = esc(t('nextPaused'));
     return;
   }
 
   var lb = best.label.length > 14 ? best.label.slice(0, 14) + '…' : best.label;
-  elNext.innerHTML = '下一个：<b>' + esc(lb) + '</b> · ' + esc(fmtWhen(best.nextAt)) +
+  elNext.innerHTML = esc(t('nextUpcoming')) + '<b>' + esc(lb) + '</b> · ' + esc(fmtWhen(best.nextAt)) +
     ' · <span class="cd">' + esc(fmtRemain(best.nextAt - now)) + '</span>';
 }
 
@@ -1505,7 +2039,8 @@ function snoozeTagHtml(j) {
   if (!sn) return '';
   var d = new Date(sn.at);
   var hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-  return '<span class="snooze-tag" title="已稍后提醒，' + esc(fmtWhen(sn.at)) + ' 再响">稍后 ' + hm + '</span>';
+  return '<span class="snooze-tag" title="' + esc(t('snoozeTagTitle', { when: fmtWhen(sn.at) })) + '">' +
+    esc(t('snoozeTagText', { time: hm })) + '</span>';
 }
 
 function jobRowHtml(j) {
@@ -1513,16 +2048,16 @@ function jobRowHtml(j) {
   var sub = describeRule(j.rule);
 
   if (j.enabled && j.nextAt) {
-    if (j.rule.type !== 'once') sub += ' · 下次 ' + fmtWhen(j.nextAt);
+    if (j.rule.type !== 'once') sub += t('listNext', { when: fmtWhen(j.nextAt) });
   } else if (!j.enabled) {
-    sub += j.rule.type === 'once' ? ' · 已完成' : ' · 已暂停';
+    sub += j.rule.type === 'once' ? t('listDone') : t('listPaused');
   }
 
   if (j.audio) {
     if (missingAudio[j.id]) {
-      sub += ' · <span class="warnText">音频 ' + esc(j.audio) + ' 缺失</span>';
+      sub += ' · <span class="warnText">' + esc(t('audioMissing', { name: j.audio })) + '</span>';
     } else {
-      sub += ' · 音频 ' + esc(j.audio);
+      sub += ' · ' + esc(t('audioInline', { name: j.audio }));
     }
   }
 
@@ -1534,18 +2069,18 @@ function jobRowHtml(j) {
         '<div class="item-sub">' + sub + '</div>' +
       '</div>' +
       '<div class="item-ops">' +
-        '<button data-act="edit" data-id="' + esc(j.id) + '">编辑</button>' +
-        '<button data-act="toggle" data-id="' + esc(j.id) + '">' + (j.enabled ? '暂停' : '启用') + '</button>' +
-        '<button class="del" data-act="del" data-id="' + esc(j.id) + '">删除</button>' +
+        '<button data-act="edit" data-id="' + esc(j.id) + '">' + esc(t('editBtn')) + '</button>' +
+        '<button data-act="toggle" data-id="' + esc(j.id) + '">' + esc(j.enabled ? t('pauseBtn') : t('enableBtn')) + '</button>' +
+        '<button class="del" data-act="del" data-id="' + esc(j.id) + '">' + esc(t('deleteBtn')) + '</button>' +
       '</div>' +
     '</div>';
 }
 
 function renderList() {
   if (!data.jobs.length) {
-    elList.innerHTML = '<div class="empty"><b>还没有任何提醒</b>' +
-      '点下面的「+ 添加提醒」开始。<br>' +
-      '记得先点一下顶部状态条启用声音。</div>';
+    elList.innerHTML = '<div class="empty"><b>' + esc(t('emptyTitle')) + '</b>' +
+      esc(t('emptyBody')) + '<br>' +
+      esc(t('emptyTip')) + '</div>';
     return;
   }
 
@@ -1562,10 +2097,12 @@ function renderList() {
 }
 
 function paintFoot() {
-  var src = storageMode === 'idb' ? '已存入浏览器数据库' : '已存入本地存储（降级）';
-  var parts = ['<span class="cfgname">' + src + '</span>', '共 ' + data.jobs.length + ' 条'];
+  var src = storageMode === 'idb' ? t('footIdb') : t('footLocal');
+  var n = data.jobs.length;
+  var parts = ['<span class="cfgname">' + esc(src) + '</span>',
+    esc(n === 1 ? t('footCountOne') : t('footCountMany', { n: n }))];
   if (data.lastEditAt && data.lastEditAt > (data.lastExportAt || 0)) {
-    parts.push('<span class="warnText">未备份</span>');
+    parts.push('<span class="warnText">' + esc(t('unbacked')) + '</span>');
   }
   elFootInfo.innerHTML = parts.join(' · ');
 }
@@ -1573,19 +2110,28 @@ function paintFoot() {
 /* =====================================================================
    编辑对话框
    ===================================================================== */
+/* 星期选择器：按当前语言重画，保留已勾选的项（切换语言时用） */
+function paintDows() {
+  var box = $('dowsBox');
+  var checked = [];
+  var old = box.querySelectorAll('input');
+  for (var i = 0; i < old.length; i++) if (old[i].checked) checked.push(old[i].value);
+  var h = '';
+  for (var k = 0; k < 7; k++) {
+    h += '<label><input type="checkbox" value="' + k + '"' +
+      (checked.indexOf(String(k)) >= 0 ? ' checked' : '') +
+      '><span>' + esc(weekShort(k)) + '</span></label>';
+  }
+  box.innerHTML = h;
+}
+
 function openEditor(job) {
   editorJob = job || null;
-  $('editorTitle').textContent = job ? '编辑提醒' : '添加提醒';
+  $('editorTitle').textContent = job ? t('editReminder') : t('addReminder');
 
   // 星期选择器
+  paintDows();
   var box = $('dowsBox');
-  if (!box.childNodes.length) {
-    var h = '';
-    for (var i = 0; i < 7; i++) {
-      h += '<label><input type="checkbox" value="' + i + '"><span>' + WEEK_CN[i] + '</span></label>';
-    }
-    box.innerHTML = h;
-  }
 
   if (job) {
     $('fLabel').value = job.label;
@@ -1642,22 +2188,22 @@ function setEditorType(t) {
 
 function saveEditor() {
   var label = $('fLabel').value.trim();
-  if (!label) { toast('请填写提醒内容'); $('fLabel').focus(); return; }
+  if (!label) { toastKey('toastNeedLabel'); $('fLabel').focus(); return; }
 
   var timeStr = $('fTime').value || '09:00';
   var tp = timeStr.split(':');
   var hh = parseInt(tp[0], 10), mm = parseInt(tp[1], 10);
-  if (isNaN(hh) || isNaN(mm)) { toast('时间格式不正确'); return; }
+  if (isNaN(hh) || isNaN(mm)) { toastKey('toastBadTime'); return; }
 
   var rule;
 
   if (editorType === 'once') {
     var ds = $('fDate').value;
-    if (!ds) { toast('请选择日期'); return; }
+    if (!ds) { toastKey('toastNeedDate'); return; }
     var dp = ds.split('-');
     var at = makeLocal(parseInt(dp[0], 10), parseInt(dp[1], 10) - 1, parseInt(dp[2], 10), hh, mm);
     if (at <= Date.now()) {
-      if (!confirm('这个时间已经过去了，仍然保存吗？保存后会立刻提醒一次。')) return;
+      if (!confirm(t('confirmPast'))) return;
     }
     var atd = new Date(at);
     rule = { type: 'once', at: at, h: atd.getHours(), m: atd.getMinutes(), d: ds };
@@ -1667,11 +2213,11 @@ function saveEditor() {
     var cbs = $('dowsBox').querySelectorAll('input');
     var dows = [];
     for (var i = 0; i < cbs.length; i++) if (cbs[i].checked) dows.push(parseInt(cbs[i].value, 10));
-    if (!dows.length) { toast('请至少选择一个星期几'); return; }
+    if (!dows.length) { toastKey('toastNeedDow'); return; }
     rule = { type: 'weekly', dows: dows, h: hh, m: mm };
   } else {
     var day = parseInt($('fDay').value, 10);
-    if (isNaN(day) || day < 1 || day > 31) { toast('日期需在 1–31 之间'); return; }
+    if (isNaN(day) || day < 1 || day > 31) { toastKey('toastBadDay'); return; }
     rule = { type: 'monthly', day: day, h: hh, m: mm };
   }
 
@@ -1706,15 +2252,14 @@ function saveEditor() {
   paintFoot();
   closeEditor();
   if (elBanner.getAttribute('data-role') === 'firstrun') {
-    elBanner.className = 'banner';
-    elBanner.innerHTML = '';
-    elBanner.removeAttribute('data-role');
+    bannerRole = '';
+    renderBanner();
   }
   if (rule.type === 'once' && rule.at <= Date.now()) {
     // 保存的就是已经过去的时间：立刻补响一次，不能让它躺着永远不响
     queueDue([{ job: savedJob, at: rule.at, missed: 1, late: Date.now() - rule.at }]);
   }
-  toast('已保存');
+  toastKey('toastSaved');
 }
 
 /* =====================================================================
@@ -1736,10 +2281,7 @@ function exportConfig() {
   var snap = snapshot();
   var body = JSON.stringify(snap, null, 2);
 
-  var content = '/* 提醒器配置备份\n' +
-    '   提醒内容平时保存在浏览器数据库里，这个文件只是备份/迁移用。\n' +
-    '   恢复方式：打开「提醒器.html」，点右下角「从文件导入」选择本文件。\n' +
-    '   注意：它不会自动覆盖页面里的配置。*/\n' +
+  var content = t('exportComment') +
     'window.REMINDERS = ' + body + ';\n';
 
   data.lastExportAt = Date.now();
@@ -1747,7 +2289,7 @@ function exportConfig() {
   paintFoot();
 
   download('config.txt', content, 'text/plain;charset=utf-8');
-  toast('已导出备份 config.txt');
+  toastKey('toastExported');
 }
 
 function importFile(file) {
@@ -1762,7 +2304,7 @@ function importFile(file) {
 
       var imported = normalize(obj);
       if (!imported.jobs.length) {
-        if (!confirm('这个文件里没有任何提醒，确定要导入并清空当前列表吗？')) return;
+        if (!confirm(t('confirmEmptyImport'))) return;
       }
 
       data = imported;
@@ -1774,9 +2316,14 @@ function importFile(file) {
       renderList();
       paintNext();
       paintFoot();
-      toast('已导入 ' + data.jobs.length + ' 条提醒');
+      var importedCount = data.jobs.length;
+      toastMsg(function () {
+        return importedCount === 1
+          ? t('toastImportedOne')
+          : t('toastImportedMany', { n: importedCount });
+      });
     } catch (e) {
-      toast('文件解析失败，请确认是 config.txt 备份文件');
+      toastKey('toastImportFailed');
     }
   };
   reader.readAsText(file);
@@ -1828,7 +2375,7 @@ function stepDown() {
   paintFavicon(false);
   paintOwnerBanner();
   paintNext();
-  toast('另一个标签页已接管提醒');
+  toastKey('toastSteppedDown');
 }
 
 function clearOwner() {
@@ -1865,27 +2412,31 @@ function paintOwnerHeartbeat() {
       isOwner = true;
       writeOwner();
       paintOwnerBanner();
-      toast('另一个标签页已关闭，本页已接管提醒');
+      toastKey('toastOtherClosed');
     }
     return;
   }
   // 每 4 秒续期一次心跳，避免频繁写 localStorage
-  var t = Date.now();
-  if (!paintOwnerHeartbeat._last || t - paintOwnerHeartbeat._last > 4000) {
-    paintOwnerHeartbeat._last = t;
+  var nowTs = Date.now();
+  if (!paintOwnerHeartbeat._last || nowTs - paintOwnerHeartbeat._last > 4000) {
+    paintOwnerHeartbeat._last = nowTs;
     writeOwner();
   }
 }
 
-function paintOwnerBanner() {
-  if (isOwner) {
+/* 按 bannerRole 重画提示条（语言切换 / 接管 / 首次引导共用） */
+function renderBanner() {
+  if (!bannerRole) {
     elBanner.className = 'banner';
     elBanner.innerHTML = '';
     elBanner.removeAttribute('data-role');
-  } else {
-    elBanner.className = 'banner show';
-    elBanner.innerHTML = '另一个标签页正在负责提醒，本页不会重复响铃。' +
-      '<button id="btnTakeover">由本页接管</button>';
+    return;
+  }
+  elBanner.className = 'banner show';
+  if (bannerRole === 'owner') {
+    elBanner.removeAttribute('data-role');
+    elBanner.innerHTML = esc(t('ownerBanner')) +
+      '<button id="btnTakeover">' + esc(t('takeoverBtn')) + '</button>';
     var b = $('btnTakeover');
     if (b) {
       b.onclick = function () {
@@ -1893,10 +2444,24 @@ function paintOwnerBanner() {
         writeOwner();
         paintOwnerBanner();
         startTick();
-        toast('本页已接管');
+        toastKey('toastTookOver');
       };
     }
+    return;
   }
+  elBanner.setAttribute('data-role', bannerRole);
+  if (bannerRole === 'firstrun') {
+    elBanner.innerHTML = esc(storageMode === 'idb' ? t('firstrunIdb') : t('firstrunLocal'));
+  } else if (bannerRole === 'seeded') {
+    elBanner.innerHTML = esc(t('seeded', { n: data.jobs.length }));
+  } else if (bannerRole === 'migrated') {
+    elBanner.innerHTML = esc(t('migrated', { n: data.jobs.length }));
+  }
+}
+
+function paintOwnerBanner() {
+  bannerRole = isOwner ? '' : 'owner';
+  renderBanner();
 }
 
 /* =====================================================================
@@ -1939,7 +2504,7 @@ function rearmAutoStop() {
 
 function paintVolumeValue() {
   var v = parseInt($('setVolume').value, 10) || 0;
-  $('setVolumeVal').textContent = v === 0 ? '静音' : v + '%';
+  $('setVolumeVal').textContent = v === 0 ? t('muted') : v + '%';
 }
 
 function setSoundDraft(on) {
@@ -1979,18 +2544,28 @@ function saveSettings() {
   saveData();
   paintFoot();
   $('settingsMask').classList.add('hidden');
-  toast('设置已保存');
+  toastKey('toastSettingsSaved');
 }
 
 /* =====================================================================
    事件绑定
    ===================================================================== */
-function toast(msg) {
-  var t = $('toast');
-  t.textContent = msg;
-  t.className = 'show';
+/* toast：可以额外传一个「按当前语言重新生成文案」的函数，切换语言时会就地重写 */
+function toast(msg, rerender) {
+  var tt = $('toast');
+  toast._rerender = typeof rerender === 'function' ? rerender : null;
+  tt.textContent = msg;
+  tt.className = 'show';
   clearTimeout(toast._t);
-  toast._t = setTimeout(function () { t.className = ''; }, 2600);
+  toast._t = setTimeout(function () { tt.className = ''; toast._rerender = null; }, 2600);
+}
+
+function toastKey(key, vars) {
+  toast(t(key, vars), function () { return t(key, vars); });
+}
+
+function toastMsg(build) {
+  toast(build(), build);
 }
 
 function bindEvents() {
@@ -2007,6 +2582,11 @@ function bindEvents() {
   });
 
   $('addBtn').addEventListener('click', function () { openEditor(null); });
+
+  // 页头语言切换：中文 ↔ English，手动选择记进 localStorage
+  $('langBtn').addEventListener('click', function () {
+    setLang(LANG === 'zh' ? 'en' : 'zh', true);
+  });
 
   elList.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -2027,7 +2607,7 @@ function bindEvents() {
       paintNext();
       paintFoot();
     } else if (act === 'del') {
-      if (!confirm('删除「' + job.label + '」？')) return;
+      if (!confirm(t('confirmDelete', { label: job.label }))) return;
       for (var i = 0; i < data.jobs.length; i++) {
         if (data.jobs[i].id === id) { data.jobs.splice(i, 1); break; }
       }
@@ -2074,7 +2654,7 @@ function bindEvents() {
     applyGain((parseInt(this.value, 10) || 0) / 100);   // 拖动时实时改音量
   });
   $('setVolume').addEventListener('change', function () {
-    if (!soundDraft) { toast('提示音已关闭，先打开再试听'); return; }
+    if (!soundDraft) { toastKey('toastSoundOffPreview'); return; }
     ensureCtx();
     beepOnce();                                          // 松手试听一声
   });
@@ -2116,6 +2696,16 @@ function bindEvents() {
 
   window.addEventListener('beforeunload', clearOwner);
   window.addEventListener('pagehide', clearOwner);
+
+  // 系统深浅色切换：标签页图标用 CSS 变量取色，需要重画一次
+  try {
+    var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    if (mq) {
+      var onSchemeChange = function () { paintFavicon(faviconAlerting); };
+      if (mq.addEventListener) mq.addEventListener('change', onSchemeChange);
+      else if (mq.addListener) mq.addListener(onSchemeChange);
+    }
+  } catch (e) {}
 
   // 键盘：Esc 关闭对话框
   document.addEventListener('keydown', function (e) {
@@ -2192,26 +2782,20 @@ async function boot() {
 
   /* 3. 提示条 */
   if (!data.jobs.length) {
-    elBanner.className = 'banner show';
-    elBanner.setAttribute('data-role', 'firstrun');
-    elBanner.innerHTML = storageMode === 'idb'
-      ? '还没有提醒。点下面的「+ 添加提醒」开始，内容会自动存进这台电脑的浏览器数据库，不用管文件。'
-      : '还没有提醒。注意：浏览器数据库打不开，已降级用本地存储兜底，容量较小。';
+    bannerRole = 'firstrun';
+    renderBanner();
   } else if (seededFrom === 'file') {
-    elBanner.className = 'banner show';
-    elBanner.setAttribute('data-role', 'seeded');
-    elBanner.innerHTML = '已从同目录的 config.txt 读取 ' + data.jobs.length +
-      ' 条提醒，并存进浏览器数据库。之后以数据库里的内容为准。';
+    bannerRole = 'seeded';
+    renderBanner();
   } else if (seededFrom === 'local') {
-    elBanner.className = 'banner show';
-    elBanner.setAttribute('data-role', 'migrated');
-    elBanner.innerHTML = '已把 ' + data.jobs.length + ' 条提醒从旧版本迁移到浏览器数据库。';
+    bannerRole = 'migrated';
+    renderBanner();
   }
 
   // 首屏提示声音需要点击（等其它提示先显示完）
   if (!audioReady) {
     setTimeout(function () {
-      if (!audioReady && !$('toast').className) toast('点一下顶部状态条启用声音');
+      if (!audioReady && !$('toast').className) toastKey('toastEnablePrompt');
     }, 2500);
   }
 }

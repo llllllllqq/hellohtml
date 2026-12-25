@@ -23,6 +23,7 @@ test.describe('音频发生器', () => {
     await page.goto(PAGE);
 
     await expect(page).toHaveTitle('音频信号发生器 · 离线双声道测试工具');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
     await expect(page.locator('.ver')).toHaveText(/^v\d+$/);
 
     await expect(page.locator('#freqBig')).toHaveText('440.00');
@@ -216,5 +217,169 @@ test.describe('音频发生器', () => {
     await expect(page.locator('#playBtn')).toHaveClass(/playing/);
     await page.keyboard.press('Space');
     await expect(page.locator('#playBtn')).not.toHaveClass(/playing/);
+  });
+
+  test('手动切换语言：立即更新已显示文案、刷新保持并可切回', async ({ page }) => {
+    await page.goto(PAGE);
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBeNull();
+
+    // 先切到白噪声，再切换语言：已显示的波形提示与噪声说明应立刻变英文
+    await page.locator('.wave[data-wave="white"]').click();
+    await expect(page.locator('#advisory')).toContainText('噪声信号');
+    await expect(page.locator('#waveHint')).toContainText('白噪声');
+
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Tone Generator · Offline Stereo Test Tool');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+    await expect(page.locator('h1')).toContainText('Tone Generator');
+    await expect(page.locator('#waveHint')).toHaveText('Current: White noise / WHITE');
+    await expect(page.locator('#advisory')).toContainText('Currently a noise signal');
+    await expect(page.locator('#statusText')).toHaveText('Ready · no output');
+    await expect(page.locator('#mute')).toHaveText('Mute');
+    await expect(page.locator('#btnHalf')).toContainText('Halve');
+    await expect(page.locator('#freqMeta')).toContainText('period');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('en');
+
+    // 高频警告在切换语言时立即更新
+    await page.locator('.wave[data-wave="sine"]').click();
+    await page.locator('#freqInput').fill('21000');
+    await expect(page.locator('#advisory')).toContainText('above 20 kHz');
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#advisory')).toContainText('超过 20 kHz');
+    await expect(page.locator('#waveHint')).toContainText('当前：正弦波');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+
+    // 切回英文后刷新，手动选择保持
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#playBtn')).toContainText('Play');
+    await expect(page.locator('#advisory')).toContainText('Lower the left and right channel volumes first');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+
+    // 切回中文后刷新，同样保持
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#playBtn')).toContainText('开始播放');
+    await expect(page.locator('#statusText')).toHaveText('就绪 · 未输出');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('zh');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#playBtn')).toContainText('开始播放');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+  });
+
+  test('深色模式：跟随系统配色切换页面与示波器画布颜色', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(PAGE);
+
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'light dark');
+    await expect(page.locator('#scope')).toBeVisible();
+
+    const readColors = () => page.evaluate(() => {
+      const body = getComputedStyle(document.body);
+      const card = getComputedStyle(document.querySelector('.card'));
+      const scope = getComputedStyle(document.getElementById('scope'));
+      return {
+        bodyBg: body.backgroundColor,
+        bodyColor: body.color,
+        cardBg: card.backgroundColor,
+        scopeBg: scope.backgroundColor,
+      };
+    });
+    const cornerPixel = () => page.evaluate(() => {
+      const c = document.getElementById('scope');
+      if (!c.width || !c.height) return '';
+      const g = c.getContext('2d');
+      const d = g.getImageData(2, 2, 1, 1).data;
+      return [d[0], d[1], d[2]].join(',');
+    });
+
+    const light = await readColors();
+    await expect.poll(cornerPixel).toBe('255,255,255');
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(async () => (await readColors()).bodyBg).not.toBe(light.bodyBg);
+    const dark = await readColors();
+    expect(dark.bodyBg).not.toBe(light.bodyBg);
+    expect(dark.bodyColor).not.toBe(light.bodyColor);
+    expect(dark.cardBg).not.toBe(light.cardBg);
+    expect(dark.scopeBg).not.toBe(light.scopeBg);
+    // 画布颜色取自 CSS 变量，深色模式下应重绘为深色底
+    await expect.poll(cornerPixel).not.toBe('255,255,255');
+
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect.poll(async () => (await readColors()).bodyBg).toBe(light.bodyBg);
+    await expect.poll(cornerPixel).toBe('255,255,255');
+
+    await expectNoHorizontalScroll(page);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('英文界面（浏览器语言 en-US）', () => {
+  test.use({ locale: 'en-US' });
+
+  test('浏览器语言为英文时默认显示英文，360px 不横向溢出', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('Tone Generator · Offline Stereo Test Tool');
+    await expect(page.locator('h1')).toContainText('Tone Generator');
+    await expect(page.locator('.sub')).toContainText('Pure offline single file');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+    await expect(page.locator('#freqInput')).toHaveAttribute('aria-label', 'Exact frequency input');
+    await expect(page.locator('#freqSlider')).toHaveAttribute('aria-label', 'Frequency logarithmic slider');
+    await expect(page.locator('#volL')).toHaveAttribute('aria-label', 'Left channel volume');
+    await expect(page.locator('#scope')).toHaveAttribute('aria-label', 'Real-time waveform oscilloscope');
+    await expect(page.locator('#btnHalf')).toContainText('Halve');
+    await expect(page.locator('#btnDouble')).toContainText('Double');
+    await expect(page.locator('#btnHalf')).toHaveAttribute('title', 'Halve frequency (key ←)');
+    await expect(page.locator('#freqMeta')).toContainText('period 2.27 ms');
+    await expect(page.locator('.wave.active .cn')).toHaveText('Sine');
+    await expect(page.locator('#waveHint')).toHaveText('Current: Sine / SINE');
+    await expect(page.locator('#playBtn')).toContainText('Play');
+    await expect(page.locator('#statusText')).toHaveText('Ready · no output');
+    await expect(page.locator('#devInfo')).toContainText('Waiting for audio engine');
+    await expect(page.locator('#advisory')).toContainText('Lower the left and right channel volumes first (default 30)');
+    await expect(page.locator('#mute')).toHaveText('Mute');
+    await expect(page.locator('#balText')).toHaveText('Centered');
+
+    // 波形切换后的提示与噪声说明
+    await page.locator('.wave[data-wave="square"]').click();
+    await expect(page.locator('#waveHint')).toHaveText('Current: Square / SQUARE');
+    await page.locator('.wave[data-wave="white"]').click();
+    await expect(page.locator('#waveHint')).toHaveText('Current: White noise / WHITE');
+    await expect(page.locator('#advisory')).toContainText('Currently a noise signal');
+    await expect(page.locator('#advisory')).toContainText('full bandwidth');
+
+    // 高频与次低频警告
+    await page.locator('.wave[data-wave="sine"]').click();
+    await page.locator('#freqInput').fill('21000');
+    await expect(page.locator('#freqBig')).toHaveText('21,000.00');
+    await expect(page.locator('#advisory')).toContainText('above 20 kHz');
+    await page.locator('#freqInput').fill('10');
+    await expect(page.locator('#advisory')).toContainText('infrasonic');
+
+    // 360px 宽下英文文案不撑破布局
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expectResponsiveViewport(page);
+    await expectNoHorizontalScroll(page);
+    await expect(page.locator('#langBtn')).toBeVisible();
+    expect(errors).toEqual([]);
   });
 });

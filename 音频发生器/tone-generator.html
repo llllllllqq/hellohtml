@@ -3,152 +3,180 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <title>音频信号发生器 · 离线双声道测试工具</title>
 <style>
-  /* ===== 极简样式：白底黑字，无外部资源 ===== */
+  /* ===== 极简样式：浅色 / 深色两套 CSS 变量，无外部资源 ===== */
   :root{
-    --bg:#ffffff; --panel:#ffffff; --line:#999999; --line-2:#888888;
-    --text:#000000; --muted:#333333; --dim:#666666;
+    color-scheme:light dark;
+    --bg:#ffffff; --panel:#ffffff; --line:#999999; --line-2:#888888; --line-3:#cccccc;
+    --text:#000000; --muted:#333333; --dim:#666666; --label:#444444;
     --accent:#000000; --accent-2:#777777; --danger:#000000;
+    --on-accent:#ffffff; --on-accent-2:#dddddd;
+    --hover:#eeeeee; --pressed:#dddddd; --track-bg:#ffffff; --soft:#f0f0f0;
+    --focus:#000000;
+    --canvas-bg:#ffffff; --canvas-grid:#e0e0e0; --canvas-axis:#bbbbbb;
+    --canvas-text:#666666; --trace-l:#000000; --trace-r:#777777;
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1117; --panel:#161b22; --line:#30363d; --line-2:#484f58; --line-3:#30363d;
+      --text:#e6edf3; --muted:#c9d1d9; --dim:#9198a1; --label:#b1bac4;
+      --accent:#e6edf3; --accent-2:#8b949e; --danger:#ff7b72;
+      --on-accent:#161b22; --on-accent-2:#30363d;
+      --hover:#21262d; --pressed:#30363d; --track-bg:#21262d; --soft:#21262d;
+      --focus:#e6edf3;
+      --canvas-bg:#161b22; --canvas-grid:#30363d; --canvas-axis:#484f58;
+      --canvas-text:#9198a1; --trace-l:#e6edf3; --trace-r:#8b949e;
+    }
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;min-height:100%}
-  body{background:#ffffff;color:#000000;
+  html{scrollbar-color:var(--line-2) var(--panel);scrollbar-width:thin}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:var(--panel)}
+  ::-webkit-scrollbar-thumb{background:var(--line-2);border:2px solid var(--panel)}
+  body{background:var(--bg);color:var(--text);
     font-family:Arial,Helvetica,"PingFang SC","Microsoft YaHei",sans-serif;
-    padding:18px 14px 30px}
+    padding:18px 14px 30px;-webkit-text-size-adjust:100%}
   .app{max-width:1000px;margin:0 auto}
+  button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
   header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .hd-right{display:flex;align-items:center;gap:10px;flex:none}
   h1{font-size:19px;margin:0;font-weight:600}
-  .ver{font-family:var(--mono);font-size:11px;font-weight:400;color:#666666;
-    border:1px solid #999999;padding:1px 6px;margin-left:8px;vertical-align:2px}
-  .sub{color:#333333;font-size:12.5px;margin-top:6px;line-height:1.6}
+  .ver{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--dim);
+    border:1px solid var(--line);padding:1px 6px;margin-left:8px;vertical-align:2px}
+  .sub{color:var(--muted);font-size:12.5px;margin-top:6px;line-height:1.6}
   .badge{display:none}
+  .lang-btn{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:0;
+    padding:6px 11px;font-size:12px;font-family:var(--mono);line-height:1.3;cursor:pointer;white-space:nowrap}
+  .lang-btn:hover{background:var(--hover)}
+  .lang-btn:active{background:var(--pressed)}
 
   main{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .card{background:#ffffff;border:1px solid #999999;border-radius:0;padding:14px 16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:0;padding:14px 16px}
   .card.full{grid-column:1/-1}
-  .card h2{font-size:12px;color:#000000;margin:0 0 13px;font-weight:600;display:flex;align-items:center;gap:9px}
+  .card h2{font-size:12px;color:var(--text);margin:0 0 13px;font-weight:600;display:flex;align-items:center;gap:9px}
   .card h2::before{display:none}
-  .card h2 .hint{color:#666666;font-size:11px;font-weight:400;margin-left:auto}
+  .card h2 .hint{color:var(--dim);font-size:11px;font-weight:400;margin-left:auto}
 
   .freq-display{font-family:var(--mono);font-size:clamp(34px,6vw,52px);font-weight:600;
-    line-height:1;color:#000000;word-break:break-all}
-  .freq-display .unit{font-size:.4em;color:#000000;margin-left:8px;letter-spacing:0}
-  .freq-meta{color:#444444;font-size:12.5px;margin-top:9px;font-family:var(--mono);min-height:18px}
-  .freq-meta b{color:#000000;font-weight:600}
+    line-height:1;color:var(--text);word-break:break-all}
+  .freq-display .unit{font-size:.4em;color:var(--text);margin-left:8px;letter-spacing:0}
+  .freq-meta{color:var(--label);font-size:12.5px;margin-top:9px;font-family:var(--mono);min-height:18px}
+  .freq-meta b{color:var(--text);font-weight:600}
 
   .freq-row{display:flex;gap:9px;align-items:stretch;margin-top:16px;flex-wrap:wrap}
-  .btn{background:#ffffff;border:1px solid #888888;color:#000000;border-radius:0;
+  .btn{background:var(--panel);border:1px solid var(--line-2);color:var(--text);border-radius:0;
     padding:8px 13px;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit;line-height:1.35}
-  .btn:hover{background:#eeeeee}
-  .btn:active{background:#dddddd}
+  .btn:hover{background:var(--hover)}
+  .btn:active{background:var(--pressed)}
   .btn.half{min-width:104px;font-family:var(--mono)}
-  .btn.half .ar{color:#000000;margin-right:5px}
+  .btn.half .ar{color:var(--text);margin-right:5px}
   .btn.half.right .ar{margin:0 0 0 5px}
   .input-wrap{flex:1;min-width:170px;display:flex;align-items:center;gap:8px;
-    background:#ffffff;border:1px solid #888888;padding:0 12px}
-  .input-wrap:focus-within{border-color:#000000;outline:1px solid #000000}
-  .input-wrap input{width:100%;background:transparent;border:0;outline:none;color:#000000;
+    background:var(--panel);border:1px solid var(--line-2);padding:0 12px}
+  .input-wrap:focus-within{border-color:var(--focus);outline:1px solid var(--focus)}
+  .input-wrap input{width:100%;background:transparent;border:0;outline:none;color:var(--text);
     font-family:var(--mono);font-size:16px;padding:9px 0;min-width:0}
-  .input-wrap .lab{font-size:11px;color:#666666;white-space:nowrap}
-  .input-wrap .suf{font-family:var(--mono);font-size:12px;color:#000000}
+  .input-wrap .lab{font-size:11px;color:var(--dim);white-space:nowrap}
+  .input-wrap .suf{font-family:var(--mono);font-size:12px;color:var(--text)}
 
   .slider-block{margin-top:18px}
   input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;
-    outline:none;cursor:pointer;--pct:50%;--c:#000000;
-    background:linear-gradient(90deg,var(--c) var(--pct),#ffffff var(--pct));
-    border:1px solid #888888;border-radius:0}
+    outline:none;cursor:pointer;--pct:50%;--c:var(--accent);
+    background:linear-gradient(90deg,var(--c) var(--pct),var(--track-bg) var(--pct));
+    border:1px solid var(--line-2);border-radius:0}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:18px;
-    background:#000000;border:1px solid #000000;cursor:pointer;border-radius:0}
-  input[type=range]::-moz-range-thumb{width:10px;height:16px;background:#000000;
-    border:1px solid #000000;cursor:pointer;border-radius:0}
-  input[type=range]:focus-visible{outline:2px solid #000000;outline-offset:2px}
+    background:var(--accent);border:1px solid var(--accent);cursor:pointer;border-radius:0}
+  input[type=range]::-moz-range-thumb{width:10px;height:16px;background:var(--accent);
+    border:1px solid var(--accent);cursor:pointer;border-radius:0}
+  input[type=range]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
   .ticks{position:relative;height:17px;margin-top:9px}
   .ticks span{position:absolute;transform:translateX(-50%);font-family:var(--mono);
-    font-size:10.5px;color:#666666;white-space:nowrap;top:0}
+    font-size:10.5px;color:var(--dim);white-space:nowrap;top:0}
   .ticks span:first-child{transform:none}
   .ticks span:last-child{transform:translateX(-100%)}
   .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
-  .presets .pl{font-size:11px;color:#666666;margin-right:3px}
-  .chip{background:#ffffff;border:1px solid #999999;color:#000000;border-radius:0;
+  .presets .pl{font-size:11px;color:var(--dim);margin-right:3px}
+  .chip{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:0;
     padding:5px 10px;font-size:11.5px;cursor:pointer;font-family:var(--mono)}
-  .chip:hover{background:#eeeeee}
+  .chip:hover{background:var(--hover)}
 
   .wave-group{margin-bottom:13px}
   .wave-group:last-child{margin-bottom:0}
-  .group-label{font-size:10.5px;color:#666666;margin-bottom:8px}
+  .group-label{font-size:10.5px;color:var(--dim);margin-bottom:8px}
   .waves{display:flex;flex-wrap:wrap;gap:6px}
   .wave{display:flex;align-items:center;gap:8px;padding:6px 9px;min-width:122px;
-    border:1px solid #999999;background:#ffffff;border-radius:0;cursor:pointer;text-align:left;font-family:inherit}
-  .wave svg{width:38px;height:16px;flex:none;fill:none;stroke:#000000;stroke-width:1.2;
+    border:1px solid var(--line);background:var(--panel);border-radius:0;cursor:pointer;text-align:left;font-family:inherit}
+  .wave svg{width:38px;height:16px;flex:none;fill:none;stroke:var(--text);stroke-width:1.2;
     stroke-linejoin:round;stroke-linecap:round;overflow:visible}
   .wave .txt{display:flex;flex-direction:column;line-height:1.25;min-width:0}
-  .wave .cn{font-size:12.5px;color:#000000;white-space:nowrap}
-  .wave .en{font-size:9px;color:#666666;font-family:var(--mono);white-space:nowrap}
-  .wave:hover{background:#eeeeee}
-  .wave.active{background:#000000;border-color:#000000}
-  .wave.active svg{stroke:#ffffff}
-  .wave.active .cn{color:#ffffff;font-weight:600}
-  .wave.active .en{color:#dddddd}
+  .wave .cn{font-size:12.5px;color:var(--text);white-space:nowrap}
+  .wave .en{font-size:9px;color:var(--dim);font-family:var(--mono);white-space:nowrap}
+  .wave:hover{background:var(--hover)}
+  .wave.active{background:var(--accent);border-color:var(--accent)}
+  .wave.active svg{stroke:var(--on-accent)}
+  .wave.active .cn{color:var(--on-accent);font-weight:600}
+  .wave.active .en{color:var(--on-accent-2)}
 
   .ch{margin-bottom:15px}
   .ch:last-of-type{margin-bottom:11px}
   .ch-head{display:flex;align-items:center;gap:9px;margin-bottom:8px;font-size:12.5px}
   .ch-tag{font-family:var(--mono);font-weight:700;font-size:12px;width:22px;height:22px;
-    display:inline-flex;align-items:center;justify-content:center;border:1px solid #000000;flex:none}
-  .ch-tag.l{background:#000000;color:#ffffff}
-  .ch-tag.r{background:#ffffff;color:#000000}
-  .ch-val{margin-left:auto;font-family:var(--mono);font-size:13px;color:#000000}
-  .ch-db{font-family:var(--mono);font-size:10.5px;color:#666666;width:66px;text-align:right}
-  .ch input[type=range]{--c:#000000}
-  .ch.r input[type=range]{--c:#777777}
-  .ch-tools{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #cccccc;padding-top:12px;margin-top:4px}
+    display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--accent);flex:none}
+  .ch-tag.l{background:var(--accent);color:var(--on-accent)}
+  .ch-tag.r{background:var(--panel);color:var(--text)}
+  .ch-val{margin-left:auto;font-family:var(--mono);font-size:13px;color:var(--text)}
+  .ch-db{font-family:var(--mono);font-size:10.5px;color:var(--dim);width:66px;text-align:right}
+  .ch input[type=range]{--c:var(--accent)}
+  .ch.r input[type=range]{--c:var(--accent-2)}
+  .ch-tools{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line-3);padding-top:12px;margin-top:4px}
   .ch-tools .chip{flex:1;min-width:66px;text-align:center;font-family:inherit;font-size:11.5px}
-  .ch-tools .chip.on{background:#000000;color:#ffffff;border-color:#000000}
-  .linkline{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#333333;margin-top:10px;cursor:pointer;user-select:none}
-  .linkline input{accent-color:#000000;width:14px;height:14px;cursor:pointer}
+  .ch-tools .chip.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .linkline{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:10px;cursor:pointer;user-select:none}
+  .linkline input{accent-color:var(--accent);width:14px;height:14px;cursor:pointer;flex:none}
 
-  .balance{margin-top:13px;border-top:1px solid #cccccc;padding-top:12px}
-  .balance-head{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#666666;margin-bottom:9px}
-  .balance-head b{color:#000000;font-weight:600;font-family:var(--mono);font-size:11.5px}
-  .balance-track{position:relative;height:8px;border:1px solid #888888;background:#f0f0f0}
-  .balance-track i{position:absolute;top:-4px;width:3px;height:14px;background:#000000;transform:translateX(-50%)}
-  .balance-scale{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:#666666;margin-top:7px}
+  .balance{margin-top:13px;border-top:1px solid var(--line-3);padding-top:12px}
+  .balance-head{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--dim);margin-bottom:9px}
+  .balance-head b{color:var(--text);font-weight:600;font-family:var(--mono);font-size:11.5px}
+  .balance-track{position:relative;height:8px;border:1px solid var(--line-2);background:var(--soft)}
+  .balance-track i{position:absolute;top:-4px;width:3px;height:14px;background:var(--accent);transform:translateX(-50%)}
+  .balance-scale{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:7px}
 
-  .scope{width:100%;height:186px;display:block;border:1px solid #999999;background:#ffffff}
+  .scope{width:100%;height:186px;display:block;border:1px solid var(--line);background:var(--canvas-bg)}
   .scope-bar{display:flex;align-items:center;gap:16px;margin-top:11px;flex-wrap:wrap;font-size:11px}
-  .legend{display:flex;gap:14px;color:#333333}
+  .legend{display:flex;gap:14px;color:var(--muted)}
   .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
-  .wininfo{margin-left:auto;font-family:var(--mono);color:#666666;font-size:10.5px}
+  .wininfo{margin-left:auto;font-family:var(--mono);color:var(--dim);font-size:10.5px}
   .meters{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:13px}
-  .meter{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:10.5px;color:#333333}
+  .meter{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:10.5px;color:var(--muted)}
   .meter .k{width:12px;font-weight:700}
-  .meter .bar{height:8px;background:#ffffff;border:1px solid #999999;overflow:hidden;flex:1}
+  .meter .bar{height:8px;background:var(--track-bg);border:1px solid var(--line);overflow:hidden;flex:1}
   .meter .bar i{display:block;height:100%;width:0}
-  .meter .bar i.l{background:#000000}
-  .meter .bar i.r{background:#777777}
-  .meter .v{width:74px;text-align:right;color:#666666}
+  .meter .bar i.l{background:var(--accent)}
+  .meter .bar i.r{background:var(--accent-2)}
+  .meter .v{width:74px;text-align:right;color:var(--dim)}
 
   .transport{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
   .play-btn{font-size:15px;font-weight:600;padding:13px 28px;min-width:160px;
-    border:1px solid #000000;background:#ffffff;color:#000000;cursor:pointer;font-family:inherit}
-  .play-btn:hover{background:#eeeeee}
-  .play-btn:active{background:#dddddd}
-  .play-btn.playing{background:#000000;color:#ffffff;border-color:#000000}
-  .status{display:flex;align-items:center;gap:9px;font-size:12.5px;color:#333333}
-  .dot{width:9px;height:9px;border:1px solid #000000;background:#ffffff;flex:none}
-  .dot.on{background:#000000}
-  .devinfo{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:#666666;text-align:right;line-height:1.7}
+    border:1px solid var(--accent);background:var(--panel);color:var(--text);cursor:pointer;font-family:inherit}
+  .play-btn:hover{background:var(--hover)}
+  .play-btn:active{background:var(--pressed)}
+  .play-btn.playing{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .status{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--muted)}
+  .dot{width:9px;height:9px;border:1px solid var(--accent);background:var(--panel);flex:none}
+  .dot.on{background:var(--accent)}
+  .devinfo{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--dim);text-align:right;line-height:1.7}
   .advisory{margin-top:13px;padding:9px 12px;font-size:12px;line-height:1.65;
-    border:1px solid #999999;background:#ffffff;color:#333333}
-  .advisory.warn{border:2px solid #000000;color:#000000;font-weight:600}
-  .advisory.danger{border:2px solid #000000;color:#000000;font-weight:600}
+    border:1px solid var(--line);background:var(--panel);color:var(--muted)}
+  .advisory.warn{border:2px solid var(--text);color:var(--text);font-weight:600}
+  .advisory.danger{border:2px solid var(--danger);color:var(--danger);font-weight:600}
 
-  footer{margin-top:16px;color:#666666;font-size:11.5px;line-height:1.9;text-align:center}
-  footer kbd{font-family:var(--mono);background:#ffffff;border:1px solid #999999;color:#000000;font-size:10.5px;padding:1px 5px}
+  footer{margin-top:16px;color:var(--dim);font-size:11.5px;line-height:1.9;text-align:center}
+  footer kbd{font-family:var(--mono);background:var(--panel);border:1px solid var(--line);color:var(--text);font-size:10.5px;padding:1px 5px}
 
   @media (max-width:780px){
     main{grid-template-columns:1fr}
@@ -166,79 +194,82 @@
 
   <header>
     <div>
-      <h1>音频信号发生器 <span class="ver">v21</span></h1>
-      <div class="sub">纯离线单文件 · 双声道独立输出 · 用于扬声器、耳机与声卡测试<br>频率 1 Hz – 22 000 Hz，支持对数滑杆、精确输入与倍频切换</div>
+      <h1><span data-i18n="h1">音频信号发生器</span> <span class="ver">v22</span></h1>
+      <div class="sub"><span data-i18n="sub1">纯离线单文件 · 双声道独立输出 · 用于扬声器、耳机与声卡测试</span><br><span data-i18n="sub2">频率 1 Hz – 22 000 Hz，支持对数滑杆、精确输入与倍频切换</span></div>
     </div>
-    <div class="badge"><i></i> 100% OFFLINE · WEB AUDIO</div>
+    <div class="hd-right">
+      <div class="badge"><i></i> 100% OFFLINE · WEB AUDIO</div>
+      <button class="lang-btn" id="langBtn" type="button" aria-label="切换到英文">EN</button>
+    </div>
   </header>
 
   <main>
     <!-- ============ 频率 ============ -->
     <section class="card full">
-      <h2>频率 FREQUENCY <span class="hint">对数滑杆 / 精确输入 / 减半与翻倍</span></h2>
+      <h2><span data-i18n="freqTitle">频率 FREQUENCY</span> <span class="hint" data-i18n="freqHint">对数滑杆 / 精确输入 / 减半与翻倍</span></h2>
       <div class="freq-display"><span id="freqBig">440.00</span><span class="unit">Hz</span></div>
       <div class="freq-meta" id="freqMeta"></div>
 
       <div class="freq-row">
-        <button class="btn half" id="btnHalf" title="频率减半（键盘 ←）"><span class="ar">&#9664;</span> 减半 &times;&frac12;</button>
+        <button class="btn half" id="btnHalf" type="button" title="频率减半（键盘 ←）" data-i18n-title="btnHalfTitle"><span class="ar">&#9664;</span> <span data-i18n="btnHalf">减半 ×½</span></button>
         <div class="input-wrap">
-          <span class="lab">精确输入</span>
-          <input type="number" id="freqInput" min="1" max="22000" step="any" value="440" inputmode="decimal" aria-label="精确频率输入">
+          <span class="lab" data-i18n="exactInput">精确输入</span>
+          <input type="number" id="freqInput" min="1" max="22000" step="any" value="440" inputmode="decimal" aria-label="精确频率输入" data-i18n-aria="freqInputAria">
           <span class="suf">Hz</span>
         </div>
-        <button class="btn half right" id="btnDouble" title="频率翻倍（键盘 →）">翻倍 &times;2 <span class="ar">&#9654;</span></button>
+        <button class="btn half right" id="btnDouble" type="button" title="频率翻倍（键盘 →）" data-i18n-title="btnDoubleTitle"><span data-i18n="btnDouble">翻倍 ×2</span> <span class="ar">&#9654;</span></button>
       </div>
 
       <div class="slider-block">
-        <input type="range" id="freqSlider" min="0" max="1000" step="1" value="609" aria-label="频率对数滑杆">
+        <input type="range" id="freqSlider" min="0" max="1000" step="1" value="609" aria-label="频率对数滑杆" data-i18n-aria="freqSliderAria">
         <div class="ticks" id="ticks"></div>
-        <div class="presets" id="presets"><span class="pl">快捷预设</span></div>
+        <div class="presets" id="presets"><span class="pl" data-i18n="presetsLabel">快捷预设</span></div>
       </div>
     </section>
 
     <!-- ============ 波形 ============ -->
     <section class="card">
-      <h2>波形 WAVEFORM <span class="hint" id="waveHint"></span></h2>
+      <h2><span data-i18n="waveTitle">波形 WAVEFORM</span> <span class="hint" id="waveHint"></span></h2>
       <div id="waveGroups"></div>
     </section>
 
     <!-- ============ 声道音量 ============ -->
     <section class="card">
-      <h2>声道音量 CHANNEL LEVEL <span class="hint">0 – 100，独立可调</span></h2>
+      <h2><span data-i18n="channelTitle">声道音量 CHANNEL LEVEL</span> <span class="hint" data-i18n="channelHint">0 – 100，独立可调</span></h2>
 
       <div class="ch">
-        <div class="ch-head"><span class="ch-tag l">L</span><span>左声道</span>
+        <div class="ch-head"><span class="ch-tag l">L</span><span data-i18n="leftChannel">左声道</span>
           <span class="ch-val" id="valL">30</span><span class="ch-db" id="dbL">-10.5 dB</span></div>
-        <input type="range" id="volL" min="0" max="100" step="1" value="30" aria-label="左声道音量">
+        <input type="range" id="volL" min="0" max="100" step="1" value="30" aria-label="左声道音量" data-i18n-aria="volLAria">
       </div>
       <div class="ch r">
-        <div class="ch-head"><span class="ch-tag r">R</span><span>右声道</span>
+        <div class="ch-head"><span class="ch-tag r">R</span><span data-i18n="rightChannel">右声道</span>
           <span class="ch-val" id="valR">30</span><span class="ch-db" id="dbR">-10.5 dB</span></div>
-        <input type="range" id="volR" min="0" max="100" step="1" value="30" aria-label="右声道音量">
+        <input type="range" id="volR" min="0" max="100" step="1" value="30" aria-label="右声道音量" data-i18n-aria="volRAria">
       </div>
 
       <div class="ch-tools">
-        <button class="chip" id="onlyL">仅左声道</button>
-        <button class="chip" id="onlyR">仅右声道</button>
-        <button class="chip" id="both">双声道</button>
-        <button class="chip" id="mute">静音</button>
+        <button class="chip" id="onlyL" type="button" data-i18n="onlyL">仅左声道</button>
+        <button class="chip" id="onlyR" type="button" data-i18n="onlyR">仅右声道</button>
+        <button class="chip" id="both" type="button" data-i18n="both">双声道</button>
+        <button class="chip" id="mute" type="button">静音</button>
       </div>
-      <label class="linkline"><input type="checkbox" id="link"> 联动左右声道（调整其中一个，另一个同步）</label>
+      <label class="linkline"><input type="checkbox" id="link"> <span data-i18n="linkLabel">联动左右声道（调整其中一个，另一个同步）</span></label>
 
       <div class="balance">
-        <div class="balance-head"><span>声道平衡 BALANCE</span><b id="balText">居中</b></div>
+        <div class="balance-head"><span data-i18n="balanceTitle">声道平衡 BALANCE</span><b id="balText">居中</b></div>
         <div class="balance-track"><i id="balMark" style="left:50%"></i></div>
-        <div class="balance-scale"><span>仅左 L</span><span>居中</span><span>R 仅右</span></div>
+        <div class="balance-scale"><span data-i18n="balanceLeft">仅左 L</span><span data-i18n="balanceCenter">居中</span><span data-i18n="balanceRight">R 仅右</span></div>
       </div>
     </section>
 
     <!-- ============ 示波器 ============ -->
     <section class="card full">
-      <h2>实时波形与电平 OSCILLOSCOPE <span class="hint">真实输出信号 · 双通道</span></h2>
-      <canvas class="scope" id="scope"></canvas>
+      <h2><span data-i18n="scopeTitle">实时波形与电平 OSCILLOSCOPE</span> <span class="hint" data-i18n="scopeHint">真实输出信号 · 双通道</span></h2>
+      <canvas class="scope" id="scope" aria-label="实时波形示波器" data-i18n-aria="scopeAria"></canvas>
       <div class="scope-bar">
-        <div class="legend"><span><i style="background:var(--accent)"></i>L 左声道</span>
-          <span><i style="background:var(--accent-2)"></i>R 右声道</span></div>
+        <div class="legend"><span><i style="background:var(--accent)"></i><span data-i18n="legendL">L 左声道</span></span>
+          <span><i style="background:var(--accent-2)"></i><span data-i18n="legendR">R 右声道</span></span></div>
         <span class="wininfo" id="winInfo"></span>
       </div>
       <div class="meters">
@@ -251,9 +282,9 @@
 
     <!-- ============ 播放 ============ -->
     <section class="card full">
-      <h2>输出控制 TRANSPORT</h2>
+      <h2><span data-i18n="transportTitle">输出控制 TRANSPORT</span></h2>
       <div class="transport">
-        <button class="play-btn" id="playBtn">&#9654; 开始播放</button>
+        <button class="play-btn" id="playBtn" type="button">&#9654; 开始播放</button>
         <div class="status"><span class="dot" id="dot"></span><span id="statusText">就绪 · 未输出</span></div>
         <div class="devinfo" id="devInfo">采样率 — · Nyquist —<br>等待音频引擎启动</div>
       </div>
@@ -262,15 +293,148 @@
   </main>
 
   <footer>
-    快捷键：<kbd>空格</kbd> 播放 / 停止 &nbsp;·&nbsp; <kbd>←</kbd> 减半 &nbsp;·&nbsp; <kbd>→</kbd> 翻倍 &nbsp;·&nbsp; <kbd>↑</kbd><kbd>↓</kbd> 微调 ±2%
-    （焦点在输入框或滑杆内时快捷键不生效，避免干扰输入）<br>
-    声音将持续输出，直到点击「停止播放」。建议先把音量调低再开始，高频段请保护听力与高音单元。
+    <span data-i18n="footKeys">快捷键：</span><kbd data-i18n="keySpace">空格</kbd> <span data-i18n="footPlay">播放 / 停止</span>
+    &nbsp;·&nbsp; <kbd>←</kbd> <span data-i18n="footHalf">减半</span>
+    &nbsp;·&nbsp; <kbd>→</kbd> <span data-i18n="footDouble">翻倍</span>
+    &nbsp;·&nbsp; <kbd>↑</kbd><kbd>↓</kbd> <span data-i18n="footFine">微调 ±2%</span>
+    <span data-i18n="footFocus">（焦点在输入框或滑杆内时快捷键不生效，避免干扰输入）</span><br>
+    <span data-i18n="footNote">声音将持续输出，直到点击「停止播放」。建议先把音量调低再开始，高频段请保护听力与高音单元。</span>
   </footer>
 </div>
 
 <script>
 (function(){
   'use strict';
+
+  /* ============================================================
+     语言：简体中文（zh）/ 英文（en）
+     - 默认按浏览器语言：navigator.languages/language 以 zh 开头 → 中文，其他或取不到 → 英文
+     - 页头 #langBtn 手动切换，localStorage 键 hellohtml-lang 记忆（读写包 try/catch）
+     ============================================================ */
+  const LANG_KEY = 'hellohtml-lang';
+  const I18N = {
+    zh: {
+      docTitle: '音频信号发生器 · 离线双声道测试工具',
+      langBtn: 'EN', langBtnAria: '切换到英文',
+      h1: '音频信号发生器',
+      sub1: '纯离线单文件 · 双声道独立输出 · 用于扬声器、耳机与声卡测试',
+      sub2: '频率 1 Hz – 22 000 Hz，支持对数滑杆、精确输入与倍频切换',
+      freqTitle: '频率 FREQUENCY',
+      freqHint: '对数滑杆 / 精确输入 / 减半与翻倍',
+      btnHalf: '减半 ×½', btnHalfTitle: '频率减半（键盘 ←）',
+      btnDouble: '翻倍 ×2', btnDoubleTitle: '频率翻倍（键盘 →）',
+      exactInput: '精确输入',
+      freqInputAria: '精确频率输入',
+      freqSliderAria: '频率对数滑杆',
+      presetsLabel: '快捷预设',
+      waveTitle: '波形 WAVEFORM',
+      waveGroupPeriodic: '周期波形',
+      waveGroupNoise: '噪声信号（全带宽，频率设置不影响输出）',
+      waveAriaPrefix: '选择波形：', waveHintPrefix: '当前：',
+      channelTitle: '声道音量 CHANNEL LEVEL',
+      channelHint: '0 – 100，独立可调',
+      leftChannel: '左声道', rightChannel: '右声道',
+      volLAria: '左声道音量', volRAria: '右声道音量',
+      onlyL: '仅左声道', onlyR: '仅右声道', both: '双声道',
+      mute: '静音', unmute: '取消静音',
+      linkLabel: '联动左右声道（调整其中一个，另一个同步）',
+      balanceTitle: '声道平衡 BALANCE',
+      balanceLeft: '仅左 L', balanceCenter: '居中', balanceRight: 'R 仅右',
+      balNoOutput: '无输出', balCenter: '居中', balLeft: '偏左 ', balRight: '偏右 ',
+      scopeTitle: '实时波形与电平 OSCILLOSCOPE',
+      scopeHint: '真实输出信号 · 双通道',
+      scopeAria: '实时波形示波器',
+      legendL: 'L 左声道', legendR: 'R 右声道',
+      scopeWait: '等待信号输出 · 点击下方「开始播放」',
+      winPrefix: '窗口 ', winNoise: ' · 全带宽噪声', winCycles: ' 周期',
+      transportTitle: '输出控制 TRANSPORT',
+      play: '开始播放', stop: '停止播放',
+      statusReady: '就绪 · 未输出', statusPlaying: '运行中 · 持续输出',
+      devInit: '采样率 — · Nyquist —', devWaiting: '等待音频引擎启动',
+      devRate: '采样率 ', devOutput: '输出 ', devChannels: ' 声道 · 引擎 ',
+      period: '周期 ',
+      advNoise: '当前为噪声信号：输出为全带宽，频率设置与波形缩略图中的周期性不适用，可用于测试声道平衡、底噪与频率响应。',
+      advNyqA: '当前频率 ', advNyqB: ' Hz 已超过设备 Nyquist 频率 ', advNyqC: ' Hz，实际输出会产生混叠失真，无法真实反映该频率。',
+      advHigh: '当前频率超过 20 kHz，已超出多数成年人听觉范围。请降低音量，长时间大音量高频可能损伤听力或高音单元。',
+      advLow: '当前为次低频（< 20 Hz），多数扬声器与耳机无法有效重放，可能只听到失真或完全无声，属于正常现象。',
+      advReady: '已就绪。建议先把左右声道音量调低（默认 30），再点击「开始播放」；声音将持续输出，直到点击「停止播放」。',
+      advPlaying: '正在持续输出。可随时拖动滑杆、输入频率或切换波形，音频不会中断。若要单独测试某一声道，使用上方「仅左 / 仅右」快捷按钮。',
+      footKeys: '快捷键：', keySpace: '空格', footPlay: '播放 / 停止',
+      footHalf: '减半', footDouble: '翻倍', footFine: '微调 ±2%',
+      footFocus: '（焦点在输入框或滑杆内时快捷键不生效，避免干扰输入）',
+      footNote: '声音将持续输出，直到点击「停止播放」。建议先把音量调低再开始，高频段请保护听力与高音单元。'
+    },
+    en: {
+      docTitle: 'Tone Generator · Offline Stereo Test Tool',
+      langBtn: '中文', langBtnAria: 'Switch to Chinese',
+      h1: 'Tone Generator',
+      sub1: 'Pure offline single file · Independent stereo output · For testing speakers, headphones and sound cards',
+      sub2: 'Frequency 1 Hz – 22 000 Hz, with a logarithmic slider, precise input and octave buttons',
+      freqTitle: 'FREQUENCY',
+      freqHint: 'Log slider / precise input / halve & double',
+      btnHalf: 'Halve ×½', btnHalfTitle: 'Halve frequency (key ←)',
+      btnDouble: 'Double ×2', btnDoubleTitle: 'Double frequency (key →)',
+      exactInput: 'Exact input',
+      freqInputAria: 'Exact frequency input',
+      freqSliderAria: 'Frequency logarithmic slider',
+      presetsLabel: 'Presets',
+      waveTitle: 'WAVEFORM',
+      waveGroupPeriodic: 'Periodic waveforms',
+      waveGroupNoise: 'Noise (full bandwidth; the frequency setting does not affect output)',
+      waveAriaPrefix: 'Select waveform: ', waveHintPrefix: 'Current: ',
+      channelTitle: 'CHANNEL LEVEL',
+      channelHint: '0 – 100, adjustable per channel',
+      leftChannel: 'Left channel', rightChannel: 'Right channel',
+      volLAria: 'Left channel volume', volRAria: 'Right channel volume',
+      onlyL: 'Left only', onlyR: 'Right only', both: 'Stereo',
+      mute: 'Mute', unmute: 'Unmute',
+      linkLabel: 'Link left and right channels (adjusting one syncs the other)',
+      balanceTitle: 'BALANCE',
+      balanceLeft: 'L only', balanceCenter: 'Center', balanceRight: 'R only',
+      balNoOutput: 'No output', balCenter: 'Centered', balLeft: 'Left ', balRight: 'Right ',
+      scopeTitle: 'OSCILLOSCOPE',
+      scopeHint: 'Actual output signal · stereo',
+      scopeAria: 'Real-time waveform oscilloscope',
+      legendL: 'L Left', legendR: 'R Right',
+      scopeWait: 'Waiting for output · click "Play" below',
+      winPrefix: 'Window ', winNoise: ' · full-band noise', winCycles: ' cycles',
+      transportTitle: 'TRANSPORT',
+      play: 'Play', stop: 'Stop',
+      statusReady: 'Ready · no output', statusPlaying: 'Playing · continuous output',
+      devInit: 'Sample rate — · Nyquist —', devWaiting: 'Waiting for audio engine',
+      devRate: 'Sample rate ', devOutput: 'Output ', devChannels: ' channels · Engine ',
+      period: 'period ',
+      advNoise: 'Currently a noise signal: the output is full bandwidth, so the frequency setting and the periodicity shown in the waveform thumbnails do not apply. Useful for testing channel balance, noise floor and frequency response.',
+      advNyqA: 'The current frequency ', advNyqB: ' Hz is above the device Nyquist frequency ', advNyqC: ' Hz; the actual output will alias and will not faithfully reproduce that frequency.',
+      advHigh: 'The current frequency is above 20 kHz, beyond the hearing range of most adults. Lower the volume; prolonged loud high-frequency output can damage your hearing or tweeters.',
+      advLow: 'The current frequency is infrasonic (< 20 Hz). Most speakers and headphones cannot reproduce it well; you may hear only distortion or nothing at all, which is normal.',
+      advReady: 'Ready. Lower the left and right channel volumes first (default 30), then click "Play"; the sound keeps playing until you click "Stop".',
+      advPlaying: 'Playing continuously. You can drag the slider, type a frequency or switch waveforms at any time without interrupting the audio. To test one channel in isolation, use the "Left only / Right only" buttons above.',
+      footKeys: 'Shortcuts: ', keySpace: 'Space', footPlay: 'Play / Stop',
+      footHalf: 'Halve', footDouble: 'Double', footFine: 'Fine-tune ±2%',
+      footFocus: '(shortcuts are ignored while an input or slider is focused so typing is not disturbed)',
+      footNote: 'Sound keeps playing until you click "Stop". Lower the volume before starting, and protect your hearing and tweeters at high frequencies.'
+    }
+  };
+
+  function readStoredLang(){
+    try {
+      const v = localStorage.getItem(LANG_KEY);
+      if (v === 'zh' || v === 'en') return v;
+    } catch(e){}
+    return null;
+  }
+
+  function detectLang(){
+    try {
+      const first = String((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
+      return first.indexOf('zh') === 0 ? 'zh' : 'en';
+    } catch(e){
+      return 'en';
+    }
+  }
+
+  let lang = readStoredLang() || detectLang();
 
   /* ============================================================
      常量与状态
@@ -291,24 +455,27 @@
 
   // 波形定义：内置 4 种用 OscillatorNode.type，其余用自定义 PeriodicWave
   const WAVE_DEFS = [
-    { group:'周期波形', items:[
-      { k:'sine',      cn:'正弦波',        en:'SINE' },
-      { k:'triangle',  cn:'斜波 / 三角波', en:'TRIANGLE' },
-      { k:'sawtooth',  cn:'锯齿波 上升',   en:'SAW UP' },
-      { k:'sawdown',   cn:'锯齿波 下降',   en:'SAW DOWN' },
-      { k:'square',    cn:'方波',          en:'SQUARE' },
-      { k:'pulse25',   cn:'脉冲波 25%',    en:'PULSE 25' },
-      { k:'pulse10',   cn:'脉冲波 10%',    en:'PULSE 10' },
-      { k:'halfrect',  cn:'半波整流',      en:'HALF RECT' },
-      { k:'fullrect',  cn:'全波整流',      en:'FULL RECT' },
-      { k:'organ',     cn:'谐波叠加',      en:'HARMONIC' }
+    { groupKey:'waveGroupPeriodic', items:[
+      { k:'sine',     zh:'正弦波',        en:'Sine',                code:'SINE' },
+      { k:'triangle', zh:'斜波 / 三角波', en:'Slope / triangle',    code:'TRIANGLE' },
+      { k:'sawtooth', zh:'锯齿波 上升',   en:'Sawtooth up',         code:'SAW UP' },
+      { k:'sawdown',  zh:'锯齿波 下降',   en:'Sawtooth down',       code:'SAW DOWN' },
+      { k:'square',   zh:'方波',          en:'Square',              code:'SQUARE' },
+      { k:'pulse25',  zh:'脉冲波 25%',    en:'Pulse 25%',           code:'PULSE 25' },
+      { k:'pulse10',  zh:'脉冲波 10%',    en:'Pulse 10%',           code:'PULSE 10' },
+      { k:'halfrect', zh:'半波整流',      en:'Half-wave rectified', code:'HALF RECT' },
+      { k:'fullrect', zh:'全波整流',      en:'Full-wave rectified', code:'FULL RECT' },
+      { k:'organ',    zh:'谐波叠加',      en:'Harmonic stack',      code:'HARMONIC' }
     ]},
-    { group:'噪声信号（全带宽，频率设置不影响输出）', items:[
-      { k:'white', cn:'白噪声',   en:'WHITE' },
-      { k:'pink',  cn:'粉红噪声', en:'PINK' },
-      { k:'brown', cn:'布朗噪声', en:'BROWN' }
+    { groupKey:'waveGroupNoise', items:[
+      { k:'white', zh:'白噪声',   en:'White noise', code:'WHITE' },
+      { k:'pink',  zh:'粉红噪声', en:'Pink noise',   code:'PINK' },
+      { k:'brown', zh:'布朗噪声', en:'Brown noise',  code:'BROWN' }
     ]}
   ];
+  const WAVE_BY_KEY = {};
+  WAVE_DEFS.forEach(function(g){ g.items.forEach(function(it){ WAVE_BY_KEY[it.k] = it; }); });
+  const waveName = it => (lang === 'zh' ? it.zh : it.en);
 
   const PRESETS = [1, 20, 100, 440, 1000, 5000, 10000, 15000, 20000, 22000];
   const BUILTIN = { sine:true, square:true, sawtooth:true, triangle:true };
@@ -329,7 +496,8 @@
     barL:$('barL'), barR:$('barR'), rmsL:$('rmsL'), rmsR:$('rmsR'),
     playBtn:$('playBtn'), dot:$('dot'), statusText:$('statusText'),
     devInfo:$('devInfo'), advisory:$('advisory'),
-    btnHalf:$('btnHalf'), btnDouble:$('btnDouble')
+    btnHalf:$('btnHalf'), btnDouble:$('btnDouble'),
+    langBtn:$('langBtn')
   };
 
   /* ============================================================
@@ -356,10 +524,11 @@
   }
 
   function syncFreqUI(from){
+    const L = I18N[lang];
     const f = state.freq;
     el.freqBig.textContent = fmtFreq(f);
     const khz = (f / 1000).toFixed(f < 1000 ? 3 : 2);
-    el.freqMeta.innerHTML = '≈ <b>' + noteInfo(f) + '</b> &nbsp;·&nbsp; ' + khz + ' kHz &nbsp;·&nbsp; 周期 ' +
+    el.freqMeta.innerHTML = '≈ <b>' + noteInfo(f) + '</b> &nbsp;·&nbsp; ' + khz + ' kHz &nbsp;·&nbsp; ' + L.period +
       (f >= 1000 ? (1e6 / f).toFixed(2) + ' µs' : (1000 / f).toFixed(2) + ' ms');
 
     const sv = freqToSlider(f);
@@ -424,11 +593,15 @@
   }
 
   function updateDevInfo(){
-    if (!ctx) return;
+    const L = I18N[lang];
+    if (!ctx){
+      el.devInfo.innerHTML = L.devInit + '<br>' + L.devWaiting;
+      return;
+    }
     const sr = ctx.sampleRate;
-    el.devInfo.innerHTML = '采样率 ' + sr.toLocaleString('en-US') + ' Hz · Nyquist ' +
-      (sr / 2).toLocaleString('en-US') + ' Hz<br>输出 ' +
-      ctx.destination.channelCount + ' 声道 · 引擎 ' + ctx.state;
+    el.devInfo.innerHTML = L.devRate + sr.toLocaleString('en-US') + ' Hz · Nyquist ' +
+      (sr / 2).toLocaleString('en-US') + ' Hz<br>' + L.devOutput +
+      ctx.destination.channelCount + L.devChannels + ctx.state;
   }
 
   /* ---- 自定义周期波形（傅里叶级数系数） ---- */
@@ -544,6 +717,7 @@
   }
 
   function syncVolUI(){
+    const L = I18N[lang];
     el.volL.value = String(state.volL);
     el.volR.value = String(state.volR);
     setSliderFill(el.volL, state.volL);
@@ -553,17 +727,17 @@
     el.dbL.textContent = state.volL === 0 ? '-∞ dB' : (20 * Math.log10(state.volL / 100)).toFixed(1) + ' dB';
     el.dbR.textContent = state.volR === 0 ? '-∞ dB' : (20 * Math.log10(state.volR / 100)).toFixed(1) + ' dB';
     el.mute.classList.toggle('on', state.muted);
-    el.mute.textContent = state.muted ? '取消静音' : '静音';
+    el.mute.textContent = state.muted ? L.unmute : L.mute;
     el.link.checked = state.link;
 
     // 声道平衡：b = (R - L) / (R + L)，-1 仅左、0 居中、+1 仅右
     const l = state.muted ? 0 : state.volL, r = state.muted ? 0 : state.volR;
     const sum = l + r;
-    let pos = 50, txt = '无输出';
+    let pos = 50, txt = L.balNoOutput;
     if (sum > 0){
       const b = (r - l) / sum;
       pos = 50 + b * 50;
-      txt = Math.abs(b) < 0.005 ? '居中' : (b < 0 ? '偏左 ' : '偏右 ') + Math.round(Math.abs(b) * 100) + '%';
+      txt = Math.abs(b) < 0.005 ? L.balCenter : (b < 0 ? L.balLeft : L.balRight) + Math.round(Math.abs(b) * 100) + '%';
     }
     el.balMark.style.left = pos + '%';
     el.balText.textContent = txt;
@@ -619,10 +793,11 @@
   function togglePlay(){ state.playing ? stop() : play(); }
 
   function syncTransport(){
+    const L = I18N[lang];
     el.playBtn.classList.toggle('playing', state.playing);
-    el.playBtn.innerHTML = state.playing ? '&#9632; 停止播放' : '&#9654; 开始播放';
+    el.playBtn.innerHTML = state.playing ? '&#9632; ' + L.stop : '&#9654; ' + L.play;
     el.dot.classList.toggle('on', state.playing);
-    el.statusText.textContent = state.playing ? '运行中 · 持续输出' : '就绪 · 未输出';
+    el.statusText.textContent = state.playing ? L.statusPlaying : L.statusReady;
   }
 
   /* ---- 波形切换（播放中平滑切换，不中断输出） ---- */
@@ -695,12 +870,13 @@
   }
 
   function buildWaveUI(){
+    const L = I18N[lang];
     WAVE_DEFS.forEach(function(group){
       const box = document.createElement('div');
       box.className = 'wave-group';
       const label = document.createElement('div');
       label.className = 'group-label';
-      label.textContent = group.group;
+      label.textContent = L[group.groupKey] || '';
       box.appendChild(label);
       const row = document.createElement('div');
       row.className = 'waves';
@@ -709,8 +885,9 @@
         b.className = 'wave';
         b.dataset.wave = it.k;
         b.type = 'button';
+        b.setAttribute('aria-label', L.waveAriaPrefix + waveName(it));
         b.innerHTML = waveIcon(it.k) +
-          '<span class="txt"><span class="cn">' + it.cn + '</span><span class="en">' + it.en + '</span></span>';
+          '<span class="txt"><span class="cn">' + waveName(it) + '</span><span class="en">' + it.code + '</span></span>';
         b.addEventListener('click', function(){ setWaveform(it.k); });
         row.appendChild(b);
       });
@@ -719,15 +896,31 @@
     });
   }
 
+  // 语言切换时原地更新已创建的波形卡片文案与无障碍标签
+  function syncWaveLabels(){
+    const L = I18N[lang];
+    document.querySelectorAll('.wave').forEach(function(b){
+      const it = WAVE_BY_KEY[b.dataset.wave];
+      if (!it) return;
+      const name = waveName(it);
+      const cnEl = b.querySelector('.cn');
+      if (cnEl) cnEl.textContent = name;
+      b.setAttribute('aria-label', L.waveAriaPrefix + name);
+    });
+    document.querySelectorAll('.wave-group').forEach(function(box, i){
+      const group = WAVE_DEFS[i];
+      const label = box.querySelector('.group-label');
+      if (group && label) label.textContent = L[group.groupKey] || '';
+    });
+  }
+
   function syncWaveUI(){
+    const L = I18N[lang];
     document.querySelectorAll('.wave').forEach(function(b){
       b.classList.toggle('active', b.dataset.wave === state.wave);
     });
-    let cn = '', en = '';
-    WAVE_DEFS.forEach(function(g){ g.items.forEach(function(it){
-      if (it.k === state.wave){ cn = it.cn; en = it.en; }
-    });});
-    el.waveHint.textContent = '当前：' + cn + ' / ' + en;
+    const it = WAVE_BY_KEY[state.wave];
+    el.waveHint.textContent = L.waveHintPrefix + (it ? waveName(it) : '') + ' / ' + (it ? it.code : '');
   }
 
   function buildTicks(){
@@ -755,24 +948,25 @@
   }
 
   function updateAdvisory(){
+    const L = I18N[lang];
     const sr = ctx ? ctx.sampleRate : 48000;
     const f = state.freq;
     let msg, cls = '';
     if (isNoise(state.wave)){
-      msg = '当前为噪声信号：输出为全带宽，频率设置与波形缩略图中的周期性不适用，可用于测试声道平衡、底噪与频率响应。';
+      msg = L.advNoise;
     } else if (f > sr / 2){
       cls = 'danger';
-      msg = '当前频率 ' + fmtFreq(f) + ' Hz 已超过设备 Nyquist 频率 ' + (sr/2) + ' Hz，实际输出会产生混叠失真，无法真实反映该频率。';
+      msg = L.advNyqA + fmtFreq(f) + L.advNyqB + (sr / 2) + L.advNyqC;
     } else if (f > 20000){
       cls = 'warn';
-      msg = '当前频率超过 20 kHz，已超出多数成年人听觉范围。请降低音量，长时间大音量高频可能损伤听力或高音单元。';
+      msg = L.advHigh;
     } else if (f < 20){
       cls = 'warn';
-      msg = '当前为次低频（< 20 Hz），多数扬声器与耳机无法有效重放，可能只听到失真或完全无声，属于正常现象。';
+      msg = L.advLow;
     } else if (!state.playing){
-      msg = '已就绪。建议先把左右声道音量调低（默认 30），再点击「开始播放」；声音将持续输出，直到点击「停止播放」。';
+      msg = L.advReady;
     } else {
-      msg = '正在持续输出。可随时拖动滑杆、输入频率或切换波形，音频不会中断。若要单独测试某一声道，使用上方「仅左 / 仅右」快捷按钮。';
+      msg = L.advPlaying;
     }
     el.advisory.className = 'advisory' + (cls ? ' ' + cls : '');
     el.advisory.textContent = msg;
@@ -801,26 +995,55 @@
     g.stroke();
   }
 
+  /* ---- 画布颜色：从 CSS 变量读取，深色模式切换时重新读取 ---- */
+  const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  let themeColors = null, themeDark = null;
+  function readThemeColors(){
+    const cs = getComputedStyle(document.documentElement);
+    const pick = function(name, fallback){
+      const v = cs.getPropertyValue(name).trim();
+      return v || fallback;
+    };
+    themeColors = {
+      canvasBg: pick('--canvas-bg', '#ffffff'),
+      grid: pick('--canvas-grid', '#e0e0e0'),
+      axis: pick('--canvas-axis', '#bbbbbb'),
+      text: pick('--canvas-text', '#666666'),
+      l: pick('--trace-l', '#000000'),
+      r: pick('--trace-r', '#777777')
+    };
+    themeDark = darkQuery ? darkQuery.matches : null;
+  }
+  if (darkQuery){
+    const onThemeChange = function(){ readThemeColors(); };
+    if (darkQuery.addEventListener) darkQuery.addEventListener('change', onThemeChange);
+    else if (darkQuery.addListener) darkQuery.addListener(onThemeChange);
+  }
+
   function render(){
     requestAnimationFrame(render);
     const c = el.scope, g = c.getContext('2d');
     const W = c.clientWidth, H = c.clientHeight;
     if (W === 0 || H === 0) return;
+    // 系统配色变化时即使没收到 change 事件，也在下一帧刷新画布颜色
+    if (!themeColors || (darkQuery && darkQuery.matches !== themeDark)) readThemeColors();
+    const tc = themeColors;
+    const L = I18N[lang];
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
     if (c.width !== pw || c.height !== ph){ c.width = pw; c.height = ph; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    g.fillStyle = '#ffffff';
+    g.fillStyle = tc.canvasBg;
     g.fillRect(0, 0, W, H);
 
     // 网格
-    g.strokeStyle = '#e0e0e0'; g.lineWidth = 1;
+    g.strokeStyle = tc.grid; g.lineWidth = 1;
     g.beginPath();
     for (let i = 1; i < 8; i++){ const x = Math.round(W * i / 8) + .5; g.moveTo(x, 0); g.lineTo(x, H); }
     for (let i = 1; i < 4; i++){ const y = Math.round(H * i / 4) + .5; g.moveTo(0, y); g.lineTo(W, y); }
     g.stroke();
-    g.strokeStyle = '#bbbbbb';
+    g.strokeStyle = tc.axis;
     g.beginPath(); g.moveTo(0, H / 2 + .5); g.lineTo(W, H / 2 + .5); g.stroke();
 
     if (analyserL){
@@ -837,22 +1060,22 @@
     const sr = ctx ? ctx.sampleRate : 48000;
     if (isNoise(state.wave)){
       n = Math.min(1200, bufL.length);
-      el.winInfo.textContent = '窗口 ' + (n / sr * 1000).toFixed(1) + ' ms · 全带宽噪声';
+      el.winInfo.textContent = L.winPrefix + (n / sr * 1000).toFixed(1) + ' ms' + L.winNoise;
     } else {
       n = Math.round(sr * 4 / Math.max(state.freq, 1));
       n = Math.max(16, Math.min(n, bufL.length));
-      el.winInfo.textContent = '窗口 ' + (n / sr * 1000).toFixed(1) + ' ms · ' +
-        (n / sr * state.freq).toFixed(1) + ' 周期';
+      el.winInfo.textContent = L.winPrefix + (n / sr * 1000).toFixed(1) + ' ms · ' +
+        (n / sr * state.freq).toFixed(1) + L.winCycles;
     }
 
-    drawTrace(g, bufL, n, W, H, '#000000');
-    drawTrace(g, bufR, n, W, H, '#777777');
+    drawTrace(g, bufL, n, W, H, tc.l);
+    drawTrace(g, bufR, n, W, H, tc.r);
 
     if (!state.playing){
-      g.fillStyle = '#666666';
+      g.fillStyle = tc.text;
       g.font = '12px sans-serif';
       g.textAlign = 'center';
-      g.fillText('等待信号输出 · 点击下方「开始播放」', W / 2, H / 2 - 24);
+      g.fillText(L.scopeWait, W / 2, H / 2 - 24);
       g.textAlign = 'start';
     }
 
@@ -862,6 +1085,51 @@
     el.rmsL.textContent = dbfs(rL);
     el.rmsR.textContent = dbfs(rR);
   }
+
+  /* ============================================================
+     语言切换与界面刷新
+     ============================================================ */
+  function applyLanguage(){
+    const L = I18N[lang];
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = L.docTitle;
+    el.langBtn.textContent = L.langBtn;
+    el.langBtn.setAttribute('aria-label', L.langBtnAria);
+    document.querySelectorAll('[data-i18n]').forEach(function(node){
+      const key = node.getAttribute('data-i18n');
+      if (Object.prototype.hasOwnProperty.call(L, key)) node.textContent = L[key];
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach(function(node){
+      const key = node.getAttribute('data-i18n-title');
+      if (Object.prototype.hasOwnProperty.call(L, key)) node.setAttribute('title', L[key]);
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach(function(node){
+      const key = node.getAttribute('data-i18n-aria');
+      if (Object.prototype.hasOwnProperty.call(L, key)) node.setAttribute('aria-label', L[key]);
+    });
+    // 动态文案：切换语言时已显示的波形 / 音量 / 状态 / 警告 / 频率说明立即更新
+    syncWaveLabels();
+    syncWaveUI();
+    syncVolUI();
+    syncTransport();
+    updateDevInfo();
+    syncFreqUI('language');
+    readThemeColors();
+  }
+
+  function setLanguage(next, persist){
+    const target = next === 'en' ? 'en' : 'zh';
+    if (target === lang) return;
+    lang = target;
+    if (persist){
+      try { localStorage.setItem(LANG_KEY, lang); } catch(e){}
+    }
+    applyLanguage();
+  }
+
+  el.langBtn.addEventListener('click', function(){
+    setLanguage(lang === 'zh' ? 'en' : 'zh', true);
+  });
 
   /* ============================================================
      事件绑定
@@ -942,10 +1210,8 @@
   buildTicks();
   buildPresets();
   buildWaveUI();
-  syncWaveUI();
-  syncVolUI();
-  syncTransport();
-  syncFreqUI('init');
+  readThemeColors();
+  applyLanguage();
   requestAnimationFrame(render);
 })();
 </script>

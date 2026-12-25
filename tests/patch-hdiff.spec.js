@@ -662,3 +662,199 @@ test.describe('差分补丁器', () => {
     await expect(page.locator('#genVerifyBox')).toBeHidden();
   });
 });
+
+test.describe('差分补丁器 · 英文界面', () => {
+  test.use({ locale: 'en-US' });
+
+  test('默认按浏览器语言显示英文，移动端不横向溢出', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('HDiffPatch Patcher · Ultra-low-memory edition');
+    await expect(page.locator('h1')).toContainText('HDiffPatch Patcher');
+    await expect(page.locator('.ver')).toHaveText(/^v\d+$/);
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+    await expect(page.locator('#genOut')).toHaveText('Results will appear here.');
+    await expect(page.locator('#appOut')).toHaveText('Results will appear here.');
+    await expect(page.locator('#genOldName')).toHaveText('Click to choose, or drop a file');
+    await expect(page.locator('#appPatchName')).toHaveText('Click to choose, or drop a file');
+    await expect(page.locator('#genOldBox')).toHaveAttribute('aria-label', 'Old file: click to choose, or drop a file');
+    await expect(page.locator('#appExpect')).toHaveAttribute('placeholder', 'Only needed for legacy patches');
+    await expect(page.locator('#btnGen')).toHaveText('Create patch and compute new-file SHA-1');
+    await expect(page.locator('#btnApply')).toHaveText('Recreate new file and verify SHA-1');
+    await expect(page.locator('#btnVerify')).toHaveText('Verify patch');
+    await expect(page.locator('#mbRange')).toHaveAttribute('aria-valuetext', '64 bytes');
+    await expect(page.locator('h2[data-i18n="licenseHeading"]')).toHaveText('License');
+    await expect(page.locator('summary')).toHaveText('Show the full MIT license for HDiffPatch and libdivsufsort');
+    await expect(page.locator('#genDl')).toBeHidden();
+    await expect(page.locator('#appDl')).toBeHidden();
+
+    await expectResponsiveViewport(page);
+    await expectNoHorizontalScroll(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('英文界面：生成、还原、一键校验与 Worker 错误文案均为英文', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(4096, 91);
+    const newBytes = makeBytes(4096, 92);
+    await pick(page, '#genOld', 'old.bin', oldBytes);
+    await pick(page, '#genNew', 'new.bin', newBytes);
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('Patch generated', { timeout: 60_000 });
+    await expect(page.locator('#genOut .pname')).toHaveText('Patch file name: old.bin.hdiff');
+    await expect(page.locator('#genDl')).toContainText('Download patch (');
+    await expect(page.locator('#genVerifyBox')).toBeVisible();
+    await expect(page.locator('#btnVerify')).toHaveText('Verify patch');
+
+    await page.locator('#btnVerify').click();
+    await expect(page.locator('#verifyOut')).toContainText('Verification passed', { timeout: 60_000 });
+    await expect(page.locator('#verifyOut')).toContainText('no file was created');
+    await expect(page.locator('#verifyNote')).toHaveText('Verification passed');
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#genDl').click(),
+    ]);
+    const patch = fs.readFileSync(await download.path());
+
+    // 用错误的旧文件触发 Worker 错误：错误码由主线程按当前语言渲染
+    await pick(page, '#appOld', 'wrong.bin', makeBytes(1024, 93));
+    await pick(page, '#appPatch', 'patch.hdiff', patch);
+    await page.locator('#btnApply').click();
+    await expect(page.locator('#appOut')).toContainText('Patch application failed', { timeout: 60_000 });
+    await expect(page.locator('#appOut .err')).toBeVisible();
+    await expect(page.locator('#btnApply')).toBeEnabled();
+    await expect(page.locator('#appDl')).toBeHidden();
+
+    await expectNoHorizontalScroll(page);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('差分补丁器 · 语言切换与深色模式', () => {
+  test('页头按钮切到英文并写入 localStorage，刷新后保持，再切回中文', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', '切换到英文');
+    await expect(page.locator('#genOut')).toHaveText('结果会显示在这里。');
+
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page).toHaveTitle('HDiffPatch Patcher · Ultra-low-memory edition');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
+    await expect(page.locator('#genOut')).toHaveText('Results will appear here.');
+    await expect(page.locator('#btnGen')).toHaveText('Create patch and compute new-file SHA-1');
+    await expect(page.locator('#mbRange')).toHaveAttribute('aria-valuetext', '64 bytes');
+    await expect(page.locator('#genOldName')).toHaveText('Click to choose, or drop a file');
+    await expect(page.locator('#appExpect')).toHaveAttribute('placeholder', 'Only needed for legacy patches');
+    await expect(page.locator('h2[data-i18n="licenseHeading"]')).toHaveText('License');
+    await expect(page.locator('summary')).toHaveText('Show the full MIT license for HDiffPatch and libdivsufsort');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('en');
+    await expectNoHorizontalScroll(page);
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#genOut')).toHaveText('Results will appear here.');
+    await expect(page.locator('#langBtn')).toHaveText('中文');
+    await expect(page.locator('#appExpect')).toHaveAttribute('placeholder', 'Only needed for legacy patches');
+
+    await page.locator('#langBtn').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page).toHaveTitle('HDiffPatch 差分补丁 · 极低内存版');
+    await expect(page.locator('#langBtn')).toHaveText('EN');
+    await expect(page.locator('#genOut')).toHaveText('结果会显示在这里。');
+    await expect(page.locator('h2[data-i18n="licenseHeading"]')).toHaveText('许可证');
+    expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('zh');
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.locator('#mbRange')).toHaveAttribute('aria-valuetext', '64 字节');
+    expect(errors).toEqual([]);
+  });
+
+  test('切换语言：已显示的生成结果、下载链接与校验入口立刻更新，不重新生成', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    const oldBytes = makeBytes(2048, 71);
+    const newBytes = makeBytes(2048, 72);
+    await pick(page, '#genOld', 'old.bin', oldBytes);
+    await pick(page, '#genNew', 'new.bin', newBytes);
+    await page.locator('#btnGen').click();
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成', { timeout: 60_000 });
+    await expect(page.locator('#genVerifyBox')).toBeVisible();
+    const hrefBefore = await page.locator('#genDl').getAttribute('href');
+    await expect(page.locator('#genDigest')).toContainText('新文件 SHA-1: ');
+
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#genOut')).toContainText('Patch generated');
+    await expect(page.locator('#genOut .pname')).toHaveText('Patch file name: old.bin.hdiff');
+    await expect(page.locator('#genDigest')).toContainText('New-file SHA-1: ');
+    await expect(page.locator('#genDl')).toContainText('Download patch (');
+    await expect(page.locator('#verifyNote')).toHaveText('Restore once; compare SHA-1 only');
+    await expect(page.locator('#verifyOut')).toContainText('Click the button to fully restore this patch');
+    await expect(page.locator('#btnVerify')).toHaveText('Verify patch');
+    expect(await page.locator('#genDl').getAttribute('href')).toBe(hrefBefore);
+
+    await page.locator('#langBtn').click();
+    await expect(page.locator('#genOut')).toContainText('补丁生成完成');
+    await expect(page.locator('#verifyNote')).toHaveText('还原一遍，只算 SHA-1');
+    await expect(page.locator('#genDl')).toContainText('下载补丁 (');
+    expect(errors).toEqual([]);
+  });
+
+  test('深色模式：跟随系统 prefers-color-scheme，页面背景与控件颜色随之切换', async ({ page }) => {
+    await page.goto(PAGE);
+
+    const meta = await page.locator('meta[name="color-scheme"]').getAttribute('content');
+    expect(meta).toContain('light');
+    expect(meta).toContain('dark');
+
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+      .toBe('rgb(255, 255, 255)');
+    const light = await page.evaluate(() => {
+      const body = getComputedStyle(document.body);
+      return {
+        bodyBg: body.backgroundColor,
+        bodyColor: body.color,
+        pickerBg: getComputedStyle(document.querySelector('.picker')).backgroundColor,
+        outBg: getComputedStyle(document.querySelector('.out')).backgroundColor,
+      };
+    });
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+      .not.toBe(light.bodyBg);
+    const dark = await page.evaluate(() => {
+      const body = getComputedStyle(document.body);
+      return {
+        bodyBg: body.backgroundColor,
+        bodyColor: body.color,
+        pickerBg: getComputedStyle(document.querySelector('.picker')).backgroundColor,
+        outBg: getComputedStyle(document.querySelector('.out')).backgroundColor,
+        darkMatches: matchMedia('(prefers-color-scheme: dark)').matches,
+      };
+    });
+    expect(dark.darkMatches).toBe(true);
+    expect(dark.bodyColor).not.toBe(light.bodyColor);
+    expect(dark.pickerBg).not.toBe(light.pickerBg);
+    expect(dark.outBg).not.toBe(light.outBg);
+    await expectNoHorizontalScroll(page);
+  });
+});

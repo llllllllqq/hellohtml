@@ -1,5 +1,5 @@
 // 在 Node 里用假 File/FileReaderSync/Blob 跑 Worker 源码（../worker-src.js），
-// 覆盖：生成补丁 -> 流式还原 -> 分块 Blob -> SHA-1 -> 进度 -> 错误分支。
+// 覆盖：生成补丁 -> 流式还原 -> 分块 Blob -> SHA-1 -> 进度 -> 错误分支（错误码）。
 // 不依赖浏览器，跑得快，用来在推 CI 前先验证 Worker 侧逻辑。
 const fs = require('fs');
 const path = require('path');
@@ -91,7 +91,7 @@ async function gen(oldB, newB, newName, mb) {
   if (mb !== undefined) msg.mb = mb;
   post(msg);
   const d = await waitFor((m) => m.cmd === 'done' || m.cmd === 'error', 'gen');
-  if (d.cmd === 'error') throw new Error('gen error: ' + d.msg);
+  if (d.cmd === 'error') throw new Error('gen error: ' + (d.code || d.detail || d.msg));
   const buf = Buffer.from(d.patch);
   // 主线程负责填补丁壳头：Worker 只把 diff 写到 headroom 之后
   const nameBytes = Buffer.from(newName || 'f.bin', 'utf8');
@@ -106,7 +106,7 @@ async function gen(oldB, newB, newName, mb) {
 async function apply(oldB, patch, head) {
   post({ cmd: 'apply', old: new FakeFile(oldB), patch: new FakeFile(patch), off: head.off, size: head.size });
   const d = await waitFor((m) => m.cmd === 'done' || m.cmd === 'error', 'apply');
-  if (d.cmd === 'error') return { error: d.msg };
+  if (d.cmd === 'error') return { error: d.code || d.detail || d.msg };
   const bytes = Buffer.from(await d.blob.arrayBuffer());
   return { bytes, digest: d.digest, mem: d.mem, wrote: d.wrote };
 }
@@ -166,7 +166,7 @@ function parseHead(patch) {
 
   // 错误分支：旧文件大小不对
   const bad = await apply(makeBytes(4096, 9), g.patch, head);
-  if (!bad.error || !/补丁应用失败/.test(bad.error)) throw new Error('bad old size not rejected: ' + JSON.stringify(bad));
+  if (bad.error !== 'err.applyFailed') throw new Error('bad old size not rejected: ' + JSON.stringify(bad));
   console.log('worker bad-old: ' + bad.error);
 
   // 错误分支：补丁被截断（读不到完整 diff）
@@ -184,7 +184,7 @@ function parseHead(patch) {
   let progress = 0;
   const done = await waitFor((m) => m.cmd === 'done' || m.cmd === 'error', 'apply2', 60000);
   for (const m of messages) if (m.cmd === 'progress') progress++;
-  if (done.cmd === 'error') throw new Error('apply2 error: ' + done.msg);
+  if (done.cmd === 'error') throw new Error('apply2 error: ' + (done.code || done.detail || done.msg));
   const bytes2 = Buffer.from(await done.blob.arrayBuffer());
   if (!bytes2.equals(bigNew)) throw new Error('8MB restored bytes mismatch');
   if (progress < 1) throw new Error('expected progress messages, got ' + progress);
@@ -194,7 +194,7 @@ function parseHead(patch) {
   messages.length = 0;
   post({ cmd: 'apply', old: new FakeFile(bigOld), patch: new FakeFile(g2.patch), off: parseHead(g2.patch).off, size: bigNew.length, verifyOnly: true });
   const v = await waitFor((m) => m.cmd === 'done' || m.cmd === 'error', 'verify', 60000);
-  if (v.cmd === 'error') throw new Error('verify error: ' + v.msg);
+  if (v.cmd === 'error') throw new Error('verify error: ' + (v.code || v.detail || v.msg));
   if (!v.verifyOnly) throw new Error('verify result missing verifyOnly flag');
   if (v.blob) throw new Error('verify mode must not return a blob');
   if (v.digest !== sha1(bigNew)) throw new Error('verify digest mismatch');

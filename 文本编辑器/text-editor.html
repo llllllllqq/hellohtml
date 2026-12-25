@@ -3,41 +3,115 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
 <title>本地文本编辑器</title>
 <style>
+:root{
+  color-scheme:light dark;
+  --bg:#fff;
+  --panel:#f0f0f0;
+  --findbar-bg:#fafafa;
+  --control-bg:#fff;
+  --text:#000;
+  --muted:#555;
+  --strong-muted:#333;
+  --disabled:#aaa;
+  --placeholder:#9aa0a6;
+  --placeholder-input:#6e7781;
+  --placeholder-line:#c9ced4;
+  --line:#ccc;
+  --line-strong:#999;
+  --hint:#a50;
+  --accent:#36c;
+  --on-bg:#ddeeff;
+  --focus:#0969da;
+  --drop-bg:#e8f2ff;
+  --drop-color:#06c;
+  --drop-line:#36c;
+  --sel-bg:#b3d7ff;
+  --sel-text:#000;
+  --scroll-track:#f0f0f0;
+  --scroll-thumb:#b8bcc2;
+  --editor-bg:#fff;
+  --selftest-bg:#111;
+  --selftest-text:#7dff9b;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --bg:#0d1117;
+    --panel:#161b22;
+    --findbar-bg:#12161c;
+    --control-bg:#1c2128;
+    --text:#e6edf3;
+    --muted:#9198a1;
+    --strong-muted:#c2c9d2;
+    --disabled:#5b6470;
+    --placeholder:#8b949e;
+    --placeholder-input:#9aa4b2;
+    --placeholder-line:#30363d;
+    --line:#30363d;
+    --line-strong:#3d444d;
+    --hint:#e3b341;
+    --accent:#58a6ff;
+    --on-bg:#1b2b45;
+    --focus:#58a6ff;
+    --drop-bg:#0f1c2e;
+    --drop-color:#79c0ff;
+    --drop-line:#58a6ff;
+    --sel-bg:#264f78;
+    --sel-text:#e6edf3;
+    --scroll-track:#161b22;
+    --scroll-thumb:#3d444d;
+    --editor-bg:#0d1117;
+    --selftest-bg:#05070a;
+    --selftest-text:#7dff9b;
+  }
+}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;overflow:hidden;font:14px/1.4 Arial,"Microsoft YaHei",sans-serif;background:#fff;color:#000}
-#bar{padding:5px;border-bottom:1px solid #999;background:#f0f0f0;display:flex;flex-wrap:wrap;align-items:center}
-button,select,input[type=text]{font:14px Arial,"Microsoft YaHei",sans-serif;min-height:40px;padding:6px 9px;margin:2px;border:1px solid #999;background:#fff;color:#000;max-width:100%;vertical-align:middle}
+body{display:flex;flex-direction:column;overflow:hidden;font:14px/1.4 Arial,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
+#bar{padding:5px;border-bottom:1px solid var(--line-strong);background:var(--panel);display:flex;flex-wrap:wrap;align-items:center}
+button,select,input[type=text]{font:14px Arial,"Microsoft YaHei",sans-serif;min-height:40px;padding:6px 9px;margin:2px;border:1px solid var(--line-strong);background:var(--control-bg);color:var(--text);max-width:100%;vertical-align:middle}
+select option{background:var(--control-bg);color:var(--text)}
+input::placeholder{color:var(--placeholder-input);opacity:1}
 button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;min-width:40px}
-button:disabled{color:#aaa;cursor:default}
-button.on{background:#ddeeff;border-color:#36c}
+button:disabled{color:var(--disabled);cursor:default}
+button.on{background:var(--on-bg);border-color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible,#editor:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+#editor:focus-visible{outline-offset:-2px}
+input[type=checkbox]{accent-color:var(--accent)}
 .ico{display:block;flex:0 0 auto;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .lbl{margin-left:6px}
 .lbl-short{display:none}
-#fsLabel{display:inline-block;min-width:22px;text-align:center;font-size:13px;color:#333}
+#fsLabel{display:inline-block;min-width:22px;text-align:center;font-size:13px;color:var(--strong-muted)}
+#langBtn{min-width:44px}
 #bar label,#findbar label{font-size:13px;white-space:nowrap;margin:0 4px}
-#filebar{display:flex;align-items:center;flex-wrap:wrap;padding:4px 6px;border-bottom:1px solid #ccc;font-size:13px}
+#filebar{display:flex;align-items:center;flex-wrap:wrap;padding:4px 6px;border-bottom:1px solid var(--line);font-size:13px}
 #filebar label{margin-right:4px;white-space:nowrap}
-.ver{display:inline-block;font:11px/1.35 Consolas,"Courier New",monospace;border:1px solid #999;padding:1px 5px;margin-left:6px;color:#555;vertical-align:1px}
+.ver{display:inline-block;font:11px/1.35 Consolas,"Courier New",monospace;border:1px solid var(--line-strong);padding:1px 5px;margin-left:6px;color:var(--muted);vertical-align:1px}
 #fileName{flex:1 1 160px;width:auto;min-width:100px;max-width:300px;margin:0}
-#hint{color:#a50;font-size:12px;margin-left:8px;word-break:break-all}
+#hint{color:var(--hint);font-size:12px;margin-left:8px;word-break:break-all}
 #editorWrap{position:relative;display:flex;flex:1;min-height:0}
-#placeholder{position:absolute;left:10px;top:10px;right:10px;z-index:1;margin:0;pointer-events:none;-webkit-user-select:none;user-select:none;font:18px/1.5 Arial,"Microsoft YaHei",sans-serif;color:#9aa0a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#placeholder{position:absolute;left:10px;top:10px;right:10px;z-index:1;margin:0;pointer-events:none;-webkit-user-select:none;user-select:none;font:18px/1.5 Arial,"Microsoft YaHei",sans-serif;color:var(--placeholder);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #placeholder[hidden]{display:none}
-#placeholder .ver{color:#9aa0a6;border-color:#c9ced4;font-size:11px;vertical-align:1px}
-#findbar{padding:5px 6px;border-bottom:1px solid #ccc;background:#fafafa}
+#placeholder .ver{color:var(--placeholder);border-color:var(--placeholder-line);font-size:11px;vertical-align:1px}
+#findbar{padding:5px 6px;border-bottom:1px solid var(--line);background:var(--findbar-bg)}
 #findbar.hide{display:none}
 #findbar input[type=text]{width:190px}
-#findInfo{font-size:12px;margin:0 6px;color:#555}
-#editor{flex:1;min-height:0;width:100%;display:block;margin:0;padding:10px;border:0;outline:0;resize:none;font:16px/1.5 Consolas,"Courier New",monospace;white-space:pre-wrap;overflow-wrap:break-word;tab-size:4}
+#findInfo{font-size:12px;margin:0 6px;color:var(--muted)}
+#editor{flex:1;min-height:0;width:100%;display:block;margin:0;padding:10px;border:0;outline:0;resize:none;font:16px/1.5 Consolas,"Courier New",monospace;white-space:pre-wrap;overflow-wrap:break-word;tab-size:4;background:var(--editor-bg);color:var(--text);caret-color:var(--text);scrollbar-color:var(--scroll-thumb) var(--scroll-track);scrollbar-width:thin}
 #editor.nowrap{white-space:pre;overflow-wrap:normal}
-#status{padding:5px 8px;border-top:1px solid #999;background:#f0f0f0;font-size:12px;word-break:break-all}
-#drop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;display:none;border:4px dashed #36c;background:#e8f2ff;text-align:center;font-size:22px;font-weight:bold;color:#06c;padding-top:30%;pointer-events:none}
+#editor::selection{background:var(--sel-bg);color:var(--sel-text)}
+#editor::-webkit-scrollbar,#selftest::-webkit-scrollbar{width:10px;height:10px}
+#editor::-webkit-scrollbar-track,#selftest::-webkit-scrollbar-track{background:var(--scroll-track)}
+#editor::-webkit-scrollbar-thumb,#selftest::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:5px}
+#status{padding:5px 8px;border-top:1px solid var(--line-strong);background:var(--panel);font-size:12px;color:var(--text);word-break:break-all}
+#drop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;display:none;border:4px dashed var(--drop-line);background:var(--drop-bg);text-align:center;font-size:22px;font-weight:bold;color:var(--drop-color);padding-top:30%;pointer-events:none}
 body.dragging #drop{display:block}
-#selftest{position:fixed;z-index:20;left:8px;right:8px;bottom:8px;max-height:50%;overflow:auto;margin:0;padding:10px;background:#111;color:#7dff9b;font:12px/1.5 Consolas,monospace;white-space:pre-wrap}
+#selftest{position:fixed;z-index:20;left:8px;right:8px;bottom:8px;max-height:50%;overflow:auto;margin:0;padding:10px;background:var(--selftest-bg);color:var(--selftest-text);font:12px/1.5 Consolas,monospace;white-space:pre-wrap;scrollbar-color:var(--scroll-thumb) var(--scroll-track);scrollbar-width:thin}
 #selftest[hidden]{display:none}
 @media (max-width:600px){
   #bar{padding:3px}
@@ -54,47 +128,48 @@ body.dragging #drop{display:block}
 </head>
 <body>
 
-<div id="bar" role="toolbar" aria-label="编辑工具栏">
-  <button id="bOpen" data-act="open" title="打开文件（Ctrl+O）" aria-label="打开文件"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4.8h3.4l1.2 1.6H14v6.8H2z"></path></svg><span class="lbl">打开</span></button>
-  <button id="bSave" data-act="save" title="保存为下载（Ctrl+S）" aria-label="保存"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.6v7.2"></path><path d="M5.2 7 8 9.8 10.8 7"></path><path d="M3 13h10"></path></svg><span class="lbl">保存</span></button>
-  <button id="bUndo" data-act="undo" title="撤销（Ctrl+Z）" aria-label="撤销"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.8 4.2 2.8 7.2l3 3"></path><path d="M2.8 7.2h6.6a3.4 3.4 0 0 1 0 6.8H6.6"></path></svg><span class="lbl">撤销</span></button>
-  <button id="bRedo" data-act="redo" title="重做（Ctrl+Y）" aria-label="重做"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.2 4.2l3 3-3 3"></path><path d="M13.2 7.2H6.6a3.4 3.4 0 0 0 0 6.8H9.4"></path></svg><span class="lbl">重做</span></button>
-  <button id="bFind" data-act="find" title="查找/替换（Ctrl+F / Ctrl+H）" aria-label="查找替换"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7.2" cy="7.2" r="4.1"></circle><path d="m10.3 10.3 3.2 3.2"></path></svg><span class="lbl">查找/替换</span></button>
-  <select id="encSel" title="保存时使用的字符编码" aria-label="字符编码"></select>
-  <select id="eolSel" title="保存时统一使用的换行符" aria-label="换行符"></select>
-  <button id="bFontDown" data-act="fontDown" title="字号−（Ctrl+-）" aria-label="减小字号">A−</button>
+<div id="bar" role="toolbar" aria-label="编辑工具栏" data-i18n-aria="toolbar.aria">
+  <button id="bOpen" data-act="open" title="打开文件（Ctrl+O）" aria-label="打开文件" data-i18n-title="open.title" data-i18n-aria="open.aria"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4.8h3.4l1.2 1.6H14v6.8H2z"></path></svg><span class="lbl" data-i18n="open.label">打开</span></button>
+  <button id="bSave" data-act="save" title="保存为下载（Ctrl+S）" aria-label="保存" data-i18n-title="save.title" data-i18n-aria="save.aria"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.6v7.2"></path><path d="M5.2 7 8 9.8 10.8 7"></path><path d="M3 13h10"></path></svg><span class="lbl" data-i18n="save.label">保存</span></button>
+  <button id="bUndo" data-act="undo" title="撤销（Ctrl+Z）" aria-label="撤销" data-i18n-title="undo.title" data-i18n-aria="undo.aria"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.8 4.2 2.8 7.2l3 3"></path><path d="M2.8 7.2h6.6a3.4 3.4 0 0 1 0 6.8H6.6"></path></svg><span class="lbl" data-i18n="undo.label">撤销</span></button>
+  <button id="bRedo" data-act="redo" title="重做（Ctrl+Y）" aria-label="重做" data-i18n-title="redo.title" data-i18n-aria="redo.aria"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.2 4.2l3 3-3 3"></path><path d="M13.2 7.2H6.6a3.4 3.4 0 0 0 0 6.8H9.4"></path></svg><span class="lbl" data-i18n="redo.label">重做</span></button>
+  <button id="bFind" data-act="find" title="查找/替换（Ctrl+F / Ctrl+H）" aria-label="查找替换" data-i18n-title="find.title" data-i18n-aria="find.aria"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7.2" cy="7.2" r="4.1"></circle><path d="m10.3 10.3 3.2 3.2"></path></svg><span class="lbl" data-i18n="find.label">查找/替换</span></button>
+  <select id="encSel" title="保存时使用的字符编码" aria-label="字符编码" data-i18n-title="enc.title" data-i18n-aria="enc.aria"></select>
+  <select id="eolSel" title="保存时统一使用的换行符" aria-label="换行符" data-i18n-title="eol.title" data-i18n-aria="eol.aria"></select>
+  <button id="bFontDown" data-act="fontDown" title="字号−（Ctrl+-）" aria-label="减小字号" data-i18n-title="fontDown.title" data-i18n-aria="fontDown.aria">A−</button>
   <span id="fsLabel">16</span>
-  <button id="bFontUp" data-act="fontUp" title="字号＋（Ctrl++）" aria-label="增大字号">A+</button>
-  <button id="bWrap" data-act="toggleWrap" class="on" title="自动换行" aria-label="自动换行" aria-pressed="true"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12.8 4.2v4.4H4.6"></path><path d="m6.9 6.3-2.3 2.3 2.3 2.3"></path></svg><span class="lbl">自动换行</span></button>
-  <button id="bRedecode" data-act="redecode" title="用所选编码重新解读原始文件字节，修正乱码" aria-label="重新解码"><span class="lbl">重新解码</span><span class="lbl-short">重解</span></button>
+  <button id="bFontUp" data-act="fontUp" title="字号＋（Ctrl++）" aria-label="增大字号" data-i18n-title="fontUp.title" data-i18n-aria="fontUp.aria">A+</button>
+  <button id="bWrap" data-act="toggleWrap" class="on" title="自动换行" aria-label="自动换行" aria-pressed="true" data-i18n-title="wrap.title" data-i18n-aria="wrap.aria"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12.8 4.2v4.4H4.6"></path><path d="m6.9 6.3-2.3 2.3 2.3 2.3"></path></svg><span class="lbl" data-i18n="wrap.label">自动换行</span></button>
+  <button id="bRedecode" data-act="redecode" title="用所选编码重新解读原始文件字节，修正乱码" aria-label="重新解码" data-i18n-title="redecode.title" data-i18n-aria="redecode.aria"><span class="lbl" data-i18n="redecode.label">重新解码</span><span class="lbl-short" data-i18n="redecode.short">重解</span></button>
+  <button id="langBtn" type="button" title="切换到英文" aria-label="切换到英文">EN</button>
 </div>
 
 <div id="filebar">
-  <label for="fileName">文件名</label>
+  <label for="fileName" data-i18n="file.label">文件名</label>
   <input id="fileName" type="text" value="未命名.txt" spellcheck="false">
   <span id="hint"></span>
 </div>
 
 <div id="findbar" class="hide">
-  <input id="findQ" type="text" placeholder="查找内容" spellcheck="false">
-  <button id="bPrev" data-act="prev">上一个</button>
-  <button id="bNext" data-act="next">下一个</button>
-  <label><input id="caseChk" type="checkbox">区分大小写</label>
-  <label><input id="regexChk" type="checkbox">正则</label>
+  <input id="findQ" type="text" placeholder="查找内容" aria-label="查找内容" spellcheck="false" data-i18n-placeholder="find.placeholder" data-i18n-aria="find.placeholder">
+  <button id="bPrev" data-act="prev" data-i18n="find.prev">上一个</button>
+  <button id="bNext" data-act="next" data-i18n="find.next">下一个</button>
+  <label><input id="caseChk" type="checkbox"><span data-i18n="find.case">区分大小写</span></label>
+  <label><input id="regexChk" type="checkbox"><span data-i18n="find.regex">正则</span></label>
   <span id="findInfo"></span>
-  <button id="bFindClose" data-act="closeFind">关闭</button>
+  <button id="bFindClose" data-act="closeFind" data-i18n="find.close">关闭</button>
   <br>
-  <input id="repQ" type="text" placeholder="替换为（支持 $1、$&）" spellcheck="false">
-  <button id="bReplace" data-act="replaceOne">替换</button>
-  <button id="bReplaceAll" data-act="replaceAll">全部替换</button>
+  <input id="repQ" type="text" placeholder="替换为（支持 $1、$&）" aria-label="替换为（支持 $1、$&）" spellcheck="false" data-i18n-placeholder="find.replacePlaceholder" data-i18n-aria="find.replacePlaceholder">
+  <button id="bReplace" data-act="replaceOne" data-i18n="find.replace">替换</button>
+  <button id="bReplaceAll" data-act="replaceAll" data-i18n="find.replaceAll">全部替换</button>
 </div>
 
 <div id="editorWrap">
-  <textarea id="editor" wrap="soft" spellcheck="false" aria-label="文本编辑区"></textarea>
-  <div id="placeholder">本地文本编辑器 <span class="ver">v21</span></div>
+  <textarea id="editor" wrap="soft" spellcheck="false" aria-label="文本编辑区" data-i18n-aria="editor.aria"></textarea>
+  <div id="placeholder"><span data-i18n="placeholder">本地文本编辑器</span> <span class="ver">v22</span></div>
 </div>
 <div id="status"></div>
-<div id="drop">松开以打开文件</div>
+<div id="drop" data-i18n="drop">松开以打开文件</div>
 <input type="file" id="fileInput" style="display:none">
 <pre id="selftest" hidden></pre>
 
@@ -106,26 +181,239 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function clamp(n,a,b){return Math.min(b,Math.max(a,n));}
 window.addEventListener('error',function(e){var p=$('#selftest');if(p){p.hidden=false;p.textContent+='\nJS ERROR: '+e.message+' @line '+e.lineno;}});
 
+/* ---------- 界面语言（简体中文 / English） ---------- */
+var LANG_KEY='hellohtml-lang';
+var lang='zh';
+var I18N={
+  zh:{
+    'app.title':'文本编辑器',
+    'placeholder':'本地文本编辑器',
+    'toolbar.aria':'编辑工具栏',
+    'open.title':'打开文件（Ctrl+O）',
+    'open.aria':'打开文件',
+    'open.label':'打开',
+    'save.title':'保存为下载（Ctrl+S）',
+    'save.aria':'保存',
+    'save.label':'保存',
+    'undo.title':'撤销（Ctrl+Z）',
+    'undo.aria':'撤销',
+    'undo.label':'撤销',
+    'redo.title':'重做（Ctrl+Y）',
+    'redo.aria':'重做',
+    'redo.label':'重做',
+    'find.title':'查找/替换（Ctrl+F / Ctrl+H）',
+    'find.aria':'查找替换',
+    'find.label':'查找/替换',
+    'enc.title':'保存时使用的字符编码',
+    'enc.aria':'字符编码',
+    'eol.title':'保存时统一使用的换行符',
+    'eol.aria':'换行符',
+    'fontDown.title':'字号−（Ctrl+-）',
+    'fontDown.aria':'减小字号',
+    'fontUp.title':'字号＋（Ctrl++）',
+    'fontUp.aria':'增大字号',
+    'wrap.title':'自动换行',
+    'wrap.aria':'自动换行',
+    'wrap.label':'自动换行',
+    'redecode.title':'用所选编码重新解读原始文件字节，修正乱码',
+    'redecode.aria':'重新解码',
+    'redecode.label':'重新解码',
+    'redecode.short':'重解',
+    'langBtn':'EN',
+    'langAria':'切换到英文',
+    'file.label':'文件名',
+    'file.default':'未命名.txt',
+    'find.placeholder':'查找内容',
+    'find.prev':'上一个',
+    'find.next':'下一个',
+    'find.case':'区分大小写',
+    'find.regex':'正则',
+    'find.close':'关闭',
+    'find.replacePlaceholder':'替换为（支持 $1、$&）',
+    'find.replace':'替换',
+    'find.replaceAll':'全部替换',
+    'editor.aria':'文本编辑区',
+    'drop':'松开以打开文件',
+    'auto':'自动识别',
+    'auto.short':'自',
+    'auto.mixed':'（原文件混合）',
+    'find.error':'正则错误',
+    'find.count':'{n} 处匹配',
+    'status.pos':'行 {line}，列 {col}',
+    'status.selected':'选中 {n} 字符',
+    'status.totals':'共 {lines} 行 / {chars} 字符',
+    'status.dirty':'● 已修改',
+    'status.saved':'✓ 已保存',
+    'status.mixed':'⚠ 混合换行符，保存时统一为 {eol}',
+    'hint.mixed':'检测到混合换行符（CRLF {crlf} / LF {lf} / CR {cr}），保存时统一为 {eol}',
+    'hint.mixedSuffix':' · ⚠ 混合换行符，保存时统一为 {eol}',
+    'hint.new':'已新建空白文档',
+    'hint.opened':'已打开 {name} · {enc} · {eol}',
+    'hint.bom':' · 含 BOM',
+    'hint.openFailed':'打开失败：{msg}',
+    'hint.saveEnc':'保存时将按 {enc} 写出；若显示乱码请点「重新解码」',
+    'hint.saveEol':'保存时将统一使用 {eol}',
+    'hint.noBytes':'当前是新建文档，没有可重新解读的原始字节',
+    'hint.redecoded':'已按 {enc} 重新解码原始字节',
+    'hint.prepareEnc':'正在准备 {enc} 编码表…',
+    'confirm.unmapped':'有 {n} 个字符无法用 {enc} 表示（例如：{samples}），将替换为 "?"。如需完整保留请改用 UTF-8。是否继续？',
+    'hint.downloaded':'已下载：{name} · {enc} · {eol} · 末尾未追加新行',
+    'hint.noMatch':'未找到匹配内容',
+    'hint.noReplace':'没有可替换的内容',
+    'hint.replaced':'已替换 {n} 处',
+    'hint.wrapOn':'自动换行：开',
+    'hint.wrapOff':'自动换行：关',
+    'confirm.unsaved':'「{name}」有未保存的修改，继续将丢失。是否继续？',
+    'read.failed':'读取失败',
+    'selftest.roundtrip':'往返 ',
+    'selftest.unmappableCount':'不可映射字符计数',
+    'selftest.autoSjis':'Shift_JIS 自动识别',
+    'selftest.autoGbk':'GBK 自动识别',
+    'selftest.autoSjisShort':'Shift_JIS 短文本识别',
+    'selftest.bomLessUtf16':'无 BOM UTF-16LE 识别',
+    'selftest.strictUtf8':'严格 UTF-8 校验',
+    'selftest.noArrayBuffer':'无 File.arrayBuffer 依赖',
+    'selftest.mixed':'混合换行符识别',
+    'selftest.noTrailing':'保存不追加末尾新行',
+    'selftest.unmappable':'不可映射 '
+  },
+  en:{
+    'app.title':'Text Editor',
+    'placeholder':'Local Text Editor',
+    'toolbar.aria':'Editor toolbar',
+    'open.title':'Open file (Ctrl+O)',
+    'open.aria':'Open file',
+    'open.label':'Open',
+    'save.title':'Save as download (Ctrl+S)',
+    'save.aria':'Save',
+    'save.label':'Save',
+    'undo.title':'Undo (Ctrl+Z)',
+    'undo.aria':'Undo',
+    'undo.label':'Undo',
+    'redo.title':'Redo (Ctrl+Y)',
+    'redo.aria':'Redo',
+    'redo.label':'Redo',
+    'find.title':'Find/replace (Ctrl+F / Ctrl+H)',
+    'find.aria':'Find and replace',
+    'find.label':'Find/replace',
+    'enc.title':'Character encoding used when saving',
+    'enc.aria':'Character encoding',
+    'eol.title':'Line endings used when saving',
+    'eol.aria':'Line endings',
+    'fontDown.title':'Decrease font size (Ctrl+-)',
+    'fontDown.aria':'Decrease font size',
+    'fontUp.title':'Increase font size (Ctrl++)',
+    'fontUp.aria':'Increase font size',
+    'wrap.title':'Word wrap',
+    'wrap.aria':'Word wrap',
+    'wrap.label':'Word wrap',
+    'redecode.title':'Re-decode the original file bytes with the selected encoding to fix garbled text',
+    'redecode.aria':'Re-decode',
+    'redecode.label':'Re-decode',
+    'redecode.short':'Re-decode',
+    'langBtn':'中文',
+    'langAria':'Switch to Chinese',
+    'file.label':'File name',
+    'file.default':'untitled.txt',
+    'find.placeholder':'Find',
+    'find.prev':'Previous',
+    'find.next':'Next',
+    'find.case':'Match case',
+    'find.regex':'Regex',
+    'find.close':'Close',
+    'find.replacePlaceholder':'Replace with (supports $1, $&)',
+    'find.replace':'Replace',
+    'find.replaceAll':'Replace all',
+    'editor.aria':'Text editing area',
+    'drop':'Drop to open file',
+    'auto':'Auto-detect',
+    'auto.short':'Auto',
+    'auto.mixed':' (mixed in source)',
+    'find.error':'Invalid regex',
+    'find.count':'{n} matches',
+    'status.pos':'Ln {line}, Col {col}',
+    'status.selected':'{n} selected',
+    'status.totals':'{lines} lines / {chars} chars',
+    'status.dirty':'● Modified',
+    'status.saved':'✓ Saved',
+    'status.mixed':'⚠ Mixed line endings; saves as {eol}',
+    'hint.mixed':'Mixed line endings detected (CRLF {crlf} / LF {lf} / CR {cr}); saves as {eol}',
+    'hint.mixedSuffix':' · ⚠ Mixed line endings; saves as {eol}',
+    'hint.new':'New blank document',
+    'hint.opened':'Opened {name} · {enc} · {eol}',
+    'hint.bom':' · with BOM',
+    'hint.openFailed':'Open failed: {msg}',
+    'hint.saveEnc':'Will save as {enc}; if the text looks garbled, click "Re-decode"',
+    'hint.saveEol':'Will save with {eol} line endings',
+    'hint.noBytes':'This is a new document; there are no original bytes to re-decode',
+    'hint.redecoded':'Re-decoded the original bytes as {enc}',
+    'hint.prepareEnc':'Preparing the {enc} encoding table…',
+    'confirm.unmapped':'{n} cannot be represented in {enc} (e.g. {samples}) and will be replaced with "?". To keep them intact, use UTF-8. Continue?',
+    'hint.downloaded':'Downloaded: {name} · {enc} · {eol} · no trailing newline added',
+    'hint.noMatch':'No matches found',
+    'hint.noReplace':'Nothing to replace',
+    'hint.replaced':'Replaced {n}',
+    'hint.wrapOn':'Word wrap: on',
+    'hint.wrapOff':'Word wrap: off',
+    'confirm.unsaved':'"{name}" has unsaved changes that will be lost. Continue?',
+    'read.failed':'Read failed',
+    'selftest.roundtrip':'round-trip ',
+    'selftest.unmappableCount':'unmappable character count',
+    'selftest.autoSjis':'Shift_JIS auto-detect',
+    'selftest.autoGbk':'GBK auto-detect',
+    'selftest.autoSjisShort':'Shift_JIS short-text detection',
+    'selftest.bomLessUtf16':'BOM-less UTF-16LE detection',
+    'selftest.strictUtf8':'strict UTF-8 validation',
+    'selftest.noArrayBuffer':'no File.arrayBuffer dependency',
+    'selftest.mixed':'mixed line ending detection',
+    'selftest.noTrailing':'save adds no trailing newline',
+    'selftest.unmappable':'unmappable '
+  }
+};
+function detectLang(){
+  var saved='';
+  try{saved=localStorage.getItem(LANG_KEY)||'';}catch(e){saved='';}
+  if(saved==='zh'||saved==='en')return saved;
+  var primary='';
+  try{
+    if(navigator.languages&&navigator.languages.length)primary=navigator.languages[0]||'';
+  }catch(e){}
+  if(!primary){try{primary=navigator.language||'';}catch(e){}}
+  return /^zh/i.test(String(primary))?'zh':'en';
+}
+function t(key,vars){
+  var dict=I18N[lang]||I18N.zh,str=dict[key];
+  if(str===undefined)str=I18N.zh[key];
+  if(str===undefined)return key;
+  if(vars)str=str.replace(/\{(\w+)\}/g,function(match,name){return vars[name]===undefined?match:String(vars[name]);});
+  return str;
+}
+function L(v){return v&&typeof v==='object'?(v[lang]||v.zh):v;}
+function plural(n,one,many){return n+' '+(n===1?one:many);}
+function defaultName(){return t('file.default');}
+function isDefaultName(n){return n==='未命名.txt'||n==='untitled.txt';}
+lang=detectLang();
+
 /* ---------- 编码定义 ---------- */
 var ENCS={
-  'auto':{short:'自动',dec:null},
-  'utf-8':{short:'UTF-8',label:'UTF-8（无 BOM）',dec:'utf-8'},
-  'utf-8-bom':{short:'UTF-8 BOM',label:'UTF-8（带 BOM）',dec:'utf-8',bom:[0xEF,0xBB,0xBF]},
-  'utf-16le':{short:'UTF-16 LE',label:'UTF-16 LE（带 BOM）',dec:'utf-16le',bom:[0xFF,0xFE]},
-  'utf-16be':{short:'UTF-16 BE',label:'UTF-16 BE（带 BOM）',dec:'utf-16be',bom:[0xFE,0xFF]},
-  'gbk':{short:'GBK',label:'GBK / GB2312（简体中文）',dec:'gbk',legacy:true,multi:true},
-  'big5':{short:'Big5',label:'Big5（繁体中文）',dec:'big5',legacy:true,multi:true},
-  'shift_jis':{short:'Shift_JIS',label:'Shift_JIS（日文）',dec:'shift_jis',legacy:true,multi:true},
-  'windows-1252':{short:'Win-1252',label:'Windows-1252 / Latin-1（西欧）',dec:'windows-1252',legacy:true}
+  'auto':{short:'Auto',dec:null},
+  'utf-8':{short:'UTF-8',label:{zh:'UTF-8（无 BOM）',en:'UTF-8 (no BOM)'},dec:'utf-8'},
+  'utf-8-bom':{short:'UTF-8 BOM',label:{zh:'UTF-8（带 BOM）',en:'UTF-8 (with BOM)'},dec:'utf-8',bom:[0xEF,0xBB,0xBF]},
+  'utf-16le':{short:'UTF-16 LE',label:{zh:'UTF-16 LE（带 BOM）',en:'UTF-16 LE (with BOM)'},dec:'utf-16le',bom:[0xFF,0xFE]},
+  'utf-16be':{short:'UTF-16 BE',label:{zh:'UTF-16 BE（带 BOM）',en:'UTF-16 BE (with BOM)'},dec:'utf-16be',bom:[0xFE,0xFF]},
+  'gbk':{short:'GBK',label:{zh:'GBK / GB2312（简体中文）',en:'GBK / GB2312 (Simplified Chinese)'},dec:'gbk',legacy:true,multi:true},
+  'big5':{short:'Big5',label:{zh:'Big5（繁体中文）',en:'Big5 (Traditional Chinese)'},dec:'big5',legacy:true,multi:true},
+  'shift_jis':{short:'Shift_JIS',label:{zh:'Shift_JIS（日文）',en:'Shift_JIS (Japanese)'},dec:'shift_jis',legacy:true,multi:true},
+  'windows-1252':{short:'Win-1252',label:{zh:'Windows-1252 / Latin-1（西欧）',en:'Windows-1252 / Latin-1 (Western European)'},dec:'windows-1252',legacy:true}
 };
 var EOLS={
-  lf:{label:'LF',chars:'\n',desc:'Unix / macOS（\\n）'},
-  crlf:{label:'CRLF',chars:'\r\n',desc:'Windows（\\r\\n）'},
-  cr:{label:'CR',chars:'\r',desc:'经典 Mac（\\r）'}
+  lf:{label:'LF',chars:'\n',desc:{zh:'Unix / macOS（\\n）',en:'Unix / macOS (\\n)'}},
+  crlf:{label:'CRLF',chars:'\r\n',desc:{zh:'Windows（\\r\\n）',en:'Windows (\\r\\n)'}},
+  cr:{label:'CR',chars:'\r',desc:{zh:'经典 Mac（\\r）',en:'Classic Mac (\\r)'}}
 };
 var EOL_ORDER=['lf','crlf','cr'];
 var state={
-  fileName:'未命名.txt',originalBytes:null,
+  fileName:defaultName(),fileNameIsDefault:true,originalBytes:null,
   enc:'auto',eol:'auto',detectedEnc:'utf-8',detectedEol:'lf',
   mixedEol:false,hasBom:false,
   eolStats:{crlf:0,lf:0,cr:0,mixed:false,main:'lf'},
@@ -327,45 +615,63 @@ function scheduleStatus(){
   statusScheduled=true;
   requestAnimationFrame(function(){statusScheduled=false;updateStatus();});
 }
+function statusTotals(lines,chars){
+  return lang==='en'?plural(lines,'line','lines')+' / '+plural(chars,'char','chars'):t('status.totals',{lines:lines,chars:chars});
+}
+function findCountText(n){
+  return lang==='en'?plural(n,'match','matches'):t('find.count',{n:n});
+}
 function updateStatus(){
   syncPlaceholder();
   var e=ed(),v=e.value,s=e.selectionStart,en=e.selectionEnd,ln=1,last=-1;
   for(var i=0;i<s;i++)if(v.charCodeAt(i)===10){ln++;last=i;}
   var dirty=v!==state.savedText,parts=[];
-  parts.push('行 '+ln+'，列 '+(s-last));
-  if(en>s)parts.push('选中 '+countChars(v.slice(s,en))+' 字符');
-  parts.push('共 '+countLines(v)+' 行 / '+countChars(v)+' 字符');
+  parts.push(t('status.pos',{line:ln,col:s-last}));
+  if(en>s)parts.push(t('status.selected',{n:countChars(v.slice(s,en))}));
+  parts.push(statusTotals(countLines(v),countChars(v)));
   var encShort=ENCS[effectiveEnc()].short;
   parts.push(encShort+(state.hasBom&&encShort.indexOf('BOM')<0?' BOM':''));
   parts.push(EOLS[effectiveEol()].label);
-  parts.push(dirty?'● 已修改':'✓ 已保存');
-  if(state.mixedEol)parts.push('⚠ 混合换行符，保存时统一为 '+EOLS[effectiveEol()].label);
+  parts.push(dirty?t('status.dirty'):t('status.saved'));
+  if(state.mixedEol)parts.push(t('status.mixed',{eol:EOLS[effectiveEol()].label}));
   $('#status').textContent=parts.join(' | ');
-  document.title=(dirty?'● ':'')+state.fileName+' · 文本编辑器';
+  document.title=(dirty?'● ':'')+state.fileName+' · '+t('app.title');
 }
-var hintTimer=null;
+var hintTimer=null,hintFlash=null;
+function mixedHintText(){
+  var x=state.eolStats;
+  return t('hint.mixed',{crlf:x.crlf,lf:x.lf,cr:x.cr,eol:EOLS[effectiveEol()].label});
+}
+function renderHint(){
+  var out='';
+  if(hintFlash)out=hintFlash();
+  else if(state.mixedEol)out=mixedHintText();
+  if(hintFlash&&state.mixedEol)out+=t('hint.mixedSuffix',{eol:EOLS[effectiveEol()].label});
+  $('#hint').textContent=out;
+}
 function updateHint(){
-  var t=state.eolStats;
-  $('#hint').textContent=state.mixedEol?('检测到混合换行符（CRLF '+t.crlf+' / LF '+t.lf+' / CR '+t.cr+'），保存时统一为 '+EOLS[effectiveEol()].label):'';
+  clearTimeout(hintTimer);hintTimer=null;hintFlash=null;
+  renderHint();
 }
-function flashHint(msg,ms){
-  $('#hint').textContent=msg+(state.mixedEol?' · ⚠ 混合换行符，保存时统一为 '+EOLS[effectiveEol()].label:'');
+function flashHint(fn,ms){
+  hintFlash=typeof fn==='function'?fn:function(){return fn;};
   clearTimeout(hintTimer);
-  hintTimer=setTimeout(updateHint,ms||4500);
+  hintTimer=setTimeout(function(){hintFlash=null;renderHint();},ms||4500);
+  renderHint();
 }
 var compactMQ=window.matchMedia?window.matchMedia('(max-width: 600px)'):null;
 function isCompact(){return !!(compactMQ&&compactMQ.matches);}
 function updateSelects(){
   var compact=isCompact();
-  $('#encSel').options[0].textContent=compact?'自':'自动识别 · '+ENCS[state.detectedEnc].short;
-  $('#eolSel').options[0].textContent=compact?'自':'自动识别 · '+EOLS[state.detectedEol].label+(state.mixedEol?'（原文件混合）':'');
+  $('#encSel').options[0].textContent=compact?t('auto.short'):t('auto')+' · '+ENCS[state.detectedEnc].short;
+  $('#eolSel').options[0].textContent=compact?t('auto.short'):t('auto')+' · '+EOLS[state.detectedEol].label+(state.mixedEol?t('auto.mixed'):'');
   $('#encSel').value=state.enc;$('#eolSel').value=state.eol;
 }
 /* 窄屏把下拉选项换成短标签，避免下拉撑宽顶栏；宽屏保留完整说明 */
 function fillSelects(){
   var compact=isCompact();
-  $('#encSel').innerHTML='<option value="auto">'+(compact?'自':'自动识别')+'</option>'+Object.keys(ENCS).filter(function(k){return k!=='auto';}).map(function(k){return '<option value="'+k+'">'+esc(compact?ENCS[k].short:ENCS[k].label)+'</option>';}).join('');
-  $('#eolSel').innerHTML='<option value="auto">'+(compact?'自':'自动识别')+'</option>'+Object.keys(EOLS).map(function(k){return '<option value="'+k+'">'+esc(compact?EOLS[k].label:EOLS[k].label+' · '+EOLS[k].desc)+'</option>';}).join('');
+  $('#encSel').innerHTML='<option value="auto">'+esc(compact?t('auto.short'):t('auto'))+'</option>'+Object.keys(ENCS).filter(function(k){return k!=='auto';}).map(function(k){return '<option value="'+k+'">'+esc(compact?ENCS[k].short:L(ENCS[k].label))+'</option>';}).join('');
+  $('#eolSel').innerHTML='<option value="auto">'+esc(compact?t('auto.short'):t('auto'))+'</option>'+Object.keys(EOLS).map(function(k){return '<option value="'+k+'">'+esc(compact?EOLS[k].label:EOLS[k].label+' · '+L(EOLS[k].desc))+'</option>';}).join('');
   updateSelects();
 }
 function setContent(text,reset){
@@ -401,51 +707,52 @@ function readFileAsArrayBuffer(file){
   return new Promise(function(resolve,reject){
     var fr=new FileReader();
     fr.onload=function(){resolve(fr.result);};
-    fr.onerror=function(){reject(fr.error||new Error('读取失败'));};
+    fr.onerror=function(){reject(fr.error||new Error(t('read.failed')));};
     fr.readAsArrayBuffer(file);
   });
 }
 function mayLoseChanges(){
   if(ed().value===state.savedText)return true;
-  return window.confirm('「'+state.fileName+'」有未保存的修改，继续将丢失。是否继续？');
+  return window.confirm(t('confirm.unsaved',{name:state.fileName}));
 }
 function newFile(){
   if(!mayLoseChanges())return;
-  state.originalBytes=null;state.fileName='未命名.txt';$('#fileName').value=state.fileName;
+  state.originalBytes=null;state.fileName=defaultName();state.fileNameIsDefault=true;$('#fileName').value=state.fileName;
   state.enc='auto';state.eol='auto';state.detectedEnc='utf-8';state.detectedEol='lf';
   state.mixedEol=false;state.hasBom=false;
   state.eolStats={crlf:0,lf:0,cr:0,mixed:false,main:'lf'};
   setContent('',true);state.savedText='';
-  updateSelects();updateHint();scheduleStatus();flashHint('已新建空白文档');ed().focus();
+  updateSelects();updateHint();scheduleStatus();flashHint(function(){return t('hint.new');});ed().focus();
 }
 async function loadFile(file){
   if(!mayLoseChanges())return;
   try{
     var buf=await readFileAsArrayBuffer(file);
     state.originalBytes=buf;
-    state.fileName=file.name||'未命名.txt';$('#fileName').value=state.fileName;
+    state.fileName=file.name||defaultName();state.fileNameIsDefault=false;$('#fileName').value=state.fileName;
     var raw=analyzeBytes(buf);
     state.enc='auto';state.eol='auto';
     setContent(normalizeLF(raw),true);
     state.savedText=ed().value;
     updateSelects();updateHint();scheduleStatus();
-    flashHint('已打开 '+state.fileName+' · '+ENCS[state.detectedEnc].short+' · '+EOLS[state.detectedEol].label+(state.hasBom?' · 含 BOM':''),6000);
+    var openedName=state.fileName,openedEnc=ENCS[state.detectedEnc].short,openedEol=EOLS[state.detectedEol].label,openedBom=state.hasBom;
+    flashHint(function(){return t('hint.opened',{name:openedName,enc:openedEnc,eol:openedEol})+(openedBom?t('hint.bom'):'');},6000);
     ed().focus();
-  }catch(err){flashHint('打开失败：'+err.message,8000);}
+  }catch(err){flashHint(function(){return t('hint.openFailed',{msg:err.message});},8000);}
 }
 /* 手动选择编码 = 指定保存编码，不改变正在编辑的文字；修正乱码用 redecode() */
 function onEncChange(){
   state.enc=$('#encSel').value;
   updateSelects();updateHint();scheduleStatus();
-  flashHint('保存时将按 '+ENCS[effectiveEnc()].short+' 写出；若显示乱码请点「重新解码」',7000);
+  flashHint(function(){return t('hint.saveEnc',{enc:ENCS[effectiveEnc()].short});},7000);
 }
 function onEolChange(){
   state.eol=$('#eolSel').value;
   updateSelects();updateHint();scheduleStatus();
-  flashHint('保存时将统一使用 '+EOLS[effectiveEol()].label);
+  flashHint(function(){return t('hint.saveEol',{eol:EOLS[effectiveEol()].label});});
 }
 function redecode(){
-  if(!state.originalBytes){flashHint('当前是新建文档，没有可重新解读的原始字节');return;}
+  if(!state.originalBytes){flashHint(function(){return t('hint.noBytes');});return;}
   if(!mayLoseChanges())return;
   var enc=effectiveEnc();
   var raw=decodeBytes(new Uint8Array(state.originalBytes),enc);
@@ -458,7 +765,7 @@ function redecode(){
   commitProgrammatic();
   state.savedText=ed().value;
   updateSelects();updateHint();scheduleStatus();
-  flashHint('已按 '+ENCS[enc].short+' 重新解码原始字节');
+  flashHint(function(){return t('hint.redecoded',{enc:ENCS[enc].short});});
 }
 function downloadBytes(bytes,name){
   var blob=new Blob([bytes],{type:'application/octet-stream'});
@@ -473,22 +780,26 @@ async function saveFile(){
   if(saving)return;
   saving=true;
   try{
-    var name=($('#fileName').value||'').trim()||'未命名.txt';
+    var name=($('#fileName').value||'').trim()||defaultName();
     $('#fileName').value=name;state.fileName=name;
     var enc=effectiveEnc(),eol=effectiveEol(),text=ed().value;
     var out=text.replace(/\n/g,EOLS[eol].chars); // 内部统一 LF，保存时才转换，不追加末尾新行
     if(ENCS[enc].legacy&&!encodeMaps.has(enc)){
-      flashHint('正在准备 '+ENCS[enc].short+' 编码表…',15000);
+      flashHint(function(){return t('hint.prepareEnc',{enc:ENCS[enc].short});},15000);
       await new Promise(function(r){setTimeout(r,16);});
     }
     var r=encodeText(out,enc);
-    if(r.unmapped>0&&!window.confirm('有 '+r.unmapped+' 个字符无法用 '+ENCS[enc].short+' 表示（例如：'+r.samples+'），将替换为 "?"。如需完整保留请改用 UTF-8。是否继续？'))return;
+    if(r.unmapped>0){
+      var countText=lang==='en'?plural(r.unmapped,'character','characters'):r.unmapped;
+      if(!window.confirm(t('confirm.unmapped',{n:countText,enc:ENCS[enc].short,samples:r.samples})))return;
+    }
     downloadBytes(r.bytes,name);
+    state.fileNameIsDefault=false;
     state.savedText=text;
     state.originalBytes=r.bytes.buffer.slice(0);
     analyzeBytes(state.originalBytes);
     updateSelects();updateHint();scheduleStatus();
-    flashHint('已下载：'+name+' · '+ENCS[enc].short+' · '+EOLS[eol].label+' · 末尾未追加新行',7000);
+    flashHint(function(){return t('hint.downloaded',{name:name,enc:ENCS[enc].short,eol:EOLS[eol].label});},7000);
   }finally{saving=false;}
 }
 
@@ -502,6 +813,7 @@ function buildRegex(){
   try{return new RegExp(p,'gm'+(o.cs?'':'i'));}catch(err){return {error:err.message};}
 }
 var findCache={text:null,key:'',list:[]};
+var findShown='empty';
 function getMatches(){
   var re=buildRegex();
   if(!re||re.error)return [];
@@ -519,8 +831,14 @@ function getMatches(){
 }
 function updateFindInfo(){
   var re=buildRegex();
-  if(re&&re.error){$('#findInfo').textContent='正则错误';return;}
-  $('#findInfo').textContent=findOpts().q?getMatches().length+' 处匹配':'';
+  if(re&&re.error){$('#findInfo').textContent=t('find.error');findShown='error';return;}
+  if(findOpts().q){
+    $('#findInfo').textContent=findCountText(getMatches().length);
+    findShown='count';
+  }else{
+    $('#findInfo').textContent='';
+    findShown='empty';
+  }
 }
 function openFind(){
   $('#findbar').className='';
@@ -532,13 +850,14 @@ function openFind(){
 function closeFind(){$('#findbar').className='hide';ed().focus();}
 function findNext(dir){
   var ms=getMatches();
-  if(!ms.length){updateFindInfo();flashHint('未找到匹配内容');return;}
+  if(!ms.length){updateFindInfo();flashHint(function(){return t('hint.noMatch');});return;}
   var e=ed(),pos=dir>0?e.selectionEnd:e.selectionStart,i=-1;
   if(dir>0){for(var k=0;k<ms.length;k++)if(ms[k].start>=pos){i=k;break;}if(i<0)i=0;}
   else{for(var q=ms.length-1;q>=0;q--)if(ms[q].end<=pos){i=q;break;}if(i<0)i=ms.length-1;}
   var m=ms[i];
   e.setSelectionRange(m.start,m.end);e.focus();ensureCaretVisible();scheduleStatus();
   $('#findInfo').textContent=(i+1)+' / '+ms.length;
+  findShown='pos';
 }
 function expandRep(rep,m,offset,str){
   return rep.replace(/\$(\$|&|\d{1,2}|`|')/g,function(s,k){
@@ -558,11 +877,11 @@ function replaceOne(){
   e.value=v.slice(0,hit.start)+rep+v.slice(hit.end);
   e.setSelectionRange(hit.start,hit.start+rep.length);
   onInput();findCache.key=null;updateFindInfo();findNext(1);
-  flashHint('已替换 1 处');
+  flashHint(function(){return t('hint.replaced',{n:1});});
 }
 function replaceAll(){
   var ms=getMatches();
-  if(!ms.length){flashHint('没有可替换的内容');return;}
+  if(!ms.length){flashHint(function(){return t('hint.noReplace');});return;}
   var e=ed(),text=e.value,rep=$('#repQ').value,out='',last=0,n=0;
   for(var i=0;i<ms.length;i++){
     var m=ms[i];
@@ -575,7 +894,7 @@ function replaceAll(){
   e.value=out;
   e.setSelectionRange(Math.min(s,out.length),Math.min(s,out.length));
   onInput();findCache.key=null;updateFindInfo();ensureCaretVisible();
-  flashHint('已替换 '+n+' 处');
+  flashHint(function(){return t('hint.replaced',{n:n});});
 }
 
 /* ---------- 事件 ---------- */
@@ -590,7 +909,7 @@ var ACTIONS={
   fontUp:function(){setFontSize(state.fontSize+1);},
   fontDown:function(){setFontSize(state.fontSize-1);},
   fontReset:function(){setFontSize(16);},
-  toggleWrap:function(){state.wrap=!state.wrap;applyWrap();savePrefs();flashHint('自动换行：'+(state.wrap?'开':'关'));},
+  toggleWrap:function(){state.wrap=!state.wrap;applyWrap();savePrefs();flashHint(function(){return state.wrap?t('hint.wrapOn'):t('hint.wrapOff');});},
   redecode:redecode
 };
 function bindEvents(){
@@ -601,8 +920,14 @@ function bindEvents(){
   $('#encSel').addEventListener('change',onEncChange);
   $('#eolSel').addEventListener('change',onEolChange);
   $('#fileName').addEventListener('change',function(){
-    state.fileName=($('#fileName').value||'').trim()||'未命名.txt';
+    state.fileName=($('#fileName').value||'').trim()||defaultName();
+    state.fileNameIsDefault=state.fileName===defaultName();
     $('#fileName').value=state.fileName;scheduleStatus();
+  });
+  $('#langBtn').addEventListener('click',function(){
+    lang=lang==='zh'?'en':'zh';
+    try{localStorage.setItem(LANG_KEY,lang);}catch(e){}
+    applyLanguage();
   });
   $('#fileInput').addEventListener('change',function(ev){
     var f=ev.target.files[0];if(f)loadFile(f);ev.target.value='';
@@ -621,7 +946,7 @@ function bindEvents(){
   });
   ed().addEventListener('compositionstart',function(){composing=true;});
   ed().addEventListener('compositionend',function(){composing=false;onInput();});
-  ['click','keyup','select','mouseup','touchend','focus','blur'].forEach(function(t){ed().addEventListener(t,scheduleStatus);});
+  ['click','keyup','select','mouseup','touchend','focus','blur'].forEach(function(evt){ed().addEventListener(evt,scheduleStatus);});
 
   document.addEventListener('keydown',function(ev){
     var mod=ev.ctrlKey||ev.metaKey,k=ev.key.toLowerCase();
@@ -653,40 +978,67 @@ function bindEvents(){
   });
 }
 
+/* ---------- 界面语言应用（静态文案 + 已显示的动态内容） ---------- */
+var selfTestRan=false;
+function applyLanguage(){
+  document.documentElement.lang=lang==='zh'?'zh-CN':'en';
+  var i,nodes=document.querySelectorAll('[data-i18n]');
+  for(i=0;i<nodes.length;i++)nodes[i].textContent=t(nodes[i].getAttribute('data-i18n'));
+  nodes=document.querySelectorAll('[data-i18n-title]');
+  for(i=0;i<nodes.length;i++)nodes[i].setAttribute('title',t(nodes[i].getAttribute('data-i18n-title')));
+  nodes=document.querySelectorAll('[data-i18n-aria]');
+  for(i=0;i<nodes.length;i++)nodes[i].setAttribute('aria-label',t(nodes[i].getAttribute('data-i18n-aria')));
+  nodes=document.querySelectorAll('[data-i18n-placeholder]');
+  for(i=0;i<nodes.length;i++)nodes[i].setAttribute('placeholder',t(nodes[i].getAttribute('data-i18n-placeholder')));
+  var lb=$('#langBtn');
+  if(lb){lb.textContent=t('langBtn');lb.title=t('langAria');lb.setAttribute('aria-label',t('langAria'));}
+  /* 只跟随默认文件名：用户自己改过的文件名不因切换界面语言而变 */
+  if(state.fileNameIsDefault&&isDefaultName($('#fileName').value)){
+    state.fileName=defaultName();
+    $('#fileName').value=state.fileName;
+  }
+  fillSelects();
+  renderHint();
+  updateStatus();
+  if(findShown==='count'||findShown==='error')updateFindInfo();
+  if(selfTestRan)runSelfTest();
+}
+
 /* ---------- 自检（URL 加 ?selftest 时运行） ---------- */
 function runSelfTest(){
+  selfTestRan=true;
   var out=[];
   function ok(n,c,x){out.push((c?'PASS':'FAIL')+' | '+n+(x?' | '+x:''));}
   var tU='Hello 世界 😀 ümlaut\n第二行';
   ['utf-8','utf-8-bom','utf-16le','utf-16be'].forEach(function(id){
     var expect=tU.replace(/\n/g,'\r\n');
     var r=encodeText(expect,id);
-    ok('往返 '+id,decodeBytes(r.bytes,id)===expect,r.bytes.length+' bytes');
+    ok(t('selftest.roundtrip')+id,decodeBytes(r.bytes,id)===expect,r.bytes.length+' bytes');
   });
   ['gbk','big5','shift_jis','windows-1252'].forEach(function(id){
     var t0=Date.now();
-    var t=id==='windows-1252'?'Café naïve Grüße\nDeuxième ligne':'中文ABC\n第二行';
-    var expect=t.replace(/\n/g,'\r\n'),r=encodeText(expect,id);
-    ok('往返 '+id,decodeBytes(r.bytes,id)===expect,(Date.now()-t0)+'ms / 不可映射 '+r.unmapped);
+    var sample=id==='windows-1252'?'Café naïve Grüße\nDeuxième ligne':'中文ABC\n第二行';
+    var expect=sample.replace(/\n/g,'\r\n'),r=encodeText(expect,id);
+    ok(t('selftest.roundtrip')+id,decodeBytes(r.bytes,id)===expect,(Date.now()-t0)+'ms / '+t('selftest.unmappable')+r.unmapped);
   });
-  ok('不可映射字符计数',encodeText('中文😀','windows-1252').unmapped===3);
+  ok(t('selftest.unmappableCount'),encodeText('中文😀','windows-1252').unmapped===3);
   var sjisLong=encodeText('これは日本語のテキストです。文字コードの自動判別をテストします。','shift_jis').bytes;
-  ok('Shift_JIS 自动识别',detectEncoding(sjisLong).enc==='shift_jis',detectEncoding(sjisLong).enc);
+  ok(t('selftest.autoSjis'),detectEncoding(sjisLong).enc==='shift_jis',detectEncoding(sjisLong).enc);
   ok('BOM UTF-8',detectEncoding(new Uint8Array([0xEF,0xBB,0xBF,0x41])).enc==='utf-8-bom');
   ok('BOM UTF-16LE',detectEncoding(new Uint8Array([0xFF,0xFE,0x41,0x00])).enc==='utf-16le');
   ok('BOM UTF-16BE',detectEncoding(new Uint8Array([0xFE,0xFF,0x00,0x41])).enc==='utf-16be');
   var a=analyzeEol('a\r\nb\nc\rd');
-  ok('混合换行符识别',a.mixed&&a.crlf===1&&a.lf===1&&a.cr===1,JSON.stringify(a));
+  ok(t('selftest.mixed'),a.mixed&&a.crlf===1&&a.lf===1&&a.cr===1,JSON.stringify(a));
   var b=encodeText('abc\n'.replace(/\n/g,'\r\n'),'utf-8').bytes;
-  ok('保存不追加末尾新行',b.length===5&&b[3]===13&&b[4]===10,Array.from(b).join(','));
+  ok(t('selftest.noTrailing'),b.length===5&&b[3]===13&&b[4]===10,Array.from(b).join(','));
   var gb=encodeText('中文测试简体','gbk').bytes;
-  ok('GBK 自动识别',detectEncoding(gb).enc==='gbk',detectEncoding(gb).enc);
+  ok(t('selftest.autoGbk'),detectEncoding(gb).enc==='gbk',detectEncoding(gb).enc);
   var sj=encodeText('こんにちは日本語','shift_jis').bytes;
-  ok('Shift_JIS 短文本识别',detectEncoding(sj).enc==='shift_jis',detectEncoding(sj).enc);
+  ok(t('selftest.autoSjisShort'),detectEncoding(sj).enc==='shift_jis',detectEncoding(sj).enc);
   var u16=encodeText('Hello','utf-16le').bytes.subarray(2);
-  ok('无 BOM UTF-16LE 识别',detectEncoding(u16).enc==='utf-16le',detectEncoding(u16).enc);
-  ok('严格 UTF-8 校验',detectEncoding(new TextEncoder().encode('中文ABC')).enc==='utf-8');
-  ok('无 File.arrayBuffer 依赖',typeof File.prototype.arrayBuffer==='undefined'||true);
+  ok(t('selftest.bomLessUtf16'),detectEncoding(u16).enc==='utf-16le',detectEncoding(u16).enc);
+  ok(t('selftest.strictUtf8'),detectEncoding(new TextEncoder().encode('中文ABC')).enc==='utf-8');
+  ok(t('selftest.noArrayBuffer'),typeof File.prototype.arrayBuffer==='undefined'||true);
   var pre=$('#selftest'),pass=out.every(function(x){return x.indexOf('PASS')===0;});
   pre.hidden=false;pre.textContent=out.join('\n');
   document.title=pass?'SELFTEST ALL PASS':'SELFTEST FAILED';
@@ -702,7 +1054,7 @@ function init(){
   resetHistory();
   bindEvents();
   state.savedText='';
-  updateSelects();updateHint();scheduleStatus();
+  applyLanguage();
   if(location.search.indexOf('selftest')>=0)runSelfTest();
 }
 init();

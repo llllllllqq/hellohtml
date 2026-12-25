@@ -3,26 +3,105 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
 <title>文本对比 · Diff</title>
 <style>
   :root {
+    color-scheme: light dark;
     --fg: #1f2328;
     --muted: #57606a;
     --faint: #8c959f;
+    --faint-icon: #aab2bb;
     --border: #d0d7de;
     --border-soft: #eaeef2;
+    --bg: #ffffff;
+    --panel: #ffffff;
     --head-bg: #f6f8fa;
+    --pane-head-bg: #fbfcfd;
+    --hover-bg: #f3f4f6;
+    --active-bg: #eaeef2;
+    --focus: #0969da;
+    --focus-ring: rgba(9, 105, 218, .35);
+    --accent: #0969da;
+    --accent-bg: #f0f7ff;
+    --dot-b: #8250df;
     --row-h: 21px;
     --add-bg: #e6ffec;
     --add-ln: #ccffd8;
     --add-fg: #116329;
     --add-strong: #1a7f37;
+    --add-border-soft: #aceebb;
+    --add-chg: #aceebb;
+    --add-stat-bg: #dafbe1;
+    --add-stat-border: #aceebb;
     --del-bg: #ffebe9;
     --del-ln: #ffd8d6;
     --del-fg: #82071e;
     --del-strong: #cf222e;
-    --focus: #0969da;
+    --del-border-soft: #ffcecb;
+    --del-chg: #ffc9c7;
+    --del-stat-bg: #ffebe9;
+    --del-stat-border: #ffcecb;
+    --gutter-border: #eef1f4;
+    --filler-bg: #fafbfc;
+    --scroll-track: #f6f8fa;
+    --scroll-thumb: #cfd6dd;
+    --scroll-thumb-hover: #b6bec7;
+    --drop-bg: #f5faff;
+    --primary-bg: #1f883d;
+    --primary-hover: #1a7f37;
+    --primary-active: #187733;
+    --primary-fg: #ffffff;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #e6edf3;
+      --muted: #9198a1;
+      --faint: #8b949e;
+      --faint-icon: #7d8590;
+      --border: #30363d;
+      --border-soft: #21262d;
+      --bg: #0d1117;
+      --panel: #161b22;
+      --head-bg: #161b22;
+      --pane-head-bg: #161b22;
+      --hover-bg: #21262d;
+      --active-bg: #30363d;
+      --focus: #58a6ff;
+      --focus-ring: rgba(88, 166, 255, .4);
+      --accent: #58a6ff;
+      --accent-bg: #13233a;
+      --dot-b: #a371f7;
+      --add-bg: #12261e;
+      --add-ln: #1b4721;
+      --add-fg: #7ee787;
+      --add-strong: #3fb950;
+      --add-border-soft: #2e5a35;
+      --add-chg: #2a6b35;
+      --add-stat-bg: #12261e;
+      --add-stat-border: #2ea043;
+      --del-bg: #2d1517;
+      --del-ln: #5c1f24;
+      --del-fg: #ffa198;
+      --del-strong: #ff7b72;
+      --del-border-soft: #6e2b2f;
+      --del-chg: #7a2a2a;
+      --del-stat-bg: #2d1517;
+      --del-stat-border: #f85149;
+      --gutter-border: #30363d;
+      --filler-bg: #0d1117;
+      --scroll-track: #161b22;
+      --scroll-thumb: #3b434d;
+      --scroll-thumb-hover: #4d5763;
+      --drop-bg: #0d2237;
+      --primary-bg: #238636;
+      --primary-hover: #2ea043;
+      --primary-active: #26a641;
+      --primary-fg: #ffffff;
+    }
   }
 
   * { box-sizing: border-box; }
@@ -30,7 +109,7 @@
   body {
     margin: 0;
     overflow: hidden;
-    background: #fff;
+    background: var(--bg);
     color: var(--fg);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
     -webkit-text-size-adjust: 100%;
@@ -90,7 +169,7 @@
     display: inline-flex;
     align-items: stretch;
     margin-right: 8px;
-    background: #fff;
+    background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 6px;
     overflow: hidden;
@@ -113,7 +192,7 @@
   }
   .seg button + button { border-left: 1px solid var(--border); }
   .seg button.active {
-    background: #eaeef2;
+    background: var(--active-bg);
     color: var(--fg);
     font-weight: 600;
   }
@@ -134,6 +213,9 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  .ico .ico-all { stroke: var(--fg); }
+  .ico .ico-del { stroke: var(--del-strong); }
+  .ico .ico-add { stroke: var(--add-strong); }
   .lbl { margin-left: 6px; }
   .aa-ico {
     display: block;
@@ -154,7 +236,7 @@
     margin-right: 8px;
     border: 1px solid var(--border);
     border-radius: 6px;
-    background: #fff;
+    background: var(--panel);
     color: var(--muted);
     font-size: 12px;
     line-height: 1;
@@ -163,12 +245,13 @@
     -webkit-user-select: none;
     user-select: none;
   }
-  .sync-toggle:hover { background: #f3f4f6; }
+  .sync-toggle:hover { background: var(--hover-bg); }
   .sync-toggle.on {
-    border-color: #0969da;
-    color: #0969da;
-    background: #f0f7ff;
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-bg);
   }
+  .lang-btn { font-weight: 600; }
   .stats {
     flex: 1 1 auto;
     min-width: 0;
@@ -186,16 +269,16 @@
   }
   .stat-add {
     color: var(--add-fg);
-    background: #dafbe1;
-    border: 1px solid #aceebb;
+    background: var(--add-stat-bg);
+    border: 1px solid var(--add-stat-border);
     border-radius: 10px;
     padding: 1px 8px;
     font-weight: 600;
   }
   .stat-del {
     color: var(--del-fg);
-    background: #ffebe9;
-    border: 1px solid #ffcecb;
+    background: var(--del-stat-bg);
+    border: 1px solid var(--del-stat-border);
     border-radius: 10px;
     padding: 1px 8px;
     font-weight: 600;
@@ -221,7 +304,7 @@
     flex: 1 1 0;
     min-width: 0;
     min-height: 0;
-    background: #fff;
+    background: var(--bg);
   }
   .pane-head {
     flex: 0 0 auto;
@@ -229,7 +312,7 @@
     align-items: center;
     min-height: 44px;
     padding: 6px 10px;
-    background: #fbfcfd;
+    background: var(--pane-head-bg);
     border-bottom: 1px solid var(--border);
   }
   .dot {
@@ -239,8 +322,8 @@
     border-radius: 50%;
     margin-right: 8px;
   }
-  .dot-a { background: #0969da; }
-  .dot-b { background: #8250df; }
+  .dot-a { background: var(--accent); }
+  .dot-b { background: var(--dot-b); }
   .file-info {
     flex: 1 1 auto;
     min-width: 0;
@@ -274,16 +357,16 @@
     -webkit-appearance: none;
     appearance: none;
     border: 1px solid var(--border);
-    background: #fff;
-    color: #24292f;
+    background: var(--panel);
+    color: var(--fg);
     border-radius: 6px;
     font-size: 12px;
     line-height: 1;
     padding: 6px 10px;
     cursor: pointer;
   }
-  .btn:hover { background: #f3f4f6; }
-  .btn:active { background: #eaeef2; }
+  .btn:hover { background: var(--hover-bg); }
+  .btn:active { background: var(--active-bg); }
   .btn-icon {
     padding: 6px 8px;
     margin-left: 6px;
@@ -299,7 +382,7 @@
     padding: 0 4px;
     border: 1px solid var(--border);
     border-radius: 6px;
-    background: #fff;
+    background: var(--panel);
     color: var(--fg);
     font-family: inherit;
     font-size: 11.5px;
@@ -321,16 +404,16 @@
     will-change: scroll-position;
     scroll-behavior: auto;
     overscroll-behavior: contain;
-    background: #fff;
+    background: var(--bg);
   }
   .pane-body::-webkit-scrollbar { width: 10px; height: 10px; }
-  .pane-body::-webkit-scrollbar-track { background: #f6f8fa; }
+  .pane-body::-webkit-scrollbar-track { background: var(--scroll-track); }
   .pane-body::-webkit-scrollbar-thumb {
-    background: #cfd6dd;
+    background: var(--scroll-thumb);
     border-radius: 5px;
-    border: 2px solid #f6f8fa;
+    border: 2px solid var(--scroll-track);
   }
-  .pane-body::-webkit-scrollbar-thumb:hover { background: #b6bec7; }
+  .pane-body::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
 
   .rows {
     width: -webkit-max-content;
@@ -355,7 +438,7 @@
     font-size: 11px;
     color: var(--faint);
     background: var(--head-bg);
-    border-right: 1px solid #eef1f4;
+    border-right: 1px solid var(--gutter-border);
     -webkit-user-select: none;
     user-select: none;
     overflow: hidden;
@@ -378,31 +461,31 @@
     -webkit-user-select: text;
     user-select: text;
   }
-  .row.eq { background: #fff; }
+  .row.eq { background: var(--bg); }
   .row.del { background: var(--del-bg); }
   .row.del .ln {
     background: var(--del-ln);
     color: var(--del-fg);
-    border-right-color: #ffcecb;
+    border-right-color: var(--del-border-soft);
   }
   .row.del .sign { color: var(--del-strong); }
   .row.add { background: var(--add-bg); }
   .row.add .ln {
     background: var(--add-ln);
     color: var(--add-fg);
-    border-right-color: #aceebb;
+    border-right-color: var(--add-border-soft);
   }
   .row.add .sign { color: var(--add-strong); }
-  .row.del .code .chg { background: #ffc9c7; border-radius: 2px; }
-  .row.add .code .chg { background: #aceebb; border-radius: 2px; }
-  .row.filler { background: #fafbfc; }
-  .row.filler .ln { background: #f6f8fa; border-right-color: #eef1f4; }
-  .row.plain { background: #fff; }
+  .row.del .code .chg { background: var(--del-chg); border-radius: 2px; }
+  .row.add .code .chg { background: var(--add-chg); border-radius: 2px; }
+  .row.filler { background: var(--filler-bg); }
+  .row.filler .ln { background: var(--head-bg); border-right-color: var(--gutter-border); }
+  .row.plain { background: var(--bg); }
 
   .row.gap {
     height: 30px;
     line-height: 30px;
-    background: #f6f8fa;
+    background: var(--head-bg);
     border-top: 1px solid var(--border-soft);
     border-bottom: 1px solid var(--border-soft);
   }
@@ -431,20 +514,20 @@
     justify-content: center;
     padding: 24px;
     text-align: center;
-    background: #fff;
+    background: var(--bg);
     color: var(--muted);
     cursor: default;
   }
   .empty-icon {
     font-size: 30px;
     line-height: 1;
-    color: #aab2bb;
+    color: var(--faint-icon);
     margin-bottom: 12px;
   }
   .empty-title {
     font-size: 14px;
     font-weight: 600;
-    color: #24292f;
+    color: var(--fg);
   }
   .empty-hint {
     margin-top: 6px;
@@ -463,7 +546,7 @@
     z-index: 2;
     display: flex;
     flex-direction: column;
-    background: #fff;
+    background: var(--bg);
   }
   .editor-input {
     flex: 1 1 auto;
@@ -473,7 +556,7 @@
     padding: 12px 14px;
     border: 0;
     resize: none;
-    background: #fff;
+    background: var(--bg);
     color: var(--fg);
     font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     font-size: 12.5px;
@@ -483,8 +566,8 @@
     outline: none;
     overflow: auto;
   }
-  .editor-input:focus { box-shadow: inset 0 0 0 2px rgba(9, 105, 218, .35); }
-  .editor-input::placeholder { color: #aab2bb; }
+  .editor-input:focus { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+  .editor-input::placeholder { color: var(--faint-icon); }
   .editor-foot {
     flex: 0 0 auto;
     display: flex;
@@ -492,26 +575,26 @@
     flex-wrap: wrap;
     padding: 8px 10px;
     border-top: 1px solid var(--border-soft);
-    background: #fbfcfd;
+    background: var(--pane-head-bg);
   }
   .btn-primary {
     -webkit-appearance: none;
     appearance: none;
-    border: 1px solid #1f883d;
-    background: #1f883d;
-    color: #fff;
+    border: 1px solid var(--primary-bg);
+    background: var(--primary-bg);
+    color: var(--primary-fg);
     border-radius: 6px;
     font-size: 12px;
     line-height: 1;
     padding: 8px 16px;
     cursor: pointer;
   }
-  .btn-primary:hover { background: #1a7f37; }
-  .btn-primary:active { background: #187733; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-primary:active { background: var(--primary-active); }
   .btn-primary:disabled {
     opacity: .45;
     cursor: default;
-    background: #1f883d;
+    background: var(--primary-bg);
   }
   .btn-primary:focus {
     outline: 2px solid var(--focus);
@@ -526,7 +609,7 @@
   .pane.dragover .pane-body {
     outline: 2px dashed var(--focus);
     outline-offset: -8px;
-    background: #f5faff;
+    background: var(--drop-bg);
   }
   .pane.dragover .empty { background: transparent; }
 
@@ -550,6 +633,7 @@
     .seg button { width: 28px; height: 26px; padding: 0; }
     .lbl { display: none; }
     .sync-toggle { width: 26px; height: 26px; padding: 0; margin-right: 4px; }
+    .lang-btn { width: auto; min-width: 26px; padding: 0 5px; margin-right: 0; font-size: 11px; }
     .stats {
       flex: 1 1 0;
       min-width: 0;
@@ -558,8 +642,8 @@
       overflow: hidden;
       font-size: 11px;
     }
-    .stats .stat { margin-left: 5px; margin-right: 0; }
-    .stat-add, .stat-del { padding: 0 5px; }
+    .stats .stat { margin-left: 4px; margin-right: 0; }
+    .stat-add, .stat-del { padding: 0 4px; }
     .stat .unit { display: none; }
     .pane-head { min-height: 40px; padding: 4px 8px; }
     .file-name { font-size: 12px; }
@@ -583,17 +667,18 @@
 <body>
 <div class="app" id="app">
   <header class="topbar">
-    <div class="brand">文本对比<span class="brand-sub">Diff</span> <span class="ver">v20</span></div>
-    <div class="seg" id="layoutSeg" role="group" aria-label="布局切换">
-      <button type="button" data-layout="side" class="active" title="左右并排" aria-label="左右并排"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.6" y="2.2" width="5.2" height="11.6" rx="1.1"></rect><rect x="9.2" y="2.2" width="5.2" height="11.6" rx="1.1"></rect></svg><span class="lbl">左右</span></button>
-      <button type="button" data-layout="stack" title="上下堆叠" aria-label="上下堆叠"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.2" y="1.6" width="11.6" height="5.2" rx="1.1"></rect><rect x="2.2" y="9.2" width="11.6" height="5.2" rx="1.1"></rect></svg><span class="lbl">上下</span></button>
+    <div class="brand"><span data-i18n="brand">文本对比</span><span class="brand-sub" data-i18n="brandSub">Diff</span> <span class="ver">v21</span></div>
+    <div class="seg" id="layoutSeg" role="group" aria-label="布局切换" data-i18n-aria="layoutGroup">
+      <button type="button" data-layout="side" class="active" title="左右并排" aria-label="左右并排" data-i18n-title="layoutSide" data-i18n-aria="layoutSide"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.6" y="2.2" width="5.2" height="11.6" rx="1.1"></rect><rect x="9.2" y="2.2" width="5.2" height="11.6" rx="1.1"></rect></svg><span class="lbl" data-i18n="layoutSideShort">左右</span></button>
+      <button type="button" data-layout="stack" title="上下堆叠" aria-label="上下堆叠" data-i18n-title="layoutStack" data-i18n-aria="layoutStack"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2.2" y="1.6" width="11.6" height="5.2" rx="1.1"></rect><rect x="2.2" y="9.2" width="11.6" height="5.2" rx="1.1"></rect></svg><span class="lbl" data-i18n="layoutStackShort">上下</span></button>
     </div>
-    <div class="seg" id="viewSeg" role="group" aria-label="显示范围">
-      <button type="button" data-view="all" class="active" title="显示全部行" aria-label="显示全部行"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 6.2h10" stroke="#1f2328"></path><path d="M3 9.8h10" stroke="#1f2328"></path></svg><span class="lbl">全部</span></button>
-      <button type="button" data-view="diff" title="只显示差异行" aria-label="只显示差异行"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 6.2h10" stroke="#cf222e"></path><path d="M3 9.8h10" stroke="#1a7f37"></path></svg><span class="lbl">仅差异</span></button>
+    <div class="seg" id="viewSeg" role="group" aria-label="显示范围" data-i18n-aria="viewGroup">
+      <button type="button" data-view="all" class="active" title="显示全部行" aria-label="显示全部行" data-i18n-title="viewAll" data-i18n-aria="viewAll"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="ico-all" d="M3 6.2h10"></path><path class="ico-all" d="M3 9.8h10"></path></svg><span class="lbl" data-i18n="viewAllShort">全部</span></button>
+      <button type="button" data-view="diff" title="只显示差异行" aria-label="只显示差异行" data-i18n-title="viewDiff" data-i18n-aria="viewDiff"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path class="ico-del" d="M3 6.2h10"></path><path class="ico-add" d="M3 9.8h10"></path></svg><span class="lbl" data-i18n="viewDiffShort">仅差异</span></button>
     </div>
-    <button type="button" class="sync-toggle" id="syncToggle" aria-pressed="false" title="横向联动：两栏左右一起滚动（默认只同步上下）" aria-label="横向联动"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.6v10.8M2.6 8h10.8"></path><path d="M6.2 4.4 8 2.6l1.8 1.8M6.2 11.6 8 13.4l1.8-1.8M4.4 6.2 2.6 8l1.8 1.8M11.6 6.2 13.4 8l-1.8 1.8"></path></svg><span class="lbl">横向联动</span></button>
-    <button type="button" class="sync-toggle" id="inlineToggle" aria-pressed="false" title="行内变化对比：逐字高亮同一行内的差异（可选）" aria-label="行内变化对比"><span class="aa-ico" aria-hidden="true">Aa</span><span class="lbl">行内对比</span></button>
+    <button type="button" class="sync-toggle" id="syncToggle" aria-pressed="false" title="横向联动：两栏左右一起滚动（默认只同步上下）" aria-label="横向联动" data-i18n-title="syncTitle" data-i18n-aria="syncAria"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.6v10.8M2.6 8h10.8"></path><path d="M6.2 4.4 8 2.6l1.8 1.8M6.2 11.6 8 13.4l1.8-1.8M4.4 6.2 2.6 8l1.8 1.8M11.6 6.2 13.4 8l-1.8 1.8"></path></svg><span class="lbl" data-i18n="syncShort">横向联动</span></button>
+    <button type="button" class="sync-toggle" id="inlineToggle" aria-pressed="false" title="行内变化对比：逐字高亮同一行内的差异（可选）" aria-label="行内变化对比" data-i18n-title="inlineTitle" data-i18n-aria="inlineAria"><span class="aa-ico" aria-hidden="true">Aa</span><span class="lbl" data-i18n="inlineShort">行内对比</span></button>
+    <button id="langBtn" type="button" class="sync-toggle lang-btn" aria-label="切换到英文" title="切换到英文" data-i18n-aria="langAria" data-i18n-title="langAria">EN</button>
     <div class="stats" id="stats" aria-live="polite"></div>
   </header>
 
@@ -602,13 +687,13 @@
       <div class="pane-head">
         <span class="dot dot-a"></span>
         <div class="file-info">
-          <div class="file-name" id="nameA">未选择文件</div>
-          <div class="file-meta" id="metaA">左侧文档</div>
+          <div class="file-name" id="nameA" data-i18n="noFile">未选择文件</div>
+          <div class="file-meta" id="metaA" data-i18n="metaLeft">左侧文档</div>
         </div>
         <div class="head-actions">
-          <select class="enc-sel hidden" id="encA" aria-label="左侧文件编码" title="字符编码：自动推断，也可以手动指定"></select>
-          <button type="button" class="btn" id="openA">打开文件</button>
-          <button type="button" class="btn btn-icon hidden" id="clearA" title="清除左侧文件" aria-label="清除左侧文件">×</button>
+          <select class="enc-sel hidden" id="encA" aria-label="左侧文件编码" title="字符编码：自动推断，也可以手动指定" data-i18n-aria="encLeftAria" data-i18n-title="encTitle"></select>
+          <button type="button" class="btn" id="openA" data-i18n="openFile">打开文件</button>
+          <button type="button" class="btn btn-icon hidden" id="clearA" title="清除左侧文件" aria-label="清除左侧文件" data-i18n-title="clearLeft" data-i18n-aria="clearLeft">×</button>
         </div>
       </div>
       <div class="pane-body" id="bodyA">
@@ -619,10 +704,10 @@
           <div class="empty-hint"></div>
         </div>
         <div class="editor-panel" id="editorA">
-          <textarea class="editor-input" id="textA" placeholder="在此输入或粘贴纯文本，点击「提交」开始对比…" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="输入左侧纯文本"></textarea>
+          <textarea class="editor-input" id="textA" placeholder="在此输入或粘贴纯文本，点击「提交」开始对比…" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="输入左侧纯文本" data-i18n-placeholder="placeholder" data-i18n-aria="textLeftAria"></textarea>
           <div class="editor-foot">
-            <button type="button" class="btn-primary" id="submitA" disabled>提交</button>
-            <span class="editor-hint">粘贴仅保留纯文本 · 也可用右上角「打开文件」</span>
+            <button type="button" class="btn-primary" id="submitA" disabled data-i18n="submit">提交</button>
+            <span class="editor-hint" data-i18n="editorHint">粘贴仅保留纯文本 · 也可用右上角「打开文件」</span>
           </div>
         </div>
       </div>
@@ -633,13 +718,13 @@
       <div class="pane-head">
         <span class="dot dot-b"></span>
         <div class="file-info">
-          <div class="file-name" id="nameB">未选择文件</div>
-          <div class="file-meta" id="metaB">右侧文档</div>
+          <div class="file-name" id="nameB" data-i18n="noFile">未选择文件</div>
+          <div class="file-meta" id="metaB" data-i18n="metaRight">右侧文档</div>
         </div>
         <div class="head-actions">
-          <select class="enc-sel hidden" id="encB" aria-label="右侧文件编码" title="字符编码：自动推断，也可以手动指定"></select>
-          <button type="button" class="btn" id="openB">打开文件</button>
-          <button type="button" class="btn btn-icon hidden" id="clearB" title="清除右侧文件" aria-label="清除右侧文件">×</button>
+          <select class="enc-sel hidden" id="encB" aria-label="右侧文件编码" title="字符编码：自动推断，也可以手动指定" data-i18n-aria="encRightAria" data-i18n-title="encTitle"></select>
+          <button type="button" class="btn" id="openB" data-i18n="openFile">打开文件</button>
+          <button type="button" class="btn btn-icon hidden" id="clearB" title="清除右侧文件" aria-label="清除右侧文件" data-i18n-title="clearRight" data-i18n-aria="clearRight">×</button>
         </div>
       </div>
       <div class="pane-body" id="bodyB">
@@ -650,10 +735,10 @@
           <div class="empty-hint"></div>
         </div>
         <div class="editor-panel" id="editorB">
-          <textarea class="editor-input" id="textB" placeholder="在此输入或粘贴纯文本，点击「提交」开始对比…" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="输入右侧纯文本"></textarea>
+          <textarea class="editor-input" id="textB" placeholder="在此输入或粘贴纯文本，点击「提交」开始对比…" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="输入右侧纯文本" data-i18n-placeholder="placeholder" data-i18n-aria="textRightAria"></textarea>
           <div class="editor-foot">
-            <button type="button" class="btn-primary" id="submitB" disabled>提交</button>
-            <span class="editor-hint">粘贴仅保留纯文本 · 也可用右上角「打开文件」</span>
+            <button type="button" class="btn-primary" id="submitB" disabled data-i18n="submit">提交</button>
+            <span class="editor-hint" data-i18n="editorHint">粘贴仅保留纯文本 · 也可用右上角「打开文件」</span>
           </div>
         </div>
       </div>
@@ -902,6 +987,207 @@
 
   /* ===================== diff core end ===================== */
 
+  /* ---------- 界面语言（简体中文 / English） ---------- */
+  var LANG_KEY = 'hellohtml-lang';
+  var lang = 'zh';
+
+  var I18N = {
+    zh: {
+      title: '文本对比 · Diff',
+      brand: '文本对比',
+      brandSub: 'Diff',
+      langBtn: 'EN',
+      langAria: '切换到英文',
+      layoutGroup: '布局切换',
+      layoutSide: '左右并排',
+      layoutStack: '上下堆叠',
+      layoutSideShort: '左右',
+      layoutStackShort: '上下',
+      viewGroup: '显示范围',
+      viewAll: '显示全部行',
+      viewDiff: '只显示差异行',
+      viewAllShort: '全部',
+      viewDiffShort: '仅差异',
+      syncTitle: '横向联动：两栏左右一起滚动（默认只同步上下）',
+      syncAria: '横向联动',
+      syncShort: '横向联动',
+      inlineTitle: '行内变化对比：逐字高亮同一行内的差异（可选）',
+      inlineAria: '行内变化对比',
+      inlineShort: '行内对比',
+      noFile: '未选择文件',
+      metaLeft: '左侧文档',
+      metaRight: '右侧文档',
+      directInput: '可直接输入纯文本',
+      openFile: '打开文件',
+      replaceFile: '更换文件',
+      clearLeft: '清除左侧文件',
+      clearRight: '清除右侧文件',
+      encLeftAria: '左侧文件编码',
+      encRightAria: '右侧文件编码',
+      encTitle: '字符编码：自动推断，也可以手动指定',
+      encAuto: '自动',
+      placeholder: '在此输入或粘贴纯文本，点击「提交」开始对比…',
+      textLeftAria: '输入左侧纯文本',
+      textRightAria: '输入右侧纯文本',
+      submit: '提交',
+      editorHint: '粘贴仅保留纯文本 · 也可用右上角「打开文件」',
+      manualName: '手动输入文本',
+      untitledFile: '未命名文件',
+      plainText: '纯文本',
+      line1: '{n} 行',
+      lineN: '{n} 行',
+      comparing: '正在对比…',
+      same: '内容一致',
+      sameHint: '两个文件没有差异',
+      emptyFile: '空文件',
+      emptyFileHint: '这个文件没有内容',
+      gap1: '⋯ {n} 行未修改',
+      gapN: '⋯ {n} 行未修改',
+      unit1: ' 行',
+      unitN: ' 行',
+      diffFailed: '对比失败：{detail}',
+      diffFailedNoDetail: '对比失败',
+      readFailed: '文件读取失败，请重试'
+    },
+    en: {
+      title: 'Text Diff · Compare',
+      brand: 'Text Diff',
+      brandSub: 'Compare',
+      langBtn: '中文',
+      langAria: 'Switch to Chinese',
+      layoutGroup: 'Layout',
+      layoutSide: 'Side by side',
+      layoutStack: 'Stacked vertically',
+      layoutSideShort: 'Split',
+      layoutStackShort: 'Stack',
+      viewGroup: 'Show',
+      viewAll: 'Show all lines',
+      viewDiff: 'Show changed lines only',
+      viewAllShort: 'All',
+      viewDiffShort: 'Diff only',
+      syncTitle: 'Sync horizontal scrolling: scroll both panes left and right together (vertical scrolling is synced by default)',
+      syncAria: 'Sync horizontal scrolling',
+      syncShort: 'H-sync',
+      inlineTitle: 'Inline changes: highlight character-level differences within the same line (optional)',
+      inlineAria: 'Inline changes',
+      inlineShort: 'Inline diff',
+      noFile: 'No file selected',
+      metaLeft: 'Left document',
+      metaRight: 'Right document',
+      directInput: 'Type or paste plain text directly',
+      openFile: 'Open file',
+      replaceFile: 'Change file',
+      clearLeft: 'Clear left file',
+      clearRight: 'Clear right file',
+      encLeftAria: 'Left file encoding',
+      encRightAria: 'Right file encoding',
+      encTitle: 'Character encoding: detected automatically, or choose one manually',
+      encAuto: 'Auto',
+      placeholder: 'Type or paste plain text here, then click Submit to compare…',
+      textLeftAria: 'Enter plain text for the left side',
+      textRightAria: 'Enter plain text for the right side',
+      submit: 'Submit',
+      editorHint: 'Pasting keeps plain text only · You can also use Open file at the top right',
+      manualName: 'Manual text',
+      untitledFile: 'Untitled file',
+      plainText: 'Plain text',
+      line1: '{n} line',
+      lineN: '{n} lines',
+      comparing: 'Comparing…',
+      same: 'Identical',
+      sameHint: 'The two files are identical',
+      emptyFile: 'Empty file',
+      emptyFileHint: 'This file has no content',
+      gap1: '⋯ {n} unchanged line',
+      gapN: '⋯ {n} unchanged lines',
+      unit1: ' line',
+      unitN: ' lines',
+      diffFailed: 'Comparison failed: {detail}',
+      diffFailedNoDetail: 'Comparison failed',
+      readFailed: 'Could not read the file. Please try again.'
+    }
+  };
+
+  function t(key, vars) {
+    var dict = I18N[lang] || I18N.zh;
+    var s = dict[key];
+    if (s === undefined) s = I18N.zh[key];
+    if (s === undefined) return key;
+    if (vars) {
+      for (var k in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, k)) {
+          s = s.split('{' + k + '}').join(String(vars[k]));
+        }
+      }
+    }
+    return s;
+  }
+
+  function lineCountLabel(n) {
+    return t(n === 1 ? 'line1' : 'lineN', { n: fmtNum(n) });
+  }
+
+  function detectLang() {
+    try {
+      var saved = localStorage.getItem(LANG_KEY);
+      if (saved === 'zh' || saved === 'en') return saved;
+    } catch (e) {}
+    var nav = '';
+    try {
+      if (navigator.languages && navigator.languages.length) nav = navigator.languages[0] || '';
+    } catch (e) {}
+    if (!nav) {
+      try { nav = navigator.language || ''; } catch (e) {}
+    }
+    return /^zh/i.test(String(nav)) ? 'zh' : 'en';
+  }
+
+  function applyStaticText() {
+    var nodes = document.querySelectorAll('[data-i18n]');
+    var i;
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].textContent = t(nodes[i].getAttribute('data-i18n'));
+    }
+    nodes = document.querySelectorAll('[data-i18n-title]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('title', t(nodes[i].getAttribute('data-i18n-title')));
+    }
+    nodes = document.querySelectorAll('[data-i18n-aria]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('aria-label', t(nodes[i].getAttribute('data-i18n-aria')));
+    }
+    nodes = document.querySelectorAll('[data-i18n-placeholder]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('placeholder', t(nodes[i].getAttribute('data-i18n-placeholder')));
+    }
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = t('title');
+    applyStaticText();
+    els.langBtn.textContent = t('langBtn');
+    els.langBtn.setAttribute('aria-label', t('langAria'));
+    els.langBtn.setAttribute('title', t('langAria'));
+    fillEncSelect(els.encs.a);
+    fillEncSelect(els.encs.b);
+    var aTop = els.bodies.a.scrollTop;
+    var bTop = els.bodies.b.scrollTop;
+    var aLeft = els.bodies.a.scrollLeft;
+    var bLeft = els.bodies.b.scrollLeft;
+    render();
+    els.bodies.a.scrollTop = aTop;
+    els.bodies.b.scrollTop = bTop;
+    els.bodies.a.scrollLeft = aLeft;
+    els.bodies.b.scrollLeft = bLeft;
+  }
+
+  function setLanguage(next) {
+    lang = next === 'en' ? 'en' : 'zh';
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    applyLanguage();
+  }
+
   function closest(el, selector) {
     while (el && el.nodeType === 1) {
       if (el.matches && el.matches(selector)) return el;
@@ -1018,6 +1304,7 @@
     viewSeg: $('viewSeg'),
     syncToggle: $('syncToggle'),
     inlineToggle: $('inlineToggle'),
+    langBtn: $('langBtn'),
     stats: $('stats'),
     panes: { a: $('paneA'), b: $('paneB') },
     bodies: { a: $('bodyA'), b: $('bodyB') },
@@ -1045,6 +1332,7 @@
     diff: { add: 0, del: 0 },
     busy: false,
     error: '',
+    errorDetail: '',
     token: 0,
     lnw: 44
   };
@@ -1340,7 +1628,8 @@
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       if (r.type === 'gap') {
-        out.push('<div class="row gap"><span class="gap-label">⋯ ' + r.count + ' 行未修改</span></div>');
+        out.push('<div class="row gap"><span class="gap-label">' +
+          escapeHtml(t(r.count === 1 ? 'gap1' : 'gapN', { n: r.count })) + '</span></div>');
       } else if (r.type === 'plain') {
         out.push(rowHtml('plain', '', r.num, r.text));
       } else if (r.type === 'equal') {
@@ -1407,7 +1696,7 @@
     var text = ta.value;
     if (!text.length) return;
     state.files[side] = {
-      name: '手动输入文本',
+      name: '',
       size: 0,
       lines: splitLines(text),
       manual: true
@@ -1428,9 +1717,9 @@
 
     if (!file) {
       rowsEl.innerHTML = '';
-      nameEl.textContent = '未选择文件';
-      metaEl.textContent = '可直接输入纯文本';
-      openBtn.textContent = '打开文件';
+      nameEl.textContent = t('noFile');
+      metaEl.textContent = t('directInput');
+      openBtn.textContent = t('openFile');
       clearBtn.classList.add('hidden');
       encSel.classList.add('hidden');
       els.empties[side].classList.add('hidden');
@@ -1440,10 +1729,10 @@
     }
 
     els.editors[side].classList.add('hidden');
-    nameEl.textContent = file.name;
-    metaEl.textContent = fmtNum(file.lines.length) + ' 行 · ' +
-      (file.manual ? '纯文本' : formatBytes(file.size) + (file.enc ? ' · ' + ENCS[file.enc].short : ''));
-    openBtn.textContent = '更换文件';
+    nameEl.textContent = file.manual ? t('manualName') : (file.name || t('untitledFile'));
+    metaEl.textContent = lineCountLabel(file.lines.length) + ' · ' +
+      (file.manual ? t('plainText') : formatBytes(file.size) + (file.enc ? ' · ' + ENCS[file.enc].short : ''));
+    openBtn.textContent = t('replaceFile');
     clearBtn.classList.remove('hidden');
     if (file.bytes) {
       encSel.classList.remove('hidden');
@@ -1454,7 +1743,7 @@
 
     if (!state.rows && file.lines.length === 0) {
       rowsEl.innerHTML = '';
-      setOverlay(side, '空文件', '这个文件没有内容', '∅');
+      setOverlay(side, t('emptyFile'), t('emptyFileHint'), '∅');
       return;
     }
 
@@ -1467,7 +1756,7 @@
 
     if (state.rows && list.length === 0) {
       rowsEl.innerHTML = '';
-      setOverlay(side, '内容一致', '两个文件没有差异', '✓');
+      setOverlay(side, t('same'), t('sameHint'), '✓');
       return;
     }
 
@@ -1483,19 +1772,24 @@
       return;
     }
     if (state.busy) {
-      s.innerHTML = '<span class="stat stat-info">正在对比…</span>';
+      s.innerHTML = '<span class="stat stat-info">' + escapeHtml(t('comparing')) + '</span>';
       return;
     }
     if (state.error) {
-      s.innerHTML = '<span class="stat stat-info">' + escapeHtml(state.error) + '</span>';
+      var msg = state.error === 'readFailed'
+        ? t('readFailed')
+        : (state.errorDetail ? t('diffFailed', { detail: state.errorDetail }) : t('diffFailedNoDetail'));
+      s.innerHTML = '<span class="stat stat-info">' + escapeHtml(msg) + '</span>';
       return;
     }
     var html = '';
     if (state.diff.add === 0 && state.diff.del === 0) {
-      html += '<span class="stat stat-info">内容一致</span>';
+      html += '<span class="stat stat-info">' + escapeHtml(t('same')) + '</span>';
     } else {
-      html += '<span class="stat stat-add">+' + fmtNum(state.diff.add) + '<span class="unit"> 行</span></span>';
-      html += '<span class="stat stat-del">−' + fmtNum(state.diff.del) + '<span class="unit"> 行</span></span>';
+      html += '<span class="stat stat-add">+' + fmtNum(state.diff.add) +
+        '<span class="unit">' + escapeHtml(t(state.diff.add === 1 ? 'unit1' : 'unitN')) + '</span></span>';
+      html += '<span class="stat stat-del">−' + fmtNum(state.diff.del) +
+        '<span class="unit">' + escapeHtml(t(state.diff.del === 1 ? 'unit1' : 'unitN')) + '</span></span>';
     }
     s.innerHTML = html;
   }
@@ -1515,6 +1809,7 @@
     state.rows = null;
     state.busy = false;
     state.error = '';
+    state.errorDetail = '';
 
     if (!state.files.a || !state.files.b) {
       render();
@@ -1532,7 +1827,8 @@
       } catch (err) {
         if (token !== state.token) return;
         state.busy = false;
-        state.error = '对比失败：' + (err && err.message ? err.message : String(err));
+        state.error = 'diffFailed';
+        state.errorDetail = err && err.message ? err.message : String(err);
         render();
         return;
       }
@@ -1553,7 +1849,7 @@
       var bytes = new Uint8Array(reader.result || new ArrayBuffer(0));
       var det = detectEncoding(bytes);
       state.files[side] = {
-        name: file.name || '未命名文件',
+        name: file.name || '',
         size: file.size || 0,
         lines: splitLines(decodeBytes(bytes, det.enc)),
         bytes: bytes,
@@ -1568,7 +1864,8 @@
     reader.onerror = function () {
       if (seq !== loadSeq[side]) return;
       state.files[side] = null;
-      state.error = '文件读取失败，请重试';
+      state.error = 'readFailed';
+      state.errorDetail = '';
       render();
     };
 
@@ -1806,6 +2103,10 @@
       setInline(!state.inline);
     });
 
+    els.langBtn.addEventListener('click', function () {
+      setLanguage(lang === 'zh' ? 'en' : 'zh');
+    });
+
     els.bodies.a.addEventListener('scroll', function () {
       onPaneScroll(els.bodies.a, els.bodies.b);
     }, { passive: true });
@@ -1836,25 +2137,26 @@
   }
 
   function fillEncSelect(sel) {
-    var html = '<option value="auto">自动</option>';
+    var prev = sel.value;
+    var html = '<option value="auto">' + escapeHtml(t('encAuto')) + '</option>';
     for (var i = 0; i < ENC_ORDER.length; i++) {
       html += '<option value="' + ENC_ORDER[i] + '">' + ENCS[ENC_ORDER[i]].short + '</option>';
     }
     sel.innerHTML = html;
+    if (prev) sel.value = prev;
   }
 
   function init() {
-    fillEncSelect(els.encs.a);
-    fillEncSelect(els.encs.b);
+    lang = detectLang();
+    bind();
+    applyLanguage();
     var narrow = false;
     try {
       narrow = window.matchMedia('(max-width: 760px)').matches;
     } catch (e) {}
     setLayout(narrow ? 'stack' : 'side');
     updateSeg(els.viewSeg, 'data-view', 'all');
-    bind();
     fitHeight();
-    render();
   }
 
   init();

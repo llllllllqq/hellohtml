@@ -13,7 +13,18 @@
 - **还原**：多选图片、选择 ZIP / DOCX / XLSX / PPTX，或打开摄像头扫描；支持 PNG / JPEG / WebP / GIF / BMP / AVIF，图片顺序无关，可以分批补扫。还原出二进制文件时自动下载，并保留“重新下载文件”按钮
 - **镜像与摄像头**：每张图/每帧尝试原图、水平镜像、垂直镜像、双向镜像四种方向；摄像头约 150 ms 一帧，优先使用后置摄像头，多摄像头时可切换
 - **校验与保护**：20 字节文件头严格校验，每张分片带 CRC32；gzip 尾部校验原始长度，解压流限制在声明长度内，最后校验 CRC32 和长度
+- **界面语言**：简体中文 / 英文两套界面，默认按浏览器语言（首项以 `zh` 开头显示中文，其他或取不到显示英文）；页头 `#langBtn` 可手动切换并记住选择，`<html lang>` 与 `document.title` 跟随切换
+- **深色模式**：跟随系统 `prefers-color-scheme` 自动切换明暗配色；二维码 canvas、预览和导出的 PNG 始终保持白底黑码
 - **不联网**：运行时不发起网络请求，不引入统计、追踪或外部资源
+
+## 界面语言与深色模式
+
+- **默认语言**：读取 `navigator.languages[0] || navigator.language`，首项以 `zh` 开头（如 `zh-CN`、`zh-TW`、`zh-HK`）显示简体中文，其他语言或取不到时显示英文；`<html lang>` 同步为 `zh-CN` / `en`，`document.title` 跟随。
+- **手动切换**：页头按钮 `#langBtn` 在中文界面显示 `EN`、英文界面显示 `中文`，`aria-label` 随语言变化；点击后立即切换并把选择写入 `localStorage` 的 `hellohtml-lang`（值为 `zh` / `en`，读写都包 `try/catch`），刷新后保持。没有记录时按浏览器语言显示，不写入存储。该 key 与同仓库其他软件页面共用；同源另一个页面修改后，已打开的页面会通过 `storage` 事件同步界面语言，且不会回写存储。
+- **立即更新**：切换语言时，静态文案、`placeholder`、`aria-label`、`title`、估算 / 摘要、错误与状态、进度、toast、摄像头提示与设备列表、预览计数和按钮文字都会立刻按新语言重绘；已经显示的生成摘要与还原状态不需要重新操作。英文文案在 360px 宽度下不横向溢出。
+- **不翻译**：二维码载荷协议常量、`hellohtml-lang` 等存储 key、内部标识、用户输入内容、`UTF-8` 等编码名、下载文件名（`qr-codes-<张数>.zip`、`part-001.png`、还原出的原文件名与空名回退 `restored.bin`）和第三方库源码 / 许可证正文；许可证区的标题、说明和展开按钮会翻译。
+- **深色模式**：`<meta name="color-scheme" content="light dark">`，CSS 变量 + `@media (prefers-color-scheme: dark)` 自动跟随系统，不提供手动主题开关；卡片、输入、按钮、页签、toast、焦点轮廓、选中态、滚动条和许可证区都会换色。
+- **二维码不反色**：二维码 canvas、预览画布和导出的 PNG 始终是纯白底 + 纯黑模块，深色模式下不反色，保证可扫描。
 
 ## 用法
 
@@ -36,7 +47,8 @@
 ## 数据与状态
 
 - 所有文本、二维码分片、图片和 ZIP 都只在当前页面的内存中处理，不上传、不落盘、不发送到任何服务器
-- 生成的是 PNG 和 ZIP；还原出的二进制文件用 Blob 触发下载，文件名来自封装；页面本身没有持久化设置，刷新后恢复默认参数，识别中的分片和还原结果也会丢失
+- 生成的是 PNG 和 ZIP；还原出的二进制文件用 Blob 触发下载，文件名来自封装。页面只持久化界面语言（`localStorage` 的 `hellohtml-lang`，值 `zh` / `en`）；其余生成参数、识别中的分片和还原结果都不保存，刷新后恢复默认
+- `file://` 或隐私模式下 `localStorage` 可能不可用或刷新后不保留：此时手动选择的语言只对当前页面生效，重新打开会回到浏览器语言
 - `pagehide` 时停止摄像头并释放视频轨道
 - ZIP 下载用 Blob URL，下载触发后 1 秒释放
 
@@ -156,6 +168,9 @@
 - 图片导入：只导入第一张时显示“已识别 1 / 2 张”和“还缺第 2 张”；重复导入计数；补第二张后还原成功
 - 报错与失效：空文本、M 纠错下容量 2312（提示最多 2311）、容量 0、合法生成后修改文本使结果卡片消失
 - 摄像头：拒绝摄像头权限时提示“摄像头权限被拒绝”，图片 / ZIP 入口仍可用
+- 语言切换：默认中文（`html lang="zh-CN"`、中文标题、`#langBtn` 显示 `EN`）；点按钮后 `html lang="en"`、英文标题、标签 / 按钮 / 估算 / 已生成摘要立即变英文并写入 `localStorage`；`reload` 后保持英文；切回中文并再次刷新保持中文
+- 英文默认：用 `test.use({ locale: 'en-US' })` 打开页面，断言 `html lang="en"`、英文标题与关键文案、英文估算，360×740 视口下无横向溢出
+- 深色模式：`emulateMedia({ colorScheme: 'dark' })` 前后 body 背景 / 文字、页签、输入框、主按钮背景色发生变化，`meta[name="color-scheme"]` 同时含 `light` 与 `dark`；预览 canvas 保持白底黑码且像素只有纯白与纯黑
 
 开发笔记里还记录过真实摄像头假视频、四个镜像方向、99 张上限、V40、限制解压炸弹和 ZIP 超限条目等验证；这些属于手工验收或页面内部边界，当前 CI 不再使用 FFmpeg 和 Python 生成夹具。真实摄像头、镜像拍照、Chrome 89 实机和 Firefox 仍需人工抽查。
 
@@ -173,6 +188,8 @@
 - **普通扫码工具显示乱码**：二进制载荷 + 自定义文件头，需用本工具还原
 - **硬上限**：文本或二进制文件（含封装）8 MB；单批 99 张；ZIP / Office 压缩数据 200 MB、单条解压后图片或 `.rels` 32 MB、整包已接受图片与 `.rels` 解压总量 128 MB；gzip 解压另受文件头 `textLen` 的硬限制
 - **帧循环在后台标签页会被限速**；`pagehide` 会停止摄像头
+- **语言选择在 `file://` / 隐私模式可能不持久**：`localStorage` 不可用或刷新后不保留时，手动切换只对当前页面生效，重新打开按浏览器语言显示；页面只提供简体中文和英文两种界面
+- **深浅色只跟随系统**：页面没有手动主题开关；`prefers-color-scheme` 需要 Chrome 76 / Firefox 67 / Safari 12.1，更老的浏览器按浅色显示（按特性支持推算，未实测）
 
 ## 浏览器兼容
 
@@ -183,6 +200,8 @@
 | Safari / iOS Safari | 15 | 页面使用 flex `gap`、CSS 变量、`getUserMedia`、`Blob.arrayBuffer`、`canvas.toBlob` 等；CI 用现代 WebKit 跑核心流程，真机摄像头和大图未实测 |
 
 需要 `TextEncoder` / `TextDecoder`、`Blob`、`URL.createObjectURL`、Canvas 2D、`FileReader`、`File.arrayBuffer`、`crypto.getRandomValues` 和 `navigator.mediaDevices.getUserMedia`（摄像头入口需要）。不使用 ES module、`fetch`、Service Worker、CDN 或外部字体；`file://` 下不依赖跨域资源。不支持 IE。
+
+语言与深色模式额外要求：`prefers-color-scheme`（Chrome 76 / Firefox 67 / Safari 12.1）、`color-scheme`（Chrome 81 / Firefox 96 / Safari 13）；`::file-selector-button`（Chrome 89 / Firefox 82 / Safari 14.1）用于让文件选择按钮跟随主题；`:focus-visible`（Chrome 86 / Firefox 85 / Safari 15.4）只是焦点轮廓的视觉增强，不支持时仍保留 `:focus` 边框变化。以上版本按特性支持推算，Firefox 未实测。
 
 ## 许可证
 

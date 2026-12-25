@@ -24,6 +24,7 @@
 7. **文档如实写限制**：做不到的事、会晚几十秒的事、哪些浏览器不支持，写进 README 的“已知限制”，不要用模糊说法糊过去。
 8. **交付说人话**：对用户用中文汇报，先给结果、链接和测试数字，再补充实现细节。
 9. **第三方代码必须声明许可证**：页面里嵌入了外部项目编译出的 WebAssembly 或源码片段时，HTML 里（顶部注释 + 页面底部可展开的许可全文）和子项目目录里（`LICENSE-<项目>.txt`，有多个依赖时每个依赖一份）都要声明原项目版权行与许可全文，并在子项目 README 里单列说明。上游版本要记录并在发版时校验：当前 `差分补丁器` 内嵌 HDiffPatch（GitHub latest release），`文本传输器` 内嵌 qrcode-generator / jsQR / fflate（npm latest）；记录见各自 `upstream.json`，由 `scripts/upstream.js` 统一校验，新项目接入时沿用同一检查。
+10. **软件类子项目必须具备多语言、自动深色模式和 Chrome 89 兼容**：子项目目录名以「器」结尾的属于软件类（如 `差分补丁器`、`提醒器`、`文本传输器`），必须提供简体中文 / 英文两套界面（中文浏览器默认简体中文，其他语言默认英文）、跟随系统的自动深色模式，并至少兼容 Chrome 89；名称以「游戏」结尾的属于游戏类（如 `21点游戏`、`生日老虎机游戏`），不受这三条限制，按第 3 条保持原样。详细门槛见 §1.2，新增或修改软件类页面时按 §10 自检。
 
 这些取舍是刻意的：单文件 + 离线方便分发；发布标签保证同一个发布批次、页面版本各自反映该文件提交次数；云端 CI 不依赖本机浏览器，但每轮要等几分钟；发布包只含 HTML，所以 `21点游戏/bg.jpg` 不在包里。游戏卖观感、工具卖“在哪都能打开”，两类不要互相套用。
 
@@ -39,6 +40,34 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 - 输出 `0  3`：本地落后 3 个提交，先 `git pull --ff-only origin main` 再动手
 - 输出 `0  0`：和远端一致，可以开始
 - 推之前再 `git fetch origin`；发现分叉先沟通，不要强推
+
+### 1.2 软件类子项目的能力门槛
+
+类别只看子项目目录名：以「器」结尾的是软件类（`差分补丁器`、`提醒器`、`文本传输器`、`文本对比器`、`文本编辑器`、`身份证拼接器`、`音视频剪切器`、`音频发生器`），以「游戏」结尾的是游戏类（`21点游戏`、`击鼓传花游戏`、`文字颜色游戏`、`生日老虎机游戏`）。**每个软件类页面（包括未来新增的）都必须同时满足下面三项，缺一项视为未完成**；游戏类不受限制。
+
+**多语言（简体中文 / 英文）**
+
+- 两套完整界面文案：默认读取 `navigator.languages[0] || navigator.language`，首项以 `zh` 开头（`zh-CN`、`zh-TW`、`zh-HK` 等）显示简体中文，其他语言或取不到时显示英文；`<html lang>` 同步为 `zh-CN` / `en`，`document.title` 跟随切换。
+- 页面标题区提供可点击的 `<button id="langBtn" type="button">`：中文界面显示 `EN`，英文界面显示 `中文`，`aria-label` 随语言变化。点击后立即切换并把选择写入 `localStorage` 的 `hellohtml-lang`（值为 `zh` / `en`，读写包 `try/catch`），刷新后保持；没有记录时按浏览器语言，不强制写存储。该 key 在所有软件页面共用，同源下语言选择保持一致。
+- 静态文案用 `data-i18n` 键 + 词典，动态文案（状态、错误、确认框、toast、文件框提示、Worker 返回的消息等）统一走翻译函数；切换语言时**已经显示的内容要立刻更新**，不能等下一次操作。英文按真实英文撰写，不写拼音；英文变长后 360px 宽仍不得横向滚动。
+- 不翻译：协议 / 数据格式常量、存储 key、内部标识、用户输入内容、编码名（`UTF-8` 等）、容器 / 编解码格式名（`MP4`、`WAV` 等）、第三方库源码和许可证正文（许可区标题可以翻译）、`class="ver"` 标记。下载文件名的既有生成规则保持兼容；确需本地化时同步更新测试和 README。
+
+**自动深色模式**
+
+- `<meta name="color-scheme" content="light dark">`，CSS 用变量 + `@media (prefers-color-scheme: dark)` 覆盖全部界面颜色；跟随系统自动切换，不提供手动主题开关（不需要“深浅色”按钮）。卡片、输入、按钮、弹层、toast、滚动条、焦点、提示 / 警告 / 错误、选中态都要可读；参考 `文本传输器/qr-transfer.html` 与根主页 `index.html` 的变量 + dark 覆盖写法。
+- JS / Canvas 写死的颜色要读取 CSS 变量，或在 `matchMedia('(prefers-color-scheme: dark)')` 变化时重绘；二维码 / 条码画布必须保持白底黑码可扫描，用户上传的图片和证件预览不得反色。不得为了深色模式引入外部资源、构建步骤或新依赖。
+
+**至少兼容 Chrome 89**
+
+- 语言切换和深色模式本身不得使用高门槛写法：不用 `:has()`、`<dialog>`、CSS nesting、高于 §5.4 门槛的布局特性；`accent-color`、`:focus-visible` 只能作为视觉增强。布局和主功能在缺少这些特性时仍要可用。
+- 既有页面原本承诺的更低门槛（如 `提醒器` / `身份证拼接器` 的 Chrome 89）不能被这次改造破坏。
+
+**测试与文档**
+
+- 每个软件页面 spec 至少新增：`test.use({ locale: 'en-US' })` 的英文默认为例（断言 `<html lang="en">` 与关键英文文案）、`#langBtn` 切换 + reload 保持 + 切回中文、`page.emulateMedia({ colorScheme: 'dark' })` 前后背景色变化且 `meta[name="color-scheme"]` 含 `dark`。原有中文基线用例（全局 `locale: 'zh-CN'`）必须继续通过。
+- 子项目 README 增加“界面语言与深色模式”说明（默认规则、切换按钮、`hellohtml-lang`、切换后哪些内容更新、不翻译的内容、深色模式行为 / 不反色的部分、`file://` 下 localStorage 可能不持久等限制），测试章节列出新增用例，浏览器兼容表补 `prefers-color-scheme`（Chrome 76 / Firefox 67 / Safari 12.1，按特性推算）。根 README 的测试覆盖也要提到语言 / 深色覆盖。
+
+> 游戏类子项目（名称以「游戏」结尾）不做这些要求，也不要为了“统一”去改它们的语言、深色模式或动效。
 
 ## 2. 常用命令
 
@@ -127,6 +156,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 
 1. 建中文子项目目录，放入英文 kebab-case 的单文件 HTML；从外部文件改造时先通读，保留功能，删掉统计、追踪、外部请求。除 `提醒器/config.txt`、`21点游戏/bg.jpg` 这两个可选文件外，页面不依赖同目录其他文件。
 2. 套 §5 的页面规范：`lang`、`charset`、viewport、`color-scheme`，页面可见标题里恰好一个版本标记，`<title>` 不带版本号。
+   - 软件类（名称以「器」结尾）：同时按 §1.2 补齐中英双语、自动深色模式和 Chrome 89 兼容，写进页面、README 和测试；游戏类不要求。
 3. 写子项目 README（§8.1）和 `tests/<subproject>.spec.js`（§7）；用到第三方代码时按 §1 第 9 条处理。
 4. 更新根 README（§8.2）和根主页 `index.html` 的工具 / 游戏标签（列出新页面链接）；文档里不写死当前发布版本、子项目 / 页面数量或测试统计。
 5. 补 CHANGELOG、运行 `npm run version:sync`、验证后提交发版（§6、§9）。
@@ -141,7 +171,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <title>功能名 · 一句话定位</title>
 <style>/* 全部内联 */</style>
 </head>
@@ -153,7 +183,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 </html>
 ```
 
-- `color-scheme` 要和页面底色一致：白底写 `light`，深色底写 `dark`；不写会让输入框、滚动条、表单控件在部分浏览器里反色。
+- `color-scheme` 要和页面底色一致：白底写 `light`，深色底写 `dark`；软件类页面写 `light dark` 并按 §1.2 实现自动深色模式。不写会让输入框、滚动条、表单控件在部分浏览器里反色。
 - 工具类页面不要加 `user-scalable=no`；游戏为了拖动 / 双击体验可以加。
 - 新页面尽量保持一个 `h1`，正文用 `h2/h3`；现有页面（例如提醒器的 `.hd-title` 容器）不强制回改。
 
@@ -297,6 +327,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 - **移动端 / 桌面端分流**：桌面能力用 `test.skip(isMobile, '只在桌面端跑')`；只测移动端用 `test.skip(!isMobile, '仅在移动端 project 运行')`。
 - **WebKit 点击**：对点击位置更挑剔；按钮别用伪元素盖住，必要时点可见的父元素或先滚动到视口。
 - **IndexedDB**：写入是异步的；断言“刷新后还在”之前要等 UI 状态，不要立刻 reload。
+- **语言与深色**：全局 `locale: 'zh-CN'` 是中文基线；测英文默认用 `test.describe` 内 `test.use({ locale: 'en-US' })`，测深色用 `page.emulateMedia({ colorScheme: 'dark' })` 前后比较 `getComputedStyle(document.body).backgroundColor`（页面要有显式背景色）；手动切换记得点 `#langBtn` 后 `page.reload()` 验证 `localStorage` 保持。用法见 §1.2。
 
 ### 7.5 运行与判读
 
@@ -433,6 +464,9 @@ gh release edit vX.Y.Z --repo llllllllqq/hellohtml --notes-file notes.md
 - [ ] 推 main 后 CI 全绿（0 failed）
 - [ ] 需要发版时：标签为 `vX.Y.Z`（与页面版本独立），Release 附件是 HTML-only zip，notes 为中文且发布版本正确
 - [ ] 对用户的汇报是中文，包含改动摘要、测试数字、Release / CI 链接
+- [ ] 软件类页面（名称以「器」结尾）：中英双语文案完整（含动态文案与 Worker 消息），默认语言按浏览器、`#langBtn` 可切换并记忆在 `hellohtml-lang`，`<html lang>` 与 `<title>` 跟随切换
+- [ ] 软件类页面：`meta[name="color-scheme"]` 含 `light dark`，`@media (prefers-color-scheme: dark)` 下全部界面可读，Canvas / 二维码 / 图片预览处理正确，二维码保持白底黑码
+- [ ] 软件类页面：没有用高于 Chrome 89 门槛的写法；新增英文默认 / 语言切换保持 / 深色模式测试，子项目 README 写明语言、深色、限制和兼容表（§1.2）；游戏页面未被改动
 
 ## 11. 汇报模板
 

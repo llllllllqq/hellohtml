@@ -3,9 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
     <title>身份证扫描拼接工具 (离线版)</title>
     <style>
         :root {
+            color-scheme: light dark;
             --primary: #2563eb;
             --primary-hover: #1d4ed8;
             --pdf-color: #dc2626;
@@ -16,9 +20,68 @@
             --text-light: #64748b;
             --border: #e2e8f0;
             --success: #10b981;
+            --error: #ef4444;
+            --btn-text: #ffffff;
+            --disabled-bg: #94a3b8;
+            --disabled-text: #ffffff;
+            --spinner-track: rgba(255, 255, 255, 0.3);
+            --upload-bg: #fcfcfd;
+            --upload-hover-bg: #f0f7ff;
+            --upload-ready-bg: #f0fdf4;
+            --tip-bg: #fef3c7;
+            --tip-text: #92400e;
+            --preview-bg: #ffffff;
+            --focus: #2563eb;
+            --shadow: rgba(0, 0, 0, 0.1);
+            --shadow-soft: rgba(0, 0, 0, 0.06);
+            --scroll-track: #f8fafc;
+            --scroll-thumb: #cbd5e1;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --primary: #60a5fa;
+                --primary-hover: #93c5fd;
+                --pdf-color: #f87171;
+                --pdf-hover: #fca5a5;
+                --bg: #0b1220;
+                --card-bg: #111827;
+                --text: #e5e7eb;
+                --text-light: #94a3b8;
+                --border: #334155;
+                --success: #34d399;
+                --error: #f87171;
+                --btn-text: #0b1220;
+                --disabled-bg: #475569;
+                --disabled-text: #cbd5e1;
+                --spinner-track: rgba(203, 213, 225, 0.3);
+                --upload-bg: #0f172a;
+                --upload-hover-bg: #1e293b;
+                --upload-ready-bg: #052e2b;
+                --tip-bg: #422006;
+                --tip-text: #fde68a;
+                --preview-bg: #1e293b;
+                --focus: #93c5fd;
+                --shadow: rgba(0, 0, 0, 0.45);
+                --shadow-soft: rgba(0, 0, 0, 0.35);
+                --scroll-track: #0b1220;
+                --scroll-thumb: #334155;
+            }
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        [hidden] { display: none !important; }
+
+        html {
+            scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+        }
+
+        /* 显式给 Chromium / WebKit 的滚动条上色，老版本也能跟随深色模式 */
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track { background: var(--scroll-track); }
+        ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 5px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-light); }
 
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -37,9 +100,15 @@
             width: 100%;
             background: var(--card-bg);
             border-radius: 16px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            box-shadow: 0 4px 6px -1px var(--shadow), 0 2px 4px -1px var(--shadow-soft);
             padding: 30px;
             margin-top: 20px;
+        }
+
+        .page-head {
+            position: relative;
+            padding: 0 48px 2px;
+            text-align: center;
         }
 
         h1 {
@@ -47,6 +116,31 @@
             margin-bottom: 10px;
             font-size: 24px;
             color: var(--text);
+            overflow-wrap: break-word;
+        }
+
+        .lang-btn {
+            position: absolute;
+            top: 0;
+            right: 0;
+            min-width: 44px;
+            min-height: 44px;
+            padding: 6px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--card-bg);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.2;
+            cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+        }
+
+        .lang-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
         }
 
         .subtitle {
@@ -80,22 +174,48 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            background: #fcfcfd;
+            background: var(--upload-bg);
         }
 
         .upload-card:hover {
             border-color: var(--primary);
-            background: #f0f7ff;
+            background: var(--upload-hover-bg);
         }
 
         .upload-card.has-file {
             border-style: solid;
             border-color: var(--success);
-            background: #f0fdf4;
+            background: var(--upload-ready-bg);
         }
 
+        .upload-card.dragover {
+            border-color: var(--primary);
+            background: var(--upload-hover-bg);
+        }
+
+        /* 不用 display:none，保证文件输入框可以用键盘聚焦，同时视觉上隐藏 */
         .upload-card input[type="file"] {
-            display: none;
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            border: 0;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+        }
+
+        .upload-card:focus-within {
+            outline: 2px solid var(--focus);
+            outline-offset: 2px;
+            border-color: var(--primary);
+        }
+
+        .btn:focus-visible,
+        .lang-btn:focus-visible {
+            outline: 2px solid var(--focus);
+            outline-offset: 2px;
         }
 
         .upload-icon {
@@ -123,7 +243,9 @@
             max-height: 120px;
             border-radius: 8px;
             margin-top: 10px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            background: var(--preview-bg);
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 4px var(--shadow);
         }
 
         .actions {
@@ -151,7 +273,7 @@
 
         .btn {
             flex: 1;
-            color: white;
+            color: var(--btn-text);
             border: none;
             padding: 14px 20px;
             font-size: 15px;
@@ -162,7 +284,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 4px var(--shadow-soft);
         }
 
         .btn .spinner { margin-right: 8px; }
@@ -176,7 +298,8 @@
         .btn-pdf:hover:not(:disabled) { background-color: var(--pdf-hover); }
 
         .btn:disabled {
-            background-color: #94a3b8 !important;
+            background-color: var(--disabled-bg) !important;
+            color: var(--disabled-text);
             cursor: not-allowed;
             box-shadow: none;
         }
@@ -184,9 +307,9 @@
         .spinner {
             width: 18px;
             height: 18px;
-            border: 3px solid rgba(255,255,255,0.3);
+            border: 3px solid var(--spinner-track);
             border-radius: 50%;
-            border-top-color: white;
+            border-top-color: var(--disabled-text);
             animation: spin 0.8s linear infinite;
             display: none;
         }
@@ -203,16 +326,16 @@
             font-weight: 500;
         }
         
-        .status-msg.error { color: #ef4444; }
+        .status-msg.error { color: var(--error); }
         .status-msg.success { color: var(--success); }
 
         .tip {
             margin-top: 30px;
             padding: 15px;
-            background: #fef3c7;
+            background: var(--tip-bg);
             border-radius: 8px;
             font-size: 13px;
-            color: #92400e;
+            color: var(--tip-text);
             line-height: 1.5;
         }
     .ver {
@@ -222,50 +345,64 @@
         margin-left: 8px;
         letter-spacing: 0;
     }
+        @media (max-width: 480px) {
+            body { padding: 12px; }
+            .container { padding: 20px 16px; }
+            .page-head { padding: 0 44px 2px; }
+            h1 { font-size: 21px; }
+        }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>🪪 身份证扫描拼接工具 <span class="ver">v26</span></h1>
-    <p class="subtitle">纯浏览器离线运行 · 自动缩放至真实尺寸 · 自动裁切标准圆角 · 输出 A4 排版</p>
+    <header class="page-head">
+        <h1>🪪 <span data-i18n="heading">身份证扫描拼接工具</span> <span class="ver">v27</span></h1>
+        <button class="lang-btn" id="langBtn" type="button" aria-label="切换到英文" data-i18n-aria-label="langButtonAria">EN</button>
+    </header>
+    <p class="subtitle" data-i18n="subtitle">纯浏览器离线运行 · 自动缩放至真实尺寸 · 自动裁切标准圆角 · 输出 A4 排版</p>
 
     <div class="upload-grid">
         <label class="upload-card" id="card-front">
-            <input type="file" accept="image/*" id="input-front">
+            <input type="file" accept="image/*" id="input-front" aria-label="上传身份证正面" data-i18n-aria-label="uploadFront">
             <div class="upload-icon">📄</div>
-            <div class="upload-text">上传身份证正面</div>
+            <div class="upload-text" data-i18n="uploadFront">上传身份证正面</div>
             <div class="file-name" id="name-front">点击选择或拖拽图片</div>
-            <img class="preview-img" id="preview-front" style="display:none;">
+            <img class="preview-img" id="preview-front" alt="身份证正面预览" data-i18n-alt="frontPreviewAlt" style="display:none;">
         </label>
 
         <label class="upload-card" id="card-back">
-            <input type="file" accept="image/*" id="input-back">
+            <input type="file" accept="image/*" id="input-back" aria-label="上传身份证反面" data-i18n-aria-label="uploadBack">
             <div class="upload-icon">📄</div>
-            <div class="upload-text">上传身份证反面</div>
+            <div class="upload-text" data-i18n="uploadBack">上传身份证反面</div>
             <div class="file-name" id="name-back">点击选择或拖拽图片</div>
-            <img class="preview-img" id="preview-back" style="display:none;">
+            <img class="preview-img" id="preview-back" alt="身份证反面预览" data-i18n-alt="backPreviewAlt" style="display:none;">
         </label>
     </div>
 
     <div class="actions">
         <div class="btn-group">
-            <button class="btn btn-jpg" id="btn-jpg" disabled>
+            <button class="btn btn-jpg" id="btn-jpg" type="button" disabled>
                 <div class="spinner"></div>
-                <span class="btn-text">下载 JPG</span>
+                <span class="btn-text" data-i18n="downloadJpg">下载 JPG</span>
             </button>
-            <button class="btn btn-pdf" id="btn-pdf" disabled>
+            <button class="btn btn-pdf" id="btn-pdf" type="button" disabled>
                 <div class="spinner"></div>
-                <span class="btn-text">下载 PDF</span>
+                <span class="btn-text" data-i18n="downloadPdf">下载 PDF</span>
             </button>
         </div>
-        <div class="status-msg" id="status-msg"></div>
+        <div class="status-msg" id="status-msg" role="status" aria-live="polite"></div>
     </div>
 
-    <div class="tip">
+    <div class="tip" data-lang-block="zh" lang="zh-CN">
         <strong>打印提示：</strong> 打印生成的 JPG 或 PDF 时，请务必在打印设置中选择 <strong>“实际大小”</strong> 或 <strong>“100% 缩放”</strong>，切勿勾选“适应页面”或“缩放至纸张大小”，否则打印出的身份证尺寸将与实物不符。
         <br><br>
         <strong>注意事项：</strong> 请先把身份证用扫描全能王、手机相册自带等文档扫描功能先裁切好，确保选择的身份证照片没有歪斜、没有变形。
+    </div>
+    <div class="tip" data-lang-block="en" lang="en" hidden>
+        <strong>Printing tip:</strong> When printing the generated JPG or PDF, be sure to select <strong>“Actual size”</strong> or <strong>“100% scale”</strong> in the print settings. Do not select “Fit to page” or “Scale to fit paper”, otherwise the printed ID card will not match its real size.
+        <br><br>
+        <strong>Note:</strong> First crop the ID card with a document scanning app such as CamScanner or your phone's built-in document scanner, and make sure the photo you upload is straight and undistorted.
     </div>
 </div>
 
@@ -292,17 +429,163 @@
     window.addEventListener('dragover', (e) => e.preventDefault());
     window.addEventListener('drop', (e) => e.preventDefault());
 
+    // ======================== 界面语言（简体中文 / 英文） ========================
+    const LANG_KEY = 'hellohtml-lang';
+
+    const I18N = {
+        zh: {
+            docTitle: '身份证扫描拼接工具 (离线版)',
+            heading: '身份证扫描拼接工具',
+            subtitle: '纯浏览器离线运行 · 自动缩放至真实尺寸 · 自动裁切标准圆角 · 输出 A4 排版',
+            uploadFront: '上传身份证正面',
+            uploadBack: '上传身份证反面',
+            chooseFile: '点击选择或拖拽图片',
+            frontPreviewAlt: '身份证正面预览',
+            backPreviewAlt: '身份证反面预览',
+            downloadJpg: '下载 JPG',
+            downloadPdf: '下载 PDF',
+            generating: '正在生成 {type}，请稍候...',
+            downloadStarted: '✅ {type} 下载已开始',
+            processFailed: '❌ 处理失败: {detail}',
+            imageLoadError: '图片加载失败，请检查文件格式',
+            langButton: 'EN',
+            langButtonAria: '切换到英文',
+        },
+        en: {
+            docTitle: 'ID Card Scan Stitching Tool (Offline)',
+            heading: 'ID Card Scan Stitching Tool',
+            subtitle: 'Runs fully offline in your browser · Auto-scaled to actual size · Auto-cropped to standard rounded corners · A4 print layout',
+            uploadFront: 'Upload ID card front',
+            uploadBack: 'Upload ID card back',
+            chooseFile: 'Click to choose or drag an image',
+            frontPreviewAlt: 'ID card front preview',
+            backPreviewAlt: 'ID card back preview',
+            downloadJpg: 'Download JPG',
+            downloadPdf: 'Download PDF',
+            generating: 'Generating {type}, please wait...',
+            downloadStarted: '✅ {type} download started',
+            processFailed: '❌ Processing failed: {detail}',
+            imageLoadError: 'Could not load the image. Please check the file format.',
+            langButton: '中文',
+            langButtonAria: 'Switch to Chinese',
+        },
+    };
+
+    let currentLang = 'zh';
+
+    function t(key) {
+        const table = I18N[currentLang] || I18N.zh;
+        return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : key;
+    }
+
+    function readStoredLang() {
+        try {
+            const saved = localStorage.getItem(LANG_KEY);
+            if (saved === 'zh' || saved === 'en') return saved;
+        } catch (err) {
+            // 隐私模式 / 存储被禁用：忽略，回退到浏览器语言
+        }
+        return '';
+    }
+
+    function detectLang() {
+        const saved = readStoredLang();
+        if (saved) return saved;
+        let preferred = '';
+        try {
+            if (navigator.languages && navigator.languages.length) preferred = navigator.languages[0] || '';
+            if (!preferred) preferred = navigator.language || '';
+        } catch (err) {
+            preferred = '';
+        }
+        return /^zh/i.test(String(preferred)) ? 'zh' : 'en';
+    }
+
+    function saveLang(lang) {
+        try {
+            localStorage.setItem(LANG_KEY, lang);
+        } catch (err) {
+            // 写不进去只在本次打开内生效
+        }
+    }
+
     // ======================== UI 交互 ========================
     const inputFront = document.getElementById('input-front');
     const inputBack = document.getElementById('input-back');
     const cardFront = document.getElementById('card-front');
     const cardBack = document.getElementById('card-back');
+    const nameFrontEl = document.getElementById('name-front');
+    const nameBackEl = document.getElementById('name-back');
+    const previewFrontEl = document.getElementById('preview-front');
+    const previewBackEl = document.getElementById('preview-back');
     const btnJpg = document.getElementById('btn-jpg');
     const btnPdf = document.getElementById('btn-pdf');
     const statusMsg = document.getElementById('status-msg');
+    const langBtn = document.getElementById('langBtn');
 
     let fileFront = null;
     let fileBack = null;
+
+    // 状态只保存文案 key 和参数，切换语言时按新语言重绘
+    let statusState = { key: '', type: '', params: {} };
+
+    function renderStatus() {
+        if (!statusState.key) {
+            statusMsg.textContent = '';
+            statusMsg.className = 'status-msg';
+            return;
+        }
+        const params = Object.assign({}, statusState.params);
+        if (params.detailKey) {
+            params.detail = t(params.detailKey);
+            delete params.detailKey;
+        }
+        const text = t(statusState.key).replace(/\{(\w+)\}/g, (match, name) => (
+            Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+        ));
+        statusMsg.textContent = text;
+        statusMsg.className = 'status-msg ' + statusState.type;
+    }
+
+    function setStatus(key, type = '', params = {}) {
+        statusState = key ? { key, type, params } : { key: '', type: '', params: {} };
+        renderStatus();
+    }
+
+    function refreshDefaultFileNames() {
+        // 已选文件的文件名原样保留，不随界面语言翻译
+        if (!fileFront) nameFrontEl.textContent = t('chooseFile');
+        if (!fileBack) nameBackEl.textContent = t('chooseFile');
+    }
+
+    function applyLanguage(lang, persist) {
+        currentLang = lang === 'en' ? 'en' : 'zh';
+        document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
+        document.title = t('docTitle');
+
+        const textNodes = document.querySelectorAll('[data-i18n]');
+        for (const el of textNodes) el.textContent = t(el.getAttribute('data-i18n'));
+
+        const ariaNodes = document.querySelectorAll('[data-i18n-aria-label]');
+        for (const el of ariaNodes) el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
+
+        const altNodes = document.querySelectorAll('[data-i18n-alt]');
+        for (const el of altNodes) el.setAttribute('alt', t(el.getAttribute('data-i18n-alt')));
+
+        const langBlocks = document.querySelectorAll('[data-lang-block]');
+        for (const el of langBlocks) el.hidden = el.getAttribute('data-lang-block') !== currentLang;
+
+        langBtn.textContent = t('langButton');
+        langBtn.setAttribute('aria-label', t('langButtonAria'));
+
+        refreshDefaultFileNames();
+        renderStatus();
+        if (persist) saveLang(currentLang);
+    }
+
+    langBtn.addEventListener('click', () => {
+        applyLanguage(currentLang === 'zh' ? 'en' : 'zh', true);
+    });
 
     function setupUpload(input, card, nameEl, previewEl, setFile) {
         const updateUI = (file) => {
@@ -318,7 +601,7 @@
                 setFile(file);
             } else {
                 card.classList.remove('has-file');
-                nameEl.textContent = '点击选择或拖拽图片';
+                nameEl.textContent = t('chooseFile');
                 previewEl.style.display = 'none';
                 setFile(null);
             }
@@ -328,12 +611,12 @@
         input.addEventListener('change', (e) => updateUI(e.target.files[0]));
         
         // 拖拽支持
-        card.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); card.style.borderColor = '#2563eb'; });
-        card.addEventListener('dragleave', (e) => { e.preventDefault(); e.stopPropagation(); card.style.borderColor = ''; });
+        card.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); card.classList.add('dragover'); });
+        card.addEventListener('dragleave', (e) => { e.preventDefault(); e.stopPropagation(); card.classList.remove('dragover'); });
         card.addEventListener('drop', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            card.style.borderColor = '';
+            card.classList.remove('dragover');
             if (e.dataTransfer.files.length > 0) {
                 input.files = e.dataTransfer.files;
                 updateUI(e.dataTransfer.files[0]);
@@ -341,8 +624,8 @@
         });
     }
 
-    setupUpload(inputFront, cardFront, document.getElementById('name-front'), document.getElementById('preview-front'), (f) => fileFront = f);
-    setupUpload(inputBack, cardBack, document.getElementById('name-back'), document.getElementById('preview-back'), (f) => fileBack = f);
+    setupUpload(inputFront, cardFront, nameFrontEl, previewFrontEl, (f) => fileFront = f);
+    setupUpload(inputBack, cardBack, nameBackEl, previewBackEl, (f) => fileBack = f);
 
     function checkReady() {
         const ready = !!(fileFront && fileBack);
@@ -351,18 +634,17 @@
         if (!ready) setStatus('');
     }
 
-    function setStatus(msg, type = '') {
-        statusMsg.textContent = msg;
-        statusMsg.className = 'status-msg ' + type;
-    }
-
     // ======================== 图像处理核心 ========================
     
     function loadImage(file) {
         return new Promise((resolve, reject) => {
             const img = new Image();
             img.onload = () => resolve(img);
-            img.onerror = () => reject(new Error('图片加载失败，请检查文件格式'));
+            img.onerror = () => {
+                const err = new Error(t('imageLoadError'));
+                err.code = 'imageLoadError';
+                reject(err);
+            };
             img.src = URL.createObjectURL(file);
         });
     }
@@ -375,7 +657,7 @@
         canvas.height = ID_CARD_HEIGHT_PX;
         const ctx = canvas.getContext('2d');
 
-        // 1. 填充白色背景
+        // 1. 填充白色背景（打印纸面固定为白色，不随深色模式反色）
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -415,6 +697,7 @@
         a4Canvas.height = A4_HEIGHT_PX;
         const ctx = a4Canvas.getContext('2d');
 
+        // 导出纸面固定白色，深色模式下也不反色
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, A4_WIDTH_PX, A4_HEIGHT_PX);
 
@@ -515,7 +798,9 @@
         btnPdf.disabled = true;
         const activeBtn = type === 'jpg' ? btnJpg : btnPdf;
         activeBtn.classList.add('loading');
-        setStatus(`正在生成 ${type.toUpperCase()}，请稍候...`);
+        activeBtn.setAttribute('aria-busy', 'true');
+        const typeLabel = type.toUpperCase();
+        setStatus('generating', '', { type: typeLabel });
 
         try {
             const a4Canvas = await getA4Canvas();
@@ -523,26 +808,34 @@
             if (type === 'jpg') {
                 const blob = await new Promise(resolve => a4Canvas.toBlob(resolve, 'image/jpeg', JPG_QUALITY));
                 downloadBlob(blob, '身份证_A4_打印版.jpg');
-                setStatus('✅ JPG 下载已开始', 'success');
+                setStatus('downloadStarted', 'success', { type: typeLabel });
             } else {
                 const pdfJpegBlob = await new Promise(resolve => a4Canvas.toBlob(resolve, 'image/jpeg', 0.92));
                 const jpegArrayBuffer = await pdfJpegBlob.arrayBuffer();
                 const pdfData = generatePDF(jpegArrayBuffer);
                 const pdfBlob = new Blob([pdfData], { type: 'application/pdf' });
                 downloadBlob(pdfBlob, '身份证_A4_打印版.pdf');
-                setStatus('✅ PDF 下载已开始', 'success');
+                setStatus('downloadStarted', 'success', { type: typeLabel });
             }
         } catch (err) {
             console.error(err);
-            setStatus('❌ 处理失败: ' + err.message, 'error');
+            const detailKey = err && err.code === 'imageLoadError' ? 'imageLoadError' : '';
+            setStatus('processFailed', 'error', {
+                detailKey,
+                detail: detailKey ? '' : ((err && err.message) || ''),
+            });
         } finally {
             activeBtn.classList.remove('loading');
+            activeBtn.removeAttribute('aria-busy');
             checkReady();
         }
     }
 
     btnJpg.addEventListener('click', () => handleDownload('jpg'));
     btnPdf.addEventListener('click', () => handleDownload('pdf'));
+
+    // 首次进入：手动选择优先，其次按浏览器首选语言（zh* → 简体中文，其他 → 英文）
+    applyLanguage(detectLang(), false);
 
 </script>
 
