@@ -51,6 +51,33 @@ a:focus, button:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
   margin: 0 auto;
   padding: 32px 16px 40px;
 }
+.head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.head-row h1 { margin-right: 12px; }
+.lang-btn {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.lang-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 h1 {
   margin: 0 0 8px;
   font-size: 32px;
@@ -257,68 +284,71 @@ h1 {
 <body>
 <div class="page">
   <header>
-    <h1>hellohtml <span class="ver">v3</span></h1>
-    <p class="lead">聚合各类创意 HTML 小工具。每个子项目都是独立的纯前端单文件页面，点开就能用，不需要构建、安装依赖或启动后端。</p>
+    <div class="head-row">
+      <h1>hellohtml <span class="ver">v4</span></h1>
+      <button class="lang-btn" id="langBtn" type="button" aria-label="切换到英文">EN</button>
+    </div>
+    <p class="lead" data-i18n="lead">聚合各类创意 HTML 小工具。每个子项目都是独立的纯前端单文件页面，点开就能用，不需要构建、安装依赖或启动后端。</p>
   </header>
 
   <main>
-    <div class="tabs" id="tabs" role="tablist" aria-label="项目分类" hidden>
-      <button class="tab" type="button" role="tab" id="tab-tools" aria-selected="true" aria-controls="panel-tools">工具</button>
-      <button class="tab" type="button" role="tab" id="tab-games" aria-selected="false" aria-controls="panel-games" tabindex="-1">游戏</button>
+    <div class="tabs" id="tabs" role="tablist" aria-label="项目分类" data-i18n-aria="tabsAria" hidden>
+      <button class="tab" type="button" role="tab" id="tab-tools" aria-selected="true" aria-controls="panel-tools" data-i18n="tabTools">工具</button>
+      <button class="tab" type="button" role="tab" id="tab-games" aria-selected="false" aria-controls="panel-games" tabindex="-1" data-i18n="tabGames">游戏</button>
     </div>
 
     <section class="panel" id="panel-tools" role="tabpanel" aria-labelledby="tab-tools">
       <table class="projects">
         <thead>
           <tr>
-            <th scope="col">子项目</th>
-            <th scope="col">说明</th>
-            <th scope="col">打开</th>
+            <th scope="col" data-i18n="colProject">子项目</th>
+            <th scope="col" data-i18n="colDesc">说明</th>
+            <th scope="col" data-i18n="colOpen">打开</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <th scope="row"><a href="身份证拼接器/idcard.html">身份证拼接器</a></th>
-            <td class="desc">身份证正反面扫描件拼接工具</td>
-            <td class="links"><a class="open" href="身份证拼接器/idcard.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="身份证拼接器/idcard.html" data-i18n="projIdcard">身份证拼接器</a></th>
+            <td class="desc" data-i18n="descIdcard">身份证正反面扫描件拼接工具</td>
+            <td class="links"><a class="open" href="身份证拼接器/idcard.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
           <tr>
-            <th scope="row"><a href="音视频剪切器/video-stream-cutter.html">音视频剪切器</a></th>
-            <td class="desc">纯前端无损音视频剪切工具（视频 MP4/MOV、音频 WAV/MP3/M4A/FLAC/OGG）</td>
+            <th scope="row"><a href="音视频剪切器/video-stream-cutter.html" data-i18n="projCutters">音视频剪切器</a></th>
+            <td class="desc" data-i18n="descCutters">纯前端无损音视频剪切工具（视频 MP4/MOV、音频 WAV/MP3/M4A/FLAC/OGG）</td>
             <td class="links">
-              <a class="open" href="音视频剪切器/video-stream-cutter.html">视频剪切</a>
-              <a class="open" href="音视频剪切器/audio-stream-cutter.html">音频剪切</a>
+              <a class="open" href="音视频剪切器/video-stream-cutter.html"><span data-i18n="openVideo">视频剪切</span></a>
+              <a class="open" href="音视频剪切器/audio-stream-cutter.html"><span data-i18n="openAudio">音频剪切</span></a>
             </td>
           </tr>
           <tr>
-            <th scope="row"><a href="音频发生器/tone-generator.html">音频发生器</a></th>
-            <td class="desc">纯前端双声道音频信号发生器（1 Hz–22 kHz、13 种波形/噪声、实时示波器）</td>
-            <td class="links"><a class="open" href="音频发生器/tone-generator.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="音频发生器/tone-generator.html" data-i18n="projTone">音频发生器</a></th>
+            <td class="desc" data-i18n="descTone">纯前端双声道音频信号发生器（1 Hz–22 kHz、13 种波形/噪声、实时示波器）</td>
+            <td class="links"><a class="open" href="音频发生器/tone-generator.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
           <tr>
-            <th scope="row"><a href="文本编辑器/text-editor.html">文本编辑器</a></th>
-            <td class="desc">纯前端单文件文本编辑器（编码识别、查找替换、按编码保存）</td>
-            <td class="links"><a class="open" href="文本编辑器/text-editor.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="文本编辑器/text-editor.html" data-i18n="projTextEditor">文本编辑器</a></th>
+            <td class="desc" data-i18n="descTextEditor">纯前端单文件文本编辑器（编码识别、查找替换、按编码保存）</td>
+            <td class="links"><a class="open" href="文本编辑器/text-editor.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
           <tr>
-            <th scope="row"><a href="文本对比器/text-diff.html">文本对比器</a></th>
-            <td class="desc">纯前端逐行文本对比（左右/上下布局、仅差异、可选行内逐字对比、增删统计）</td>
-            <td class="links"><a class="open" href="文本对比器/text-diff.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="文本对比器/text-diff.html" data-i18n="projTextDiff">文本对比器</a></th>
+            <td class="desc" data-i18n="descTextDiff">纯前端逐行文本对比（左右/上下布局、仅差异、可选行内逐字对比、增删统计）</td>
+            <td class="links"><a class="open" href="文本对比器/text-diff.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
           <tr>
-            <th scope="row"><a href="文本传输器/qr-transfer.html">文本传输器</a></th>
-            <td class="desc">纯前端离线文本 / 二进制文件二维码传输工具（gzip 分片、多张 QR、图片 / ZIP / Office 文件 / 摄像头还原）</td>
-            <td class="links"><a class="open" href="文本传输器/qr-transfer.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="文本传输器/qr-transfer.html" data-i18n="projQr">文本传输器</a></th>
+            <td class="desc" data-i18n="descQr">纯前端离线文本 / 二进制文件二维码传输工具（gzip 分片、多张 QR、图片 / ZIP / Office 文件 / 摄像头还原）</td>
+            <td class="links"><a class="open" href="文本传输器/qr-transfer.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
           <tr>
-            <th scope="row"><a href="提醒器/reminder.html">提醒器</a></th>
-            <td class="desc">纯前端离线定时提醒（每天/每周/每月/一次性）</td>
-            <td class="links"><a class="open" href="提醒器/reminder.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="提醒器/reminder.html" data-i18n="projReminder">提醒器</a></th>
+            <td class="desc" data-i18n="descReminder">纯前端离线定时提醒（每天/每周/每月/一次性）</td>
+            <td class="links"><a class="open" href="提醒器/reminder.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
           <tr>
-            <th scope="row"><a href="差分补丁器/hdiffpatch-ultralow.html">差分补丁器</a></th>
-            <td class="desc">纯前端差分补丁工具（HDiffPatch 编译成 WebAssembly，Worker 流式生成与还原、可调匹配块、一键校验、两列拖放、补丁自带 SHA-1 自动校验）</td>
-            <td class="links"><a class="open" href="差分补丁器/hdiffpatch-ultralow.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="差分补丁器/hdiffpatch-ultralow.html" data-i18n="projHdiff">差分补丁器</a></th>
+            <td class="desc" data-i18n="descHdiff">纯前端差分补丁工具（HDiffPatch 编译成 WebAssembly，Worker 流式生成与还原、可调匹配块、一键校验、两列拖放、补丁自带 SHA-1 自动校验）</td>
+            <td class="links"><a class="open" href="差分补丁器/hdiffpatch-ultralow.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
         </tbody>
       </table>
@@ -328,50 +358,202 @@ h1 {
       <table class="projects">
         <thead>
           <tr>
-            <th scope="col">子项目</th>
-            <th scope="col">说明</th>
-            <th scope="col">打开</th>
+            <th scope="col" data-i18n="colProject">子项目</th>
+            <th scope="col" data-i18n="colDesc">说明</th>
+            <th scope="col" data-i18n="colOpen">打开</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <th scope="row"><a href="21点游戏/21.html">21点游戏</a></th>
-            <td class="desc">21 点（Blackjack）小游戏</td>
+            <th scope="row"><a href="21点游戏/21.html" data-i18n="proj21">21点游戏</a></th>
+            <td class="desc" data-i18n="desc21">21 点（Blackjack）小游戏</td>
             <td class="links">
-              <a class="open" href="21点游戏/21.html">普通版</a>
-              <a class="open" href="21点游戏/21plus.html">Plus 版</a>
+              <a class="open" href="21点游戏/21.html"><span data-i18n="openClassic">普通版</span></a>
+              <a class="open" href="21点游戏/21plus.html"><span data-i18n="openPlus">Plus 版</span></a>
             </td>
           </tr>
           <tr>
-            <th scope="row"><a href="击鼓传花游戏/drum-flower.html">击鼓传花游戏</a></th>
-            <td class="desc">击鼓传花小游戏</td>
-            <td class="links"><a class="open" href="击鼓传花游戏/drum-flower.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="击鼓传花游戏/drum-flower.html" data-i18n="projDrum">击鼓传花游戏</a></th>
+            <td class="desc" data-i18n="descDrum">击鼓传花小游戏</td>
+            <td class="links"><a class="open" href="击鼓传花游戏/drum-flower.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
           <tr>
-            <th scope="row"><a href="文字颜色游戏/stroop-white.html">文字颜色游戏</a></th>
-            <td class="desc">文字颜色（Stroop 效应）挑战</td>
-            <td class="links"><a class="open" href="文字颜色游戏/stroop-white.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="文字颜色游戏/stroop-white.html" data-i18n="projStroop">文字颜色游戏</a></th>
+            <td class="desc" data-i18n="descStroop">文字颜色（Stroop 效应）挑战</td>
+            <td class="links"><a class="open" href="文字颜色游戏/stroop-white.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
           <tr>
-            <th scope="row"><a href="生日老虎机游戏/birthday-slot-machine.html">生日老虎机游戏</a></th>
-            <td class="desc">生日主题老虎机</td>
-            <td class="links"><a class="open" href="生日老虎机游戏/birthday-slot-machine.html">打开<span class="arrow" aria-hidden="true"> →</span></a></td>
+            <th scope="row"><a href="生日老虎机游戏/birthday-slot-machine.html" data-i18n="projBirthday">生日老虎机游戏</a></th>
+            <td class="desc" data-i18n="descBirthday">生日主题老虎机</td>
+            <td class="links"><a class="open" href="生日老虎机游戏/birthday-slot-machine.html"><span data-i18n="open">打开</span><span class="arrow" aria-hidden="true"> →</span></a></td>
           </tr>
         </tbody>
       </table>
     </section>
 
-    <p class="note">所有页面都在浏览器本地处理数据，不上传、不联网；也可以直接双击仓库里的 HTML 文件离线使用。</p>
+    <p class="note" data-i18n="note">所有页面都在浏览器本地处理数据，不上传、不联网；也可以直接双击仓库里的 HTML 文件离线使用。</p>
   </main>
 
   <footer class="footer">
-    <p>hellohtml · 纯前端单文件小工具合集</p>
-    <p><a class="github" href="https://github.com/llllllllqq/hellohtml" target="_blank" rel="noopener">GitHub 仓库</a> · MIT License</p>
+    <p data-i18n="footer">hellohtml · 纯前端单文件小工具合集</p>
+    <p><a class="github" href="https://github.com/llllllllqq/hellohtml" target="_blank" rel="noopener" data-i18n="github">GitHub 仓库</a> · MIT License</p>
   </footer>
 </div>
 
 <script>
 (function () {
+  var LANG_KEY = 'hellohtml-lang';
+  var I18N = {
+    zh: {
+      title: 'hellohtml · 纯前端小工具合集',
+      metaDesc: 'hellohtml：聚合各类创意 HTML 小工具，纯前端、单文件、离线可用。',
+      lead: '聚合各类创意 HTML 小工具。每个子项目都是独立的纯前端单文件页面，点开就能用，不需要构建、安装依赖或启动后端。',
+      tabsAria: '项目分类',
+      tabTools: '工具',
+      tabGames: '游戏',
+      colProject: '子项目',
+      colDesc: '说明',
+      colOpen: '打开',
+      open: '打开',
+      openVideo: '视频剪切',
+      openAudio: '音频剪切',
+      openClassic: '普通版',
+      openPlus: 'Plus 版',
+      projIdcard: '身份证拼接器',
+      descIdcard: '身份证正反面扫描件拼接工具',
+      projCutters: '音视频剪切器',
+      descCutters: '纯前端无损音视频剪切工具（视频 MP4/MOV、音频 WAV/MP3/M4A/FLAC/OGG）',
+      projTone: '音频发生器',
+      descTone: '纯前端双声道音频信号发生器（1 Hz–22 kHz、13 种波形/噪声、实时示波器）',
+      projTextEditor: '文本编辑器',
+      descTextEditor: '纯前端单文件文本编辑器（编码识别、查找替换、按编码保存）',
+      projTextDiff: '文本对比器',
+      descTextDiff: '纯前端逐行文本对比（左右/上下布局、仅差异、可选行内逐字对比、增删统计）',
+      projQr: '文本传输器',
+      descQr: '纯前端离线文本 / 二进制文件二维码传输工具（gzip 分片、多张 QR、图片 / ZIP / Office 文件 / 摄像头还原）',
+      projReminder: '提醒器',
+      descReminder: '纯前端离线定时提醒（每天/每周/每月/一次性）',
+      projHdiff: '差分补丁器',
+      descHdiff: '纯前端差分补丁工具（HDiffPatch 编译成 WebAssembly，Worker 流式生成与还原、可调匹配块、一键校验、两列拖放、补丁自带 SHA-1 自动校验）',
+      proj21: '21点游戏',
+      desc21: '21 点（Blackjack）小游戏',
+      projDrum: '击鼓传花游戏',
+      descDrum: '击鼓传花小游戏',
+      projStroop: '文字颜色游戏',
+      descStroop: '文字颜色（Stroop 效应）挑战',
+      projBirthday: '生日老虎机游戏',
+      descBirthday: '生日主题老虎机',
+      note: '所有页面都在浏览器本地处理数据，不上传、不联网；也可以直接双击仓库里的 HTML 文件离线使用。',
+      footer: 'hellohtml · 纯前端单文件小工具合集',
+      github: 'GitHub 仓库',
+      langBtn: 'EN',
+      langAria: '切换到英文'
+    },
+    en: {
+      title: 'hellohtml · Pure Front-end Tools',
+      metaDesc: 'hellohtml: a collection of creative HTML tools — single-file, pure front-end, and fully offline.',
+      lead: 'A collection of creative HTML tools. Every subproject is a standalone single-file page that opens with a double-click — no build, no dependencies, no backend.',
+      tabsAria: 'Project categories',
+      tabTools: 'Tools',
+      tabGames: 'Games',
+      colProject: 'Project',
+      colDesc: 'Description',
+      colOpen: 'Open',
+      open: 'Open',
+      openVideo: 'Cut video',
+      openAudio: 'Cut audio',
+      openClassic: 'Classic',
+      openPlus: 'Plus',
+      projIdcard: 'ID Card Stitcher',
+      descIdcard: 'Stitch scans of the front and back of an ID card',
+      projCutters: 'Audio & Video Cutter',
+      descCutters: 'Lossless audio/video trimming in the browser (video MP4/MOV; audio WAV/MP3/M4A/FLAC/OGG)',
+      projTone: 'Tone Generator',
+      descTone: 'Dual-channel audio signal generator (1 Hz–22 kHz, 13 waveforms/noise, live oscilloscope)',
+      projTextEditor: 'Text Editor',
+      descTextEditor: 'Single-file text editor (encoding detection, find & replace, save in the original encoding)',
+      projTextDiff: 'Text Differ',
+      descTextDiff: 'Line-by-line text comparison (side-by-side / stacked, changed lines only, optional inline highlighting, add/delete counts)',
+      projQr: 'QR Transfer',
+      descQr: 'Offline text and binary-file transfer via QR codes (gzip chunking, multiple QRs, restore from images / ZIP / Office files / camera)',
+      projReminder: 'Reminder',
+      descReminder: 'Offline scheduled reminders (daily / weekly / monthly / one-time)',
+      projHdiff: 'HDiff Patch',
+      descHdiff: 'Diff and patch tool built on HDiffPatch compiled to WebAssembly (streaming generation and restore in a Worker, adjustable match block, one-click verification, two-column drag & drop, built-in SHA-1 checks)',
+      proj21: 'Blackjack',
+      desc21: 'Blackjack card game',
+      projDrum: 'Drum & Flower',
+      descDrum: 'Drum-and-flower passing game',
+      projStroop: 'Color Word',
+      descStroop: 'Word color (Stroop effect) challenge',
+      projBirthday: 'Birthday Slot',
+      descBirthday: 'Birthday-themed slot machine',
+      note: 'All pages process data locally in your browser — nothing is uploaded and no network is used. You can also double-click any HTML file in the repository to use it offline.',
+      footer: 'hellohtml · A collection of single-file front-end tools',
+      github: 'GitHub Repository',
+      langBtn: '中文',
+      langAria: 'Switch to Chinese'
+    }
+  };
+  var LANG = detectLang();
+
+  function detectLang() {
+    try {
+      var saved = localStorage.getItem(LANG_KEY);
+      if (saved === 'zh' || saved === 'en') return saved;
+    } catch (e) {}
+    var nav = '';
+    try {
+      if (navigator.languages && navigator.languages.length) nav = navigator.languages[0] || '';
+    } catch (e) {}
+    if (!nav) {
+      try { nav = navigator.language || ''; } catch (e) {}
+    }
+    return /^zh/i.test(String(nav)) ? 'zh' : 'en';
+  }
+
+  function t(key) {
+    var table = I18N[LANG] || I18N.zh;
+    return (table[key] !== undefined ? table[key] : (I18N.zh[key] !== undefined ? I18N.zh[key] : key));
+  }
+
+  function applyLang() {
+    document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+    document.title = t('title');
+    var meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', t('metaDesc'));
+    var nodes = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].textContent = t(nodes[i].getAttribute('data-i18n'));
+    }
+    nodes = document.querySelectorAll('[data-i18n-aria]');
+    for (var j = 0; j < nodes.length; j++) {
+      nodes[j].setAttribute('aria-label', t(nodes[j].getAttribute('data-i18n-aria')));
+    }
+    var langBtn = document.getElementById('langBtn');
+    if (langBtn) {
+      langBtn.textContent = t('langBtn');
+      langBtn.setAttribute('aria-label', t('langAria'));
+    }
+  }
+
+  var langBtn = document.getElementById('langBtn');
+  if (langBtn) {
+    langBtn.addEventListener('click', function () {
+      LANG = LANG === 'zh' ? 'en' : 'zh';
+      try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
+      applyLang();
+    });
+  }
+  window.addEventListener('storage', function (event) {
+    if (event.key === LANG_KEY && (event.newValue === 'zh' || event.newValue === 'en') &&
+        event.newValue !== LANG) {
+      LANG = event.newValue;
+      applyLang();
+    }
+  });
+  applyLang();
+
   var tablist = document.getElementById('tabs');
   if (!tablist) return;
 

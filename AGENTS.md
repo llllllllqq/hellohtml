@@ -69,6 +69,8 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 
 > 游戏类子项目（名称以「游戏」结尾）不做这些要求，也不要为了“统一”去改它们的语言、深色模式或动效。
 
+> 根主页 `index.html` 虽然不属于任何子项目，也按同一套约定支持中英双语（`#langBtn`、`hellohtml-lang`、`<html lang>` 与标题 / 描述同步）和自动深色模式；修改主页时要同样补语言与深色测试，`tests/home.spec.js` 已覆盖。
+
 ## 2. 常用命令
 
 | 目的 | 命令 |
@@ -464,9 +466,9 @@ gh release edit vX.Y.Z --repo llllllllqq/hellohtml --notes-file notes.md
 - [ ] 推 main 后 CI 全绿（0 failed）
 - [ ] 需要发版时：标签为 `vX.Y.Z`（与页面版本独立），Release 附件是 HTML-only zip，notes 为中文且发布版本正确
 - [ ] 对用户的汇报是中文，包含改动摘要、测试数字、Release / CI 链接
-- [ ] 软件类页面（名称以「器」结尾）：中英双语文案完整（含动态文案与 Worker 消息），默认语言按浏览器、`#langBtn` 可切换并记忆在 `hellohtml-lang`，`<html lang>` 与 `<title>` 跟随切换
-- [ ] 软件类页面：`meta[name="color-scheme"]` 含 `light dark`，`@media (prefers-color-scheme: dark)` 下全部界面可读，Canvas / 二维码 / 图片预览处理正确，二维码保持白底黑码
-- [ ] 软件类页面：没有用高于 Chrome 89 门槛的写法；新增英文默认 / 语言切换保持 / 深色模式测试，子项目 README 写明语言、深色、限制和兼容表（§1.2）；游戏页面未被改动
+- [ ] 软件类页面（名称以「器」结尾）与根主页 `index.html`：中英双语文案完整（含动态文案与 Worker 消息），默认语言按浏览器、`#langBtn` 可切换并记忆在 `hellohtml-lang`，`<html lang>` 与 `<title>` 跟随切换
+- [ ] 软件类页面与根主页：`meta[name="color-scheme"]` 含 `light dark`，`@media (prefers-color-scheme: dark)` 下全部界面可读，Canvas / 二维码 / 图片预览处理正确，二维码保持白底黑码
+- [ ] 软件类页面与根主页：没有用高于 Chrome 89 门槛的写法；新增英文默认 / 语言切换保持 / 深色模式测试，子项目 README 写明语言、深色、限制和兼容表（§1.2）；游戏页面未被改动
 
 ## 11. 汇报模板
 
