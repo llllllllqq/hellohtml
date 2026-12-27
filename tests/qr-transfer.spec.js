@@ -101,6 +101,30 @@ async function makeDocx(page, pngs, refs) {
   };
 }
 
+/** 让页面进入“摄像头不可用”分支，避免测试环境真的取流。 */
+async function disableCamera(page) {
+  await page.addInitScript(() => {
+    try {
+      Object.defineProperty(Navigator.prototype, 'mediaDevices', {
+        get: () => undefined,
+        configurable: true,
+      });
+    } catch (error) {
+      // 个别浏览器不能改原型；退而把实例上的 getUserMedia 去掉，页面同样进入不可用分支。
+      try {
+        if (navigator.mediaDevices) {
+          Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+            value: undefined,
+            configurable: true,
+          });
+        }
+      } catch (ignored) {
+        // 测试仍会读取页面提示，失败时能看到实际文案。
+      }
+    }
+  });
+}
+
 test.describe('文本传输器', () => {
   test('初始状态：默认生成参数、离线资源、许可区和移动端布局', async ({ page }) => {
     const errors = [];
@@ -165,6 +189,38 @@ test.describe('文本传输器', () => {
     expect(errors).toEqual([]);
   });
 
+  test('预览：点击二维码或下方空白循环翻页，只有上方空白退出', async ({ page }) => {
+    await page.goto(PAGE);
+
+    await page.locator('#textInput').fill(`${SAMPLE}\n${SAMPLE}`);
+    await page.locator('#capInput').fill('100');
+    await page.locator('#eccInput').selectOption('M');
+    await page.locator('#btnGenerate').click();
+    await expect(page.locator('#genResult')).toBeVisible();
+    await page.locator('#btnPreview').click();
+    await expect(page.locator('#preview')).toBeVisible();
+    await expect(page.locator('#previewCounter')).toContainText('1 / 2');
+    await expect(page.locator('#previewBottom')).toContainText('点击二维码或下方空白切换下一张');
+
+    const canvas = page.locator('#previewCanvas');
+    await canvas.click();
+    await expect(page.locator('#previewCounter')).toContainText('2 / 2');
+    // 最后一张继续点二维码应回到第一张，而不是退出预览。
+    await canvas.click();
+    await expect(page.locator('#previewCounter')).toContainText('1 / 2');
+    await expect(page.locator('#preview')).toBeVisible();
+
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('预览二维码不可见');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height + 12);
+    await expect(page.locator('#previewCounter')).toContainText('2 / 2');
+    await expect(page.locator('#preview')).toBeVisible();
+
+    // 只有二维码上方的黑色区域用于退出，方便手指遮住二维码时翻页。
+    await page.mouse.click(box.x + box.width / 2, box.y - 12);
+    await expect(page.locator('#preview')).toBeHidden();
+  });
+
   test('导入图片：缺张提示、重复计数、补张后还原', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -219,26 +275,7 @@ test.describe('文本传输器', () => {
   });
 
   test('摄像头不可用：给出明确提示并保留图片导入入口', async ({ page }) => {
-    await page.addInitScript(() => {
-      try {
-        Object.defineProperty(Navigator.prototype, 'mediaDevices', {
-          get: () => undefined,
-          configurable: true,
-        });
-      } catch (error) {
-        // 个别浏览器不能改原型；退而把实例上的 getUserMedia 去掉，页面同样进入不可用分支。
-        try {
-          if (navigator.mediaDevices) {
-            Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-              value: undefined,
-              configurable: true,
-            });
-          }
-        } catch (ignored) {
-          // 测试仍会读取页面提示，失败时能看到实际文案。
-        }
-      }
-    });
+    await disableCamera(page);
     await page.goto(PAGE);
     await page.locator('#tabRestore').click();
 
@@ -247,6 +284,41 @@ test.describe('文本传输器', () => {
     await expect(page.locator('#cameraNote')).toContainText('当前环境无法调用摄像头');
     await expect(page.locator('#btnCamera')).toBeEnabled();
     await expect(page.locator('#btnPick')).toBeEnabled();
+  });
+
+  test('摄像头：识别进度在取景框上方，再次打开前先清空上次结果', async ({ page }) => {
+    await disableCamera(page);
+    await page.goto(PAGE);
+
+    const order = await page.evaluate(() => {
+      const following = Node.DOCUMENT_POSITION_FOLLOWING;
+      const status = document.getElementById('restoreStatus');
+      const progress = document.getElementById('restoreProgress');
+      const camera = document.getElementById('cameraBox');
+      return {
+        progressBeforeCamera: !!(progress.compareDocumentPosition(camera) & following),
+        statusBeforeCamera: !!(status.compareDocumentPosition(camera) & following),
+      };
+    });
+    expect(order.progressBeforeCamera).toBe(true);
+    expect(order.statusBeforeCamera).toBe(true);
+
+    const { zipBuffer, text } = await generateZip(page);
+    await page.locator('#tabRestore').click();
+    await page.locator('#fileInput').setInputFiles({
+      name: 'qr-codes-2.zip',
+      mimeType: 'application/zip',
+      buffer: zipBuffer,
+    });
+    await expect(page.locator('#outputWrap')).toBeVisible();
+    await expect(page.locator('#textOutput')).toHaveValue(text);
+
+    // 不先点“清空重来”，直接再次打开摄像头也应从干净状态开始。
+    await page.locator('#btnCamera').click();
+    await expect(page.locator('#outputWrap')).toBeHidden();
+    await expect(page.locator('#restoreStatus')).toBeHidden();
+    await expect(page.locator('#textOutput')).toHaveValue('');
+    await expect(page.locator('#cameraNote')).toContainText('当前环境无法调用摄像头');
   });
 
   test('二进制文件：按文件生成、还原后自动下载并可重新下载', async ({ page }) => {
@@ -495,6 +567,7 @@ test.describe('文本传输器 · 英文界面', () => {
     await expect(page.locator('#btnCamera')).toHaveText('Open camera');
     await expect(page.locator('#restoreHint')).toContainText('Select multiple QR images');
     await expect(page.locator('#restoreHint')).not.toContainText('支持多选');
+    await expect(page.locator('#previewBottom')).toContainText('Tap the QR code or the area below');
 
     await expectResponsiveViewport(page);
     await expectNoHorizontalScroll(page);

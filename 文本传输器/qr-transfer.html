@@ -480,7 +480,7 @@ select option { background: var(--card); color: var(--text); }
 <body>
 <div class="app">
   <header class="top">
-    <h1><span data-i18n="app.title">文本二维码</span> <span class="ver">v3</span></h1>
+    <h1><span data-i18n="app.title">文本二维码</span> <span class="ver">v4</span></h1>
     <div class="top-actions">
       <span class="offline" data-i18n="app.offline">离线 · 本地</span>
       <button type="button" id="langBtn" class="lang" aria-label="切换到英文" title="切换到英文">EN</button>
@@ -558,13 +558,6 @@ select option { background: var(--card); color: var(--text); }
         <select id="cameraSelect"></select>
       </div>
 
-      <div id="cameraBox" class="camera hidden">
-        <video id="video" playsinline muted autoplay></video>
-      </div>
-
-      <p class="hint" id="restoreHint" data-i18n="restore.hint">支持多选二维码图片、选择 ZIP / DOCX / XLSX / PPTX，或用摄像头扫描；自动识别文本或二进制文件；顺序无关，可分批补扫。单张容量越大二维码越密，导入时请保证画面清晰完整。</p>
-      <p class="hint danger hidden" id="cameraNote"></p>
-
       <div id="restoreProgress" class="progress hidden">
         <div class="bar"><i id="restoreBar"></i></div>
         <div class="progress-text" id="restoreProgressText"></div>
@@ -575,6 +568,13 @@ select option { background: var(--card); color: var(--text); }
         <div class="summary-sub" id="restoreSub"></div>
         <div class="summary-sub" id="restoreExtra"></div>
       </div>
+
+      <div id="cameraBox" class="camera hidden">
+        <video id="video" playsinline muted autoplay></video>
+      </div>
+
+      <p class="hint" id="restoreHint" data-i18n="restore.hint">支持多选二维码图片、选择 ZIP / DOCX / XLSX / PPTX，或用摄像头扫描；自动识别文本或二进制文件；顺序无关，可分批补扫。单张容量越大二维码越密，导入时请保证画面清晰完整。</p>
+      <p class="hint danger hidden" id="cameraNote"></p>
 
       <div id="outputWrap" class="hidden">
         <div id="textOutputWrap">
@@ -889,7 +889,7 @@ SOFTWARE.
 <div id="preview" class="preview hidden" role="dialog" aria-modal="true" aria-label="二维码预览" data-i18n-aria-label="preview.aria">
   <div class="preview-top" id="previewCounter"></div>
   <canvas id="previewCanvas"></canvas>
-  <div class="preview-bottom" data-i18n="preview.bottom">点击二维码切换下一张 · 点击空白处退出</div>
+  <div class="preview-bottom" id="previewBottom" data-i18n="preview.bottom.many">点击二维码或下方空白切换下一张</div>
 </div>
 
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
@@ -13381,9 +13381,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       'lic.period': '。',
       'lic.show': '展开第三方许可证全文',
       'preview.aria': '二维码预览',
-      'preview.bottom': '点击二维码切换下一张 · 点击空白处退出',
-      'preview.counter.many': '{index} / {total} · 点击二维码切换',
-      'preview.counter.one': '{index} / {total} · 点击二维码或空白退出',
+      'preview.bottom.many': '点击二维码或下方空白切换下一张',
+      'preview.bottom.one': '点击上方空白退出',
+      'preview.counter.many': '{index} / {total} · 点击上方空白退出',
+      'preview.counter.one': '{index} / {total} · 点击上方空白退出',
       'lang.switch': '切换到英文',
       'list.sep': '、',
       'gen.cap.invalid': '每张最大字节需为正整数',
@@ -13510,9 +13511,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       'lic.period': '.',
       'lic.show': 'Show full third-party license texts',
       'preview.aria': 'QR code preview',
-      'preview.bottom': 'Tap the QR code for the next sheet · Tap outside to close',
-      'preview.counter.many': '{index} / {total} · Tap the QR code for the next',
-      'preview.counter.one': '{index} / {total} · Tap the QR code or outside to close',
+      'preview.bottom.many': 'Tap the QR code or the area below for the next sheet',
+      'preview.bottom.one': 'Tap above the QR code to close',
+      'preview.counter.many': '{index} / {total} · Tap above the QR code to close',
+      'preview.counter.one': '{index} / {total} · Tap above the QR code to close',
       'lang.switch': 'Switch to Chinese',
       'list.sep': ', ',
       'gen.cap.invalid': 'Max bytes per sheet must be a positive integer',
@@ -13849,6 +13851,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var preview = $('preview');
   var previewCanvas = $('previewCanvas');
   var previewCounter = $('previewCounter');
+  var previewBottom = $('previewBottom');
   var toastEl = $('toast');
   var langBtn = $('langBtn');
 
@@ -14454,6 +14457,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       index: state.previewIndex + 1,
       total: state.gen.total
     });
+    previewBottom.textContent = t(state.gen.total > 1 ? 'preview.bottom.many' : 'preview.bottom.one');
   }
 
   function drawPreview() {
@@ -14512,18 +14516,18 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function previewNext() {
     if (!state.gen) { closePreview(); return; }
-    if (state.previewIndex + 1 >= state.gen.total) {
-      closePreview();
-      return;
-    }
-    state.previewIndex++;
+    if (state.gen.total < 2) return;
+    state.previewIndex = (state.previewIndex + 1) % state.gen.total;
     drawPreview();
   }
   btnPreview.addEventListener('click', openPreview);
 
   preview.addEventListener('click', function (e) {
-    if (e.target === previewCanvas) previewNext();
-    else closePreview();
+    // 二维码及下方区域负责翻页；只有二维码上方的黑色区域用于退出，
+    // 这样手机上点按翻页时手指遮住二维码也不会误触发退出。
+    var rect = previewCanvas.getBoundingClientRect();
+    if (e.clientY < rect.top) closePreview();
+    else previewNext();
   });
   document.addEventListener('keydown', function (e) {
     if (preview.classList.contains('hidden')) return;
@@ -15437,8 +15441,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   btnCamera.addEventListener('click', function () {
-    if (cam.running) stopCamera();
-    else startCamera();
+    if (cam.running) {
+      stopCamera();
+    } else {
+      // 每次打开摄像头都从干净状态开始，避免上一次已完成的分片占优而忽略新扫码。
+      resetRestore();
+      startCamera();
+    }
   });
   cameraSelect.addEventListener('change', function () {
     cam.selectedId = cameraSelect.value || '';
