@@ -29,7 +29,8 @@
 - 新增 `tests/text-encoding-converter.spec.js`：初始状态与离线 / 移动端布局、16 种可逆编码的固定向量与往返、换行 / Tab / 空格、4 种哈希与单向提示、解码容错、无效输入错误与内容保留、英文浏览器默认、手动切换 + 刷新保持 + 成功 / 错误 / 单向状态重绘、系统深色模式配色
 - 新增结构测试：软件类页面与根主页必须含 `#langBtn`、`data-i18n`、`hellohtml-lang`、`color-scheme: light dark` 与 `prefers-color-scheme: dark`
 - `tests/home.spec.js` 补充中文 / 英文下文本编解码器入口的断言，确认主页名称和英文名称都随语言切换
-- 本地用 Node 对页面内联编码器跑过固定向量、4 种哈希对照 `crypto`、错误分支和语言 / 持久化 / 状态重绘的 DOM 桩检查；Playwright 结果以云端 CI 为准
+- 本地用 Node 对页面内联编码器跑过固定向量、4 种哈希对照 `crypto`、错误分支和语言 / 持久化 / 状态重绘的 DOM 桩检查
+- CI：**586 passed / 212 skipped / 0 failed**，桌面 Chrome、Pixel 5、iPhone 13 全绿
 
 ### 版本
 
