@@ -70,6 +70,28 @@ test.describe('仓库结构自检', () => {
     }
   });
 
+  test('软件类页面与根主页具备语言按钮、共享语言 key 和自动深色基础', () => {
+    // 软件类（目录名以「器」结尾）和根主页的语言 / 深色是硬性门槛；
+    // 这里检查静态标记，具体交互与配色由各自的 Playwright 用例验证。
+    const pages = ['index.html'];
+    for (const folder of subprojects().filter((name) => name.endsWith('器'))) {
+      for (const page of fs.readdirSync(path.join(ROOT, folder)).filter((name) => name.endsWith('.html'))) {
+        pages.push(`${folder}/${page}`);
+      }
+    }
+
+    for (const rel of pages) {
+      const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      expect(html, `${rel} 缺少 #langBtn`).toContain('id="langBtn"');
+      expect(html, `${rel} 缺少 data-i18n`).toContain('data-i18n');
+      expect(html, `${rel} 缺少共用语言 key`).toContain('hellohtml-lang');
+      expect(html, `${rel} 缺少 light dark 的 color-scheme meta`).toContain(
+        '<meta name="color-scheme" content="light dark">',
+      );
+      expect(html, `${rel} 缺少深色媒体查询`).toContain('@media (prefers-color-scheme: dark)');
+    }
+  });
+
   test('页面版本号与各自提交次数一致（发版时 CI 也用同一个脚本）', () => {
     const output = execFileSync(process.execPath, [path.join(ROOT, 'scripts/versions.js'), 'check'], {
       encoding: 'utf8',

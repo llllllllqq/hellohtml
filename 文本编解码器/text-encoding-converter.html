@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>文本编解码器</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #222222;
+  --muted: #555555;
+  --placeholder: #6b6b6b;
+  --field-bg: #ffffff;
+  --border: #b8b8b8;
+  --btn-bg: #e8e8e8;
+  --btn-hover: #dcdcdc;
+  --hint-bg: #f7f7f7;
+  --focus: #245f9e;
+  --error: #b42323;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #1e1e1e;
+    --fg: #e8e8e8;
+    --muted: #b0b0b0;
+    --placeholder: #8c8c8c;
+    --field-bg: #252525;
+    --border: #5a5a5a;
+    --btn-bg: #333333;
+    --btn-hover: #404040;
+    --hint-bg: #272727;
+    --focus: #6ea8e1;
+    --error: #ff8585;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); }
+html { scrollbar-color: var(--border) var(--bg); }
+body {
+  padding: 20px;
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+select, button, textarea { font: inherit; }
+.app-shell { max-width: 1200px; margin: 0 auto; }
+.app-head { display: flex; align-items: flex-start; justify-content: space-between; margin: 0 0 18px; }
+.app-title { flex: 1 1 auto; min-width: 0; margin: 0 12px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; }
+.lang-btn {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--btn-bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.ver {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-family: Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.type-bar { display: flex; align-items: center; }
+.type-bar label { flex: 0 0 auto; margin-right: 10px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+select {
+  max-width: 100%;
+  height: 42px;
+  padding: 6px 10px;
+  background: var(--field-bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 15px;
+}
+.hint {
+  margin: 10px 0 12px;
+  padding: 8px 12px;
+  background: var(--hint-bg);
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.workspace { display: flex; align-items: center; }
+.pane { flex: 1 1 0; min-width: 0; }
+.pane-label { display: block; margin: 0 0 8px; font-size: 15px; line-height: 21px; font-weight: 600; }
+textarea {
+  display: block;
+  width: 100%;
+  height: 360px;
+  padding: 10px 12px;
+  resize: vertical;
+  background: var(--field-bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  tab-size: 4;
+  scrollbar-color: var(--border) var(--field-bg);
+  scrollbar-width: thin;
+}
+textarea::placeholder { color: var(--placeholder); opacity: 1; }
+html::-webkit-scrollbar, textarea::-webkit-scrollbar { width: 10px; height: 10px; }
+html::-webkit-scrollbar-track, textarea::-webkit-scrollbar-track { background: var(--field-bg); }
+html::-webkit-scrollbar-track { background: var(--bg); }
+html::-webkit-scrollbar-thumb, textarea::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
+.actions {
+  flex: 0 0 120px;
+  width: 120px;
+  padding: 0 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+.actions button {
+  display: block;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: var(--btn-bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 15px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#decodeBtn { margin-top: 10px; }
+@media (hover: hover) {
+  .actions button:hover, .lang-btn:hover { background: var(--btn-hover); }
+}
+.actions button:active, .lang-btn:active { background: var(--btn-hover); }
+select:focus, button:focus, textarea:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--focus);
+}
+.status {
+  min-height: 21px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+.status.error { color: var(--error); }
+.status.notice { color: var(--fg); }
+
+@media (max-width: 760px) {
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body { padding: 0; }
+  .app-shell {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    top: 6px;
+    width: auto;
+    max-width: none;
+    height: var(--app-height, calc(100vh - 12px));
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .app-head { flex: 0 0 auto; margin: 0 0 6px; }
+  .app-title { margin: 0 8px 0 0; font-size: 18px; line-height: 24px; }
+  .lang-btn { min-height: 38px; padding: 4px 10px; font-size: 13px; }
+  .type-bar { flex: 0 0 auto; margin-bottom: 4px; }
+  .type-bar label { margin-right: 8px; font-size: 14px; }
+  .type-bar select {
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+    max-width: none;
+    height: 38px;
+    padding: 4px 8px;
+    font-size: 14px;
+  }
+  .hint {
+    flex: 0 0 auto;
+    margin: 0 0 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .workspace {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pane { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .pane-label { flex: 0 0 auto; margin: 0 0 3px; font-size: 13px; line-height: 18px; }
+  .workspace textarea {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    resize: none;
+    padding: 8px 10px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .actions {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 6px 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+  }
+  .actions button { flex: 1 1 0; width: auto; max-width: 220px; height: 44px; min-height: 44px; }
+  .actions #decodeBtn { margin-top: 0; margin-left: 10px; }
+  .status {
+    flex: 0 0 auto;
+    height: 18px;
+    min-height: 18px;
+    margin: 4px 0 0;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app-shell.compact .hint { display: none; }
+}
+</style>
+</head>
+<body>
+<main class="app-shell">
+  <header class="app-head">
+    <h1 class="app-title"><span data-i18n="title">文本编解码器</span> <span class="ver">v1</span></h1>
+    <button id="langBtn" type="button" class="lang-btn" aria-label="切换到英文" title="切换到英文" data-i18n="langBtn" data-i18n-aria="langAria" data-i18n-title="langAria">EN</button>
+  </header>
+
+  <div class="type-bar">
+    <label for="encoding" id="encodingLabel" data-i18n="encodingLabel">编码类型</label>
+    <select id="encoding" name="encoding">
+      <optgroup label="常用编码" data-i18n-label="groups.common">
+        <option value="base32" data-i18n="options.base32">Base32</option>
+        <option value="base64" data-i18n="options.base64" selected>Base64</option>
+        <option value="base64url" data-i18n="options.base64url">Base64URL（URL 安全）</option>
+        <option value="base58" data-i18n="options.base58">Base58</option>
+        <option value="morse" data-i18n="options.morse">摩斯电码</option>
+        <option value="url" data-i18n="options.url">URL 编码（%XX）</option>
+        <option value="formurl" data-i18n="options.formurl">表单 URL 编码（+ / %XX）</option>
+        <option value="html" data-i18n="options.html">HTML 实体</option>
+      </optgroup>
+      <optgroup label="进制与字符表示" data-i18n-label="groups.radix">
+        <option value="ascii" data-i18n="options.ascii">ASCII 码（十进制）</option>
+        <option value="binary" data-i18n="options.binary">二进制（2 进制）</option>
+        <option value="octal" data-i18n="options.octal">八进制（8 进制）</option>
+        <option value="hex" data-i18n="options.hex">十六进制（16 进制 / Hex）</option>
+        <option value="unicode" data-i18n="options.unicode">Unicode（U+XXXX）</option>
+        <option value="escape" data-i18n="options.escape">Unicode 转义（\uXXXX）</option>
+        <option value="utf16le" data-i18n="options.utf16le">UTF-16LE（十六进制）</option>
+        <option value="utf16be" data-i18n="options.utf16be">UTF-16BE（十六进制）</option>
+      </optgroup>
+      <optgroup label="哈希摘要（单向，不可解码）" data-i18n-label="groups.hash">
+        <option value="md5" data-i18n="options.md5">MD5（单向）</option>
+        <option value="sha1" data-i18n="options.sha1">SHA-1（单向）</option>
+        <option value="sha256" data-i18n="options.sha256">SHA-256（单向）</option>
+        <option value="sha512" data-i18n="options.sha512">SHA-512（单向）</option>
+      </optgroup>
+    </select>
+  </div>
+
+  <p id="formatHint" class="hint"></p>
+
+  <div class="workspace">
+    <section class="pane" id="inputPane">
+      <label for="inputText" id="inputLabel" class="pane-label" data-i18n="inputLabel">输入</label>
+      <textarea id="inputText" rows="8" wrap="soft" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="输入纯文本" aria-describedby="formatHint status" data-i18n-placeholder="inputPlaceholder"></textarea>
+    </section>
+
+    <div class="actions">
+      <button type="button" id="encodeBtn" data-i18n="encode">编码</button>
+      <button type="button" id="decodeBtn" data-i18n="decode">解码</button>
+    </div>
+
+    <section class="pane" id="outputPane">
+      <label for="outputText" id="outputLabel" class="pane-label" data-i18n="outputLabel">输出</label>
+      <textarea id="outputText" rows="8" wrap="soft" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="输出纯文本；也可在此粘贴编码文本后点击“解码”" aria-describedby="formatHint status" data-i18n-placeholder="outputPlaceholder"></textarea>
+    </section>
+  </div>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var LANG_KEY = 'hellohtml-lang';
+  var currentLang = 'zh';
+  var hasOwn = Object.prototype.hasOwnProperty;
+
+  var I18N = {
+    zh: {
+      title: '文本编解码器',
+      encodingLabel: '编码类型',
+      inputLabel: '输入',
+      outputLabel: '输出',
+      encode: '编码',
+      decode: '解码',
+      inputPlaceholder: '输入纯文本',
+      outputPlaceholder: '输出纯文本；也可在此粘贴编码文本后点击“解码”',
+      groups: {
+        common: '常用编码',
+        radix: '进制与字符表示',
+        hash: '哈希摘要（单向，不可解码）'
+      },
+      options: {
+        base32: 'Base32',
+        base64: 'Base64',
+        base64url: 'Base64URL（URL 安全）',
+        base58: 'Base58',
+        morse: '摩斯电码',
+        url: 'URL 编码（%XX）',
+        formurl: '表单 URL 编码（+ / %XX）',
+        html: 'HTML 实体',
+        ascii: 'ASCII 码（十进制）',
+        binary: '二进制（2 进制）',
+        octal: '八进制（8 进制）',
+        hex: '十六进制（16 进制 / Hex）',
+        unicode: 'Unicode（U+XXXX）',
+        escape: 'Unicode 转义（\\uXXXX）',
+        utf16le: 'UTF-16LE（十六进制）',
+        utf16be: 'UTF-16BE（十六进制）',
+        md5: 'MD5（单向）',
+        sha1: 'SHA-1（单向）',
+        sha256: 'SHA-256（单向）',
+        sha512: 'SHA-512（单向）'
+      },
+      hints: {
+        base32: 'UTF-8 字节按 RFC 4648 Base32 编码，带 = 填充、不折行、不加空格；解码忽略空白并兼容无填充写法。',
+        base64: 'UTF-8 字节按标准 Base64 编码，带 = 填充、不折行；解码忽略空白并兼容无填充写法。',
+        base64url: '使用 URL 安全字母表（- 和 _）且不输出 = 填充；解码兼容带填充写法。',
+        base58: '使用 Bitcoin Base58 字母表编码 UTF-8 字节，前导零字节保留为 1。',
+        morse: '采用国际摩斯电码：字母按惯例解码为大写（摩斯不区分大小写），字母间以空格分隔，原文空格写作 /；换行、Tab 及其他无标准摩斯符号的字符写作 U+XXXX 并可原样还原。',
+        url: '按 UTF-8 字节进行百分号编码，仅保留 A-Z、a-z、0-9、-._~，其余写作大写 %XX；解码还原 %XX，字面 + 不变。',
+        formurl: 'application/x-www-form-urlencoded：空格编码为 +，字面 + 编码为 %2B，其余非字母数字（除 *-._）按 UTF-8 字节写作 %XX；解码时 + 还原为空格。',
+        html: '仅将 & < > " \' 转义为 HTML 实体，其余字符（含换行和 Tab）原样保留；解码支持数字实体和常用命名实体，不解析 HTML 标签。',
+        ascii: '每个 UTF-8 字节输出十进制数（0–255），以单个空格分隔。纯 ASCII 字符即标准 ASCII 码；空格、换行、Tab 分别变为 32、10、9，中文也可无损还原。解码按空白分隔。',
+        binary: '每个 UTF-8 字节输出连续 8 位二进制，无 0b 前缀；解码支持连续 8 位分组，或用空白分隔的 1–8 位字节。',
+        octal: '每个 UTF-8 字节输出连续 3 位八进制（000–377），无空格；解码支持连续 3 位分组，或用空白分隔的 1–3 位字节（数值不超过 255）。',
+        hex: '每个 UTF-8 字节输出 2 位小写十六进制，连续无空格、无 0x 前缀；解码不区分大小写并忽略空白。',
+        unicode: '每个 Unicode 码点写作 U+XXXX（不足 4 位补 0），以单个空格分隔；换行、Tab、空格分别写作 U+000A、U+0009、U+0020。解码兼容连写 U+。',
+        escape: '按 UTF-16 代码单元输出 4 位小写 \\uXXXX；解码兼容 \\u{...}、\\xXX 以及 \\n、\\r、\\t、\\\\ 等常用转义。',
+        utf16le: '将每个 UTF-16 代码单元按小端序写成连续 4 位小写十六进制（不加 BOM、不加空格）；按 UTF-16 码元原样还原。',
+        utf16be: '将每个 UTF-16 代码单元按大端序写成连续 4 位小写十六进制（不加 BOM、不加空格）；按 UTF-16 码元原样还原。',
+        md5: 'MD5 对 UTF-8 字节生成 128 位摘要（32 位小写十六进制）。哈希是单向运算，不能反推出原文。',
+        sha1: 'SHA-1 对 UTF-8 字节生成 160 位摘要（40 位小写十六进制）。哈希是单向运算，不能反推出原文。',
+        sha256: 'SHA-256 对 UTF-8 字节生成 256 位摘要（64 位小写十六进制）。哈希是单向运算，不能反推出原文。',
+        sha512: 'SHA-512 对 UTF-8 字节生成 512 位摘要（128 位小写十六进制）。哈希是单向运算，不能反推出原文。'
+      },
+      oneWayNames: {
+        md5: 'MD5', sha1: 'SHA-1', sha256: 'SHA-256', sha512: 'SHA-512'
+      },
+      encodeDone: '编码完成',
+      decodeDone: '解码完成',
+      encodeFail: '编码失败：',
+      decodeFail: '解码失败：',
+      langBtn: 'EN',
+      langAria: '切换到英文',
+      oneWayMsg: function (name) { return name + ' 是单向哈希，无法解码还原原文；输入框和输出框内容已保留。'; }
+    },
+    en: {
+      title: 'Text Codec',
+      encodingLabel: 'Encoding',
+      inputLabel: 'Input',
+      outputLabel: 'Output',
+      encode: 'Encode',
+      decode: 'Decode',
+      inputPlaceholder: 'Enter plain text',
+      outputPlaceholder: 'Plain-text output; you can also paste encoded text here and click Decode',
+      groups: {
+        common: 'Common encodings',
+        radix: 'Radix & character formats',
+        hash: 'Hashes (one-way, irreversible)'
+      },
+      options: {
+        base32: 'Base32',
+        base64: 'Base64',
+        base64url: 'Base64URL (URL-safe)',
+        base58: 'Base58',
+        morse: 'Morse code',
+        url: 'URL encoding (%XX)',
+        formurl: 'Form URL encoding (+ / %XX)',
+        html: 'HTML entities',
+        ascii: 'ASCII codes (decimal)',
+        binary: 'Binary (base 2)',
+        octal: 'Octal (base 8)',
+        hex: 'Hexadecimal (base 16 / Hex)',
+        unicode: 'Unicode (U+XXXX)',
+        escape: 'Unicode escapes (\\uXXXX)',
+        utf16le: 'UTF-16LE (hex)',
+        utf16be: 'UTF-16BE (hex)',
+        md5: 'MD5 (one-way)',
+        sha1: 'SHA-1 (one-way)',
+        sha256: 'SHA-256 (one-way)',
+        sha512: 'SHA-512 (one-way)'
+      },
+      hints: {
+        base32: 'RFC 4648 Base32 of UTF-8 bytes with = padding, no wrapping or spaces. Decoding ignores whitespace and accepts unpadded input.',
+        base64: 'Standard Base64 of UTF-8 bytes with = padding and no wrapping. Decoding ignores whitespace and accepts unpadded input.',
+        base64url: 'URL-safe alphabet (- and _) without = padding. Decoding also accepts padded input.',
+        base58: 'Bitcoin Base58 alphabet over UTF-8 bytes; leading zero bytes are preserved as leading 1s.',
+        morse: 'International Morse code: decoded letters are uppercase (Morse has no letter case), letters separated by spaces, and source spaces written as /. Line breaks, tabs, and characters without a standard Morse code use U+XXXX tokens and decode back exactly.',
+        url: 'Percent-encoding of UTF-8 bytes: keeps only A-Z, a-z, 0-9, -._~ and writes uppercase %XX for everything else. Literal + is unchanged on decode.',
+        formurl: 'application/x-www-form-urlencoded: space becomes +, literal + becomes %2B, and other bytes outside A-Za-z0-9*-._ become %XX in UTF-8. Decoding turns + back into space.',
+        html: 'Escapes only & < > " \' as HTML entities and leaves all other characters (including line breaks and tabs) untouched. Decoding handles numeric and common named entities without parsing tags.',
+        ascii: 'Writes each UTF-8 byte as a decimal number (0–255) separated by one space. Pure ASCII characters use their standard ASCII codes; space, newline, and tab become 32, 10, and 9. Non-ASCII text also round-trips losslessly. Decoding splits on whitespace.',
+        binary: 'Writes each UTF-8 byte as 8 contiguous binary digits with no 0b prefix. Decoding accepts contiguous 8-bit groups or whitespace-separated 1–8 bit bytes.',
+        octal: 'Writes each UTF-8 byte as 3 contiguous octal digits (000–377) with no spaces. Decoding accepts contiguous 3-digit groups or whitespace-separated 1–3 digit byte values up to 255.',
+        hex: 'Writes each UTF-8 byte as 2 lowercase hex digits with no spaces and no 0x prefix. Decoding is case-insensitive and ignores whitespace.',
+        unicode: 'Writes each Unicode code point as U+XXXX (at least 4 hex digits) separated by one space. Newline, tab, and space become U+000A, U+0009, and U+0020. Adjacent U+ tokens are also accepted on decode.',
+        escape: 'Writes 4-digit lowercase \\uXXXX per UTF-16 code unit. Decoding also accepts \\u{...}, \\xXX, and common escapes such as \\n, \\r, \\t, and \\\\.',
+        utf16le: 'Writes each UTF-16 code unit as 4 contiguous lowercase hex digits in little-endian order, with no BOM or spaces, and restores UTF-16 code units exactly.',
+        utf16be: 'Writes each UTF-16 code unit as 4 contiguous lowercase hex digits in big-endian order, with no BOM or spaces, and restores UTF-16 code units exactly.',
+        md5: 'MD5 produces a 128-bit digest (32 lowercase hex digits) of the UTF-8 bytes. Hashing is one-way and cannot recover the source text.',
+        sha1: 'SHA-1 produces a 160-bit digest (40 lowercase hex digits) of the UTF-8 bytes. Hashing is one-way and cannot recover the source text.',
+        sha256: 'SHA-256 produces a 256-bit digest (64 lowercase hex digits) of the UTF-8 bytes. Hashing is one-way and cannot recover the source text.',
+        sha512: 'SHA-512 produces a 512-bit digest (128 lowercase hex digits) of the UTF-8 bytes. Hashing is one-way and cannot recover the source text.'
+      },
+      oneWayNames: {
+        md5: 'MD5', sha1: 'SHA-1', sha256: 'SHA-256', sha512: 'SHA-512'
+      },
+      encodeDone: 'Encoded with',
+      decodeDone: 'Decoded with',
+      encodeFail: 'Encode failed: ',
+      decodeFail: 'Decode failed: ',
+      langBtn: '中文',
+      langAria: 'Switch to Chinese',
+      oneWayMsg: function (name) { return name + ' is a one-way hash and cannot be decoded. Both text boxes were left unchanged.'; }
+    }
+  };
+
+  function t() { return I18N[currentLang]; }
+
+  function lookup(table, key) {
+    var parts = String(key).split('.'), value = table, i;
+    for (i = 0; i < parts.length; i++) {
+      if (value === null || value === undefined) return undefined;
+      value = value[parts[i]];
+    }
+    return value;
+  }
+
+  /* 静态文案统一走 data-i18n；找不到当前语言时回退中文，避免留下原始键名。 */
+  function label(key) {
+    var value = lookup(t(), key);
+    if (typeof value !== 'string') value = lookup(I18N.zh, key);
+    return typeof value === 'string' ? value : key;
+  }
+
+  function localizedError(err) {
+    if (err && typeof err.messageZh === 'string' && typeof err.messageEn === 'string') {
+      return currentLang === 'zh' ? err.messageZh : err.messageEn;
+    }
+    return err && err.message ? err.message : String(err);
+  }
+
+  function fail(zh, en) {
+    var err = new Error(currentLang === 'zh' ? zh : en);
+    err.messageZh = zh;
+    err.messageEn = en;
+    throw err;
+  }
+
+  function own(obj, key) {
+    return hasOwn.call(obj, key);
+  }
+
+  var HEX_LOWER = '0123456789abcdef';
+  var HEX_UPPER = '0123456789ABCDEF';
+
+  function hexByte(n) {
+    return HEX_LOWER.charAt((n >>> 4) & 15) + HEX_LOWER.charAt(n & 15);
+  }
+
+  function hexByteUpper(n) {
+    return HEX_UPPER.charAt((n >>> 4) & 15) + HEX_UPPER.charAt(n & 15);
+  }
+
+  function hexWord32(n) {
+    var s = '', i;
+    for (i = 28; i >= 0; i -= 4) s += HEX_LOWER.charAt((n >>> i) & 15);
+    return s;
+  }
+
+  function bytesToHex(bytes) {
+    var out = '', i;
+    for (i = 0; i < bytes.length; i++) out += hexByte(bytes[i]);
+    return out;
+  }
+
+  function hexVal(code) {
+    if (code >= 48 && code <= 57) return code - 48;
+    if (code >= 65 && code <= 70) return code - 55;
+    if (code >= 97 && code <= 102) return code - 87;
+    return -1;
+  }
+
+  function fromCodePointRaw(cp) {
+    if (cp <= 0xFFFF) return String.fromCharCode(cp);
+    cp -= 0x10000;
+    return String.fromCharCode(0xD800 + (cp >>> 10), 0xDC00 + (cp & 1023));
+  }
+
+  function appendUtf8Scalar(out, state, cp) {
+    var s, i;
+    if (cp <= 0xFFFF) {
+      state.units.push(cp);
+    } else {
+      s = cp - 0x10000;
+      state.units.push(0xD800 + (s >>> 10), 0xDC00 + (s & 1023));
+    }
+    if (state.units.length >= 8192) {
+      out.push(String.fromCharCode.apply(String, state.units));
+      state.units.length = 0;
+    }
+  }
+
+  function flushUtf16Parts(out, state) {
+    if (state.units.length) {
+      out.push(String.fromCharCode.apply(String, state.units));
+      state.units.length = 0;
+    }
+  }
+
+  function encodeUtf8(str) {
+    var i, c, d, cp, len = 0;
+    for (i = 0; i < str.length; i++) {
+      c = str.charCodeAt(i);
+      if (c < 0x80) len += 1;
+      else if (c < 0x800) len += 2;
+      else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < str.length) {
+        d = str.charCodeAt(i + 1);
+        if (d >= 0xDC00 && d <= 0xDFFF) { len += 4; i++; }
+        else len += 3;
+      } else len += 3;
+    }
+    var out = new Uint8Array(len);
+    var p = 0;
+    for (i = 0; i < str.length; i++) {
+      c = str.charCodeAt(i);
+      if (c < 0x80) {
+        out[p++] = c;
+      } else if (c < 0x800) {
+        out[p++] = 0xC0 | (c >>> 6);
+        out[p++] = 0x80 | (c & 63);
+      } else {
+        cp = c;
+        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < str.length) {
+          d = str.charCodeAt(i + 1);
+          if (d >= 0xDC00 && d <= 0xDFFF) {
+            cp = (c - 0xD800) * 0x400 + (d - 0xDC00) + 0x10000;
+            i++;
+          } else cp = 0xFFFD;
+        } else if (c >= 0xDC00 && c <= 0xDFFF) cp = 0xFFFD;
+        if (cp < 0x10000) {
+          out[p++] = 0xE0 | (cp >>> 12);
+          out[p++] = 0x80 | ((cp >>> 6) & 63);
+          out[p++] = 0x80 | (cp & 63);
+        } else {
+          out[p++] = 0xF0 | (cp >>> 18);
+          out[p++] = 0x80 | ((cp >>> 12) & 63);
+          out[p++] = 0x80 | ((cp >>> 6) & 63);
+          out[p++] = 0x80 | (cp & 63);
+        }
+      }
+    }
+    return out;
+  }
+
+  function decodeUtf8(bytes) {
+    var out = [], state = { units: [] };
+    var i = 0, n = bytes.length, b0, b1, b2, b3, cp, step;
+    function isCont(b) { return (b & 0xC0) === 0x80; }
+    function bad(pos) {
+      fail('位置 ' + (pos + 1) + ' 的 UTF-8 字节序列无效', 'Invalid UTF-8 byte sequence at byte ' + (pos + 1));
+    }
+    while (i < n) {
+      b0 = bytes[i];
+      cp = 0; step = 1;
+      if (b0 < 0x80) {
+        cp = b0; step = 1;
+      } else if (b0 >= 0xC2 && b0 <= 0xDF) {
+        if (i + 1 >= n || !isCont(bytes[i + 1])) bad(i);
+        cp = ((b0 & 31) << 6) | (bytes[i + 1] & 63); step = 2;
+      } else if (b0 >= 0xE0 && b0 <= 0xEF) {
+        if (i + 2 >= n) bad(i);
+        b1 = bytes[i + 1]; b2 = bytes[i + 2];
+        if (!isCont(b1) || !isCont(b2)) bad(i);
+        if ((b0 === 0xE0 && b1 < 0xA0) || (b0 === 0xED && b1 >= 0xA0)) bad(i);
+        cp = ((b0 & 15) << 12) | ((b1 & 63) << 6) | (b2 & 63); step = 3;
+      } else if (b0 >= 0xF0 && b0 <= 0xF4) {
+        if (i + 3 >= n) bad(i);
+        b1 = bytes[i + 1]; b2 = bytes[i + 2]; b3 = bytes[i + 3];
+        if (!isCont(b1) || !isCont(b2) || !isCont(b3)) bad(i);
+        if ((b0 === 0xF0 && b1 < 0x90) || (b0 === 0xF4 && b1 > 0x8F)) bad(i);
+        cp = ((b0 & 7) << 18) | ((b1 & 63) << 12) | ((b2 & 63) << 6) | (b3 & 63); step = 4;
+      } else bad(i);
+      appendUtf8Scalar(out, state, cp);
+      i += step;
+    }
+    flushUtf16Parts(out, state);
+    return out.join('');
+  }
+
+  function parseHexBytes(text) {
+    var clean = text.replace(/\s+/g, '');
+    if (!clean) return new Uint8Array(0);
+    if (clean.length % 2 !== 0) fail('十六进制长度必须为偶数', 'Hex input must have an even number of digits');
+    var out = new Uint8Array(clean.length / 2), i, hi, lo;
+    for (i = 0; i < clean.length; i += 2) {
+      hi = hexVal(clean.charCodeAt(i));
+      lo = hexVal(clean.charCodeAt(i + 1));
+      if (hi < 0 || lo < 0) fail('十六进制中包含无效字符', 'Hex input contains invalid characters');
+      out[i >>> 1] = hi * 16 + lo;
+    }
+    return out;
+  }
+
+  function rotl32(x, n) {
+    return ((x << n) | (x >>> (32 - n))) >>> 0;
+  }
+
+  function rotr32(x, n) {
+    return ((x >>> n) | (x << (32 - n))) >>> 0;
+  }
+
+  var MD5_S = [
+    7,12,17,22, 7,12,17,22, 7,12,17,22, 7,12,17,22,
+    5,9,14,20, 5,9,14,20, 5,9,14,20, 5,9,14,20,
+    4,11,16,23, 4,11,16,23, 4,11,16,23, 4,11,16,23,
+    6,10,15,21, 6,10,15,21, 6,10,15,21, 6,10,15,21
+  ];
+  var MD5_K = (function () {
+    var k = [], i;
+    for (i = 0; i < 64; i++) k.push(Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0);
+    return k;
+  }());
+
+  function md5Hex(bytes) {
+    var paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+    var msg = new Uint8Array(paddedLen), dv, i, off, m, j, a, b, c, d, f, g, sum;
+    msg.set(bytes);
+    msg[bytes.length] = 0x80;
+    dv = new DataView(msg.buffer);
+    dv.setUint32(paddedLen - 8, (bytes.length * 8) >>> 0, true);
+    dv.setUint32(paddedLen - 4, Math.floor(bytes.length / 0x20000000) >>> 0, true);
+    var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    m = new Uint32Array(16);
+    for (off = 0; off < paddedLen; off += 64) {
+      for (i = 0; i < 16; i++) m[i] = dv.getUint32(off + i * 4, true);
+      a = a0; b = b0; c = c0; d = d0;
+      for (i = 0; i < 64; i++) {
+        if (i < 16) { f = (b & c) | ((~b) & d); g = i; }
+        else if (i < 32) { f = (d & b) | ((~d) & c); g = (5 * i + 1) % 16; }
+        else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) % 16; }
+        else { f = c ^ (b | (~d)); g = (7 * i) % 16; }
+        sum = (f + a + MD5_K[i] + m[g]) >>> 0;
+        a = d; d = c; c = b;
+        b = (b + rotl32(sum, MD5_S[i])) >>> 0;
+      }
+      a0 = (a0 + a) >>> 0; b0 = (b0 + b) >>> 0; c0 = (c0 + c) >>> 0; d0 = (d0 + d) >>> 0;
+    }
+    var words = [a0, b0, c0, d0], out = '';
+    for (i = 0; i < 4; i++) {
+      for (j = 0; j < 4; j++) out += hexByte((words[i] >>> (j * 8)) & 255);
+    }
+    return out;
+  }
+
+  function sha1Hex(bytes) {
+    var paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+    var msg = new Uint8Array(paddedLen), dv, i, off;
+    msg.set(bytes);
+    msg[bytes.length] = 0x80;
+    dv = new DataView(msg.buffer);
+    dv.setUint32(paddedLen - 8, Math.floor(bytes.length / 0x20000000) >>> 0, false);
+    dv.setUint32(paddedLen - 4, (bytes.length * 8) >>> 0, false);
+    var h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+    var w = new Uint32Array(80);
+    for (off = 0; off < paddedLen; off += 64) {
+      for (i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+      for (i = 16; i < 80; i++) w[i] = rotl32(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+      var a = h0, b = h1, c = h2, d = h3, e = h4, f, k, temp;
+      for (i = 0; i < 80; i++) {
+        if (i < 20) { f = (b & c) | ((~b) & d); k = 0x5a827999; }
+        else if (i < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+        else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc; }
+        else { f = b ^ c ^ d; k = 0xca62c1d6; }
+        temp = (rotl32(a, 5) + f + e + k + w[i]) >>> 0;
+        e = d; d = c; c = rotl32(b, 30); b = a; a = temp;
+      }
+      h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0; h4 = (h4 + e) >>> 0;
+    }
+    return hexWord32(h0) + hexWord32(h1) + hexWord32(h2) + hexWord32(h3) + hexWord32(h4);
+  }
+
+  var SHA256_K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ];
+
+  function sha256Hex(bytes) {
+    var paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+    var msg = new Uint8Array(paddedLen), dv, i, off;
+    msg.set(bytes);
+    msg[bytes.length] = 0x80;
+    dv = new DataView(msg.buffer);
+    dv.setUint32(paddedLen - 8, Math.floor(bytes.length / 0x20000000) >>> 0, false);
+    dv.setUint32(paddedLen - 4, (bytes.length * 8) >>> 0, false);
+    var h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var w = new Uint32Array(64);
+    for (off = 0; off < paddedLen; off += 64) {
+      for (i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+      for (i = 16; i < 64; i++) {
+        var s0 = rotr32(w[i - 15], 7) ^ rotr32(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        var s1 = rotr32(w[i - 2], 17) ^ rotr32(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25);
+        var ch = (e & f) ^ ((~e) & g);
+        var t1 = (hh + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+        var S0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) >>> 0;
+        hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
+      h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+    }
+    var out = '';
+    for (i = 0; i < 8; i++) out += hexWord32(h[i]);
+    return out;
+  }
+
+  var SHA512_K_HEX = [
+    '428a2f98d728ae22','7137449123ef65cd','b5c0fbcfec4d3b2f','e9b5dba58189dbbc',
+    '3956c25bf348b538','59f111f1b605d019','923f82a4af194f9b','ab1c5ed5da6d8118',
+    'd807aa98a3030242','12835b0145706fbe','243185be4ee4b28c','550c7dc3d5ffb4e2',
+    '72be5d74f27b896f','80deb1fe3b1696b1','9bdc06a725c71235','c19bf174cf692694',
+    'e49b69c19ef14ad2','efbe4786384f25e3','0fc19dc68b8cd5b5','240ca1cc77ac9c65',
+    '2de92c6f592b0275','4a7484aa6ea6e483','5cb0a9dcbd41fbd4','76f988da831153b5',
+    '983e5152ee66dfab','a831c66d2db43210','b00327c898fb213f','bf597fc7beef0ee4',
+    'c6e00bf33da88fc2','d5a79147930aa725','06ca6351e003826f','142929670a0e6e70',
+    '27b70a8546d22ffc','2e1b21385c26c926','4d2c6dfc5ac42aed','53380d139d95b3df',
+    '650a73548baf63de','766a0abb3c77b2a8','81c2c92e47edaee6','92722c851482353b',
+    'a2bfe8a14cf10364','a81a664bbc423001','c24b8b70d0f89791','c76c51a30654be30',
+    'd192e819d6ef5218','d69906245565a910','f40e35855771202a','106aa07032bbd1b8',
+    '19a4c116b8d2d0c8','1e376c085141ab53','2748774cdf8eeb99','34b0bcb5e19b48a8',
+    '391c0cb3c5c95a63','4ed8aa4ae3418acb','5b9cca4f7763e373','682e6ff3d6b2b8a3',
+    '748f82ee5defb2fc','78a5636f43172f60','84c87814a1f0ab72','8cc702081a6439ec',
+    '90befffa23631e28','a4506cebde82bde9','bef9a3f7b2c67915','c67178f2e372532b',
+    'ca273eceea26619c','d186b8c721c0c207','eada7dd6cde0eb1e','f57d4f7fee6ed178',
+    '06f067aa72176fba','0a637dc5a2c898a6','113f9804bef90dae','1b710b35131c471b',
+    '28db77f523047d84','32caab7b40c72493','3c9ebe0a15c9bebc','431d67c49c100d4c',
+    '4cc5d4becb3e42b6','597f299cfc657e2a','5fcb6fab3ad6faec','6c44198c4a475817'
+  ];
+  var SHA512_H_HEX = [
+    '6a09e667f3bcc908','bb67ae8584caa73b','3c6ef372fe94f82b','a54ff53a5f1d36f1',
+    '510e527fade682d1','9b05688c2b3e6c1f','1f83d9abfb41bd6b','5be0cd19137e2179'
+  ];
+  var SHA512_K = null, SHA512_H = null;
+  var B64_EIGHT = BigInt(8), B64_64 = BigInt(64), B64_255 = BigInt(255), B64_MASK = BigInt('0xffffffffffffffff');
+
+  function rotr64Big(x, n) {
+    var bn = BigInt(n);
+    return ((x >> bn) | (x << (B64_64 - bn))) & B64_MASK;
+  }
+
+  function padHexBig(x, width) {
+    var s = x.toString(16);
+    while (s.length < width) s = '0' + s;
+    return s;
+  }
+
+  function sha512Hex(bytes) {
+    var i, j, k;
+    if (!SHA512_K) {
+      SHA512_K = [];
+      SHA512_H = [];
+      for (i = 0; i < SHA512_K_HEX.length; i++) SHA512_K.push(BigInt('0x' + SHA512_K_HEX[i]));
+      for (i = 0; i < SHA512_H_HEX.length; i++) SHA512_H.push(BigInt('0x' + SHA512_H_HEX[i]));
+    }
+    var paddedLen = Math.ceil((bytes.length + 17) / 128) * 128;
+    var msg = new Uint8Array(paddedLen);
+    msg.set(bytes);
+    msg[bytes.length] = 0x80;
+    var bitLen = BigInt(bytes.length) * B64_EIGHT;
+    for (i = 0; i < 8; i++) {
+      msg[paddedLen - 1 - i] = Number(bitLen & B64_255);
+      bitLen >>= B64_EIGHT;
+    }
+    var h = SHA512_H.slice(), w = new Array(80);
+    for (var off = 0; off < paddedLen; off += 128) {
+      for (i = 0; i < 16; i++) {
+        var x = BigInt(0);
+        for (j = 0; j < 8; j++) x = (x << B64_EIGHT) | BigInt(msg[off + i * 8 + j]);
+        w[i] = x;
+      }
+      for (i = 16; i < 80; i++) {
+        var s0 = rotr64Big(w[i - 15], 1) ^ rotr64Big(w[i - 15], 8) ^ (w[i - 15] >> BigInt(7));
+        var s1 = rotr64Big(w[i - 2], 19) ^ rotr64Big(w[i - 2], 61) ^ (w[i - 2] >> BigInt(6));
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & B64_MASK;
+      }
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (i = 0; i < 80; i++) {
+        var S1 = rotr64Big(e, 14) ^ rotr64Big(e, 18) ^ rotr64Big(e, 41);
+        var ch = (e & f) ^ ((~e) & g);
+        var t1 = (hh + S1 + ch + SHA512_K[i] + w[i]) & B64_MASK;
+        var S0 = rotr64Big(a, 28) ^ rotr64Big(a, 34) ^ rotr64Big(a, 39);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) & B64_MASK;
+        hh = g; g = f; f = e; e = (d + t1) & B64_MASK; d = c; c = b; b = a; a = (t1 + t2) & B64_MASK;
+      }
+      h[0] = (h[0] + a) & B64_MASK; h[1] = (h[1] + b) & B64_MASK;
+      h[2] = (h[2] + c) & B64_MASK; h[3] = (h[3] + d) & B64_MASK;
+      h[4] = (h[4] + e) & B64_MASK; h[5] = (h[5] + f) & B64_MASK;
+      h[6] = (h[6] + g) & B64_MASK; h[7] = (h[7] + hh) & B64_MASK;
+    }
+    var out = '';
+    for (k = 0; k < 8; k++) out += padHexBig(h[k], 16);
+    return out;
+  }
+
+  var B64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  var B32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  var B58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+  function base64EncodeText(text) {
+    var bytes = encodeUtf8(text), buffer = 0, bits = 0, out = '', i, b;
+    for (i = 0; i < bytes.length; i++) {
+      b = bytes[i];
+      buffer = ((buffer << 8) | b) & 0xffff;
+      bits += 8;
+      while (bits >= 6) {
+        bits -= 6;
+        out += B64_ALPHABET.charAt((buffer >>> bits) & 63);
+      }
+      buffer &= (1 << bits) - 1;
+    }
+    if (bits > 0) out += B64_ALPHABET.charAt((buffer << (6 - bits)) & 63);
+    while (out.length % 4 !== 0) out += '=';
+    return out;
+  }
+
+  function base64DecodeBytes(text, urlSafe) {
+    var clean = text.replace(/\s+/g, '');
+    if (urlSafe) clean = clean.replace(/-/g, '+').replace(/_/g, '/');
+    if (!clean) return new Uint8Array(0);
+    var alphabet = B64_ALPHABET;
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(clean)) fail('Base64 包含无效字符或填充', 'Invalid Base64 characters or padding');
+    var eq = clean.indexOf('=');
+    var body = eq === -1 ? clean : clean.slice(0, eq);
+    var padCount = eq === -1 ? 0 : clean.length - eq;
+    var mod = body.length % 4;
+    var expectedPad = mod === 0 ? 0 : mod === 2 ? 2 : mod === 3 ? 1 : -1;
+    if (expectedPad < 0 || (padCount > 0 && (padCount !== expectedPad || clean.length % 4 !== 0))) {
+      fail('Base64 长度或 = 填充不正确', 'Invalid Base64 length or = padding');
+    }
+    var out = new Uint8Array(Math.floor(body.length * 3 / 4));
+    var buffer = 0, bits = 0, pos = 0, i, v;
+    for (i = 0; i < body.length; i++) {
+      v = alphabet.indexOf(body.charAt(i));
+      if (v < 0) fail('Base64 包含无效字符', 'Invalid Base64 character');
+      buffer = ((buffer << 6) | v) & 0xffff;
+      bits += 6;
+      if (bits >= 8) {
+        bits -= 8;
+        out[pos++] = (buffer >>> bits) & 255;
+      }
+      buffer &= (1 << bits) - 1;
+    }
+    if (pos !== out.length || buffer !== 0) fail('Base64 尾部填充位无效', 'Invalid Base64 trailing bits');
+    return out;
+  }
+
+  function base64DecodeText(text, urlSafe) {
+    return decodeUtf8(base64DecodeBytes(text, urlSafe));
+  }
+
+  function base32EncodeText(text) {
+    var bytes = encodeUtf8(text), buffer = 0, bits = 0, out = '', i;
+    for (i = 0; i < bytes.length; i++) {
+      buffer = ((buffer << 8) | bytes[i]) & 0xffff;
+      bits += 8;
+      while (bits >= 5) {
+        bits -= 5;
+        out += B32_ALPHABET.charAt((buffer >>> bits) & 31);
+      }
+      buffer &= (1 << bits) - 1;
+    }
+    if (bits > 0) out += B32_ALPHABET.charAt((buffer << (5 - bits)) & 31);
+    while (out.length % 8 !== 0) out += '=';
+    return out;
+  }
+
+  function base32ModPad(mod) {
+    if (mod === 0) return 0;
+    if (mod === 2) return 6;
+    if (mod === 4) return 4;
+    if (mod === 5) return 3;
+    if (mod === 7) return 1;
+    return -1;
+  }
+
+  function base32DecodeText(text) {
+    var clean = text.replace(/\s+/g, '').toUpperCase();
+    if (!clean) return '';
+    if (!/^[A-Z2-7]*={0,6}$/.test(clean)) fail('Base32 包含无效字符或填充', 'Invalid Base32 characters or padding');
+    var eq = clean.indexOf('=');
+    var body = eq === -1 ? clean : clean.slice(0, eq);
+    var padCount = eq === -1 ? 0 : clean.length - eq;
+    var expectedPad = base32ModPad(body.length % 8);
+    if (expectedPad < 0 || (padCount > 0 && (padCount !== expectedPad || clean.length % 8 !== 0))) {
+      fail('Base32 长度或 = 填充不正确', 'Invalid Base32 length or = padding');
+    }
+    var out = new Uint8Array(Math.floor(body.length * 5 / 8));
+    var buffer = 0, bits = 0, pos = 0, i, v;
+    for (i = 0; i < body.length; i++) {
+      v = B32_ALPHABET.indexOf(body.charAt(i));
+      if (v < 0) fail('Base32 包含无效字符', 'Invalid Base32 character');
+      buffer = ((buffer << 5) | v) & 0xffff;
+      bits += 5;
+      while (bits >= 8) {
+        bits -= 8;
+        out[pos++] = (buffer >>> bits) & 255;
+      }
+      buffer &= (1 << bits) - 1;
+    }
+    if (pos !== out.length || buffer !== 0) fail('Base32 尾部填充位无效', 'Invalid Base32 trailing bits');
+    return decodeUtf8(out);
+  }
+
+  var B58_58 = BigInt(58), B58_ONE = BigInt(1);
+  var B58_POWS = null;
+  var B58_INDEX = (function () {
+    var arr = new Int8Array(128), i;
+    for (i = 0; i < 128; i++) arr[i] = -1;
+    for (i = 0; i < B58_ALPHABET.length; i++) arr[B58_ALPHABET.charCodeAt(i)] = i;
+    return arr;
+  }());
+
+  function ensureBase58Pows(entryCount) {
+    if (!B58_POWS) B58_POWS = [B58_58];
+    while (B58_POWS.length < entryCount) {
+      var last = B58_POWS[B58_POWS.length - 1];
+      B58_POWS.push(last * last);
+    }
+  }
+
+  function bytesToBigIntBE(bytes) {
+    function build(start, end) {
+      var len = end - start, v = BigInt(0), i;
+      if (len <= 8) {
+        for (i = start; i < end; i++) v = (v << B64_EIGHT) | BigInt(bytes[i]);
+        return v;
+      }
+      var mid = start + (len >>> 1);
+      return (build(start, mid) << BigInt((end - mid) * 8)) | build(mid, end);
+    }
+    return build(0, bytes.length);
+  }
+
+  function bigIntToBase58Digits(n, level, parts) {
+    if (level <= 4) {
+      var width = 1 << level, s = '', i;
+      for (i = 0; i < width; i++) {
+        s = B58_ALPHABET.charAt(Number(n % B58_58)) + s;
+        n = n / B58_58;
+      }
+      parts.push(s);
+      return;
+    }
+    var halfPower = B58_POWS[level - 1], q = n / halfPower, r = n - q * halfPower;
+    bigIntToBase58Digits(q, level - 1, parts);
+    bigIntToBase58Digits(r, level - 1, parts);
+  }
+
+  function base58EncodeBytes(bytes) {
+    if (!bytes.length) return '';
+    var zeros = 0;
+    while (zeros < bytes.length && bytes[zeros] === 0) zeros++;
+    var zeroPrefix = new Array(zeros + 1).join('1');
+    if (zeros === bytes.length) return zeroPrefix;
+
+    var n = bytesToBigIntBE(bytes.subarray(zeros));
+    var entries = 1;
+    while (true) {
+      ensureBase58Pows(entries);
+      if (n < B58_POWS[entries - 1]) break;
+      entries++;
+    }
+    var parts = [];
+    bigIntToBase58Digits(n, entries - 1, parts);
+    var raw = parts.join(''), first = 0;
+    while (first < raw.length && raw.charCodeAt(first) === 49) first++;
+    return zeroPrefix + raw.slice(first);
+  }
+
+  function base58EncodeText(text) {
+    return base58EncodeBytes(encodeUtf8(text));
+  }
+
+  function pow58ForLength(count) {
+    var c = count, bitLength = 0;
+    while (c > 0) { bitLength++; c = Math.floor(c / 2); }
+    ensureBase58Pows(bitLength);
+    var result = B58_ONE, bit = 0;
+    c = count;
+    while (c > 0) {
+      if (c % 2 === 1) result *= B58_POWS[bit];
+      c = Math.floor(c / 2);
+      bit++;
+    }
+    return result;
+  }
+
+  function base58DigitsToBigInt(text, start, end) {
+    var len = end - start, val = BigInt(0), i;
+    if (len <= 16) {
+      for (i = start; i < end; i++) val = val * B58_58 + BigInt(B58_INDEX[text.charCodeAt(i)]);
+      return { v: val, len: len };
+    }
+    var mid = start + (len >>> 1);
+    var left = base58DigitsToBigInt(text, start, mid);
+    var right = base58DigitsToBigInt(text, mid, end);
+    return { v: left.v * pow58ForLength(right.len) + right.v, len: len };
+  }
+
+  function writeBigIntBE(value, byteCount, out, offset) {
+    if (byteCount === 0) return;
+    var i;
+    if (byteCount <= 8) {
+      for (i = byteCount - 1; i >= 0; i--) {
+        out[offset + i] = Number(value & B64_255);
+        value >>= B64_EIGHT;
+      }
+      return;
+    }
+    var rightCount = byteCount >>> 1, leftCount = byteCount - rightCount;
+    var rightBits = BigInt(rightCount * 8);
+    writeBigIntBE(value >> rightBits, leftCount, out, offset);
+    writeBigIntBE(BigInt.asUintN(rightCount * 8, value), rightCount, out, offset + leftCount);
+  }
+
+  function base58DecodeBytes(text) {
+    if (/\s/.test(text)) text = text.replace(/\s+/g, '');
+    if (!text) return new Uint8Array(0);
+    var zeros = 0, i;
+    while (zeros < text.length && text.charCodeAt(zeros) === 49) zeros++;
+    for (i = zeros; i < text.length; i++) {
+      var code = text.charCodeAt(i);
+      if (code > 127 || B58_INDEX[code] < 0) {
+        fail('Base58 包含无效字符（位置 ' + (i + 1) + '）', 'Invalid Base58 character at position ' + (i + 1));
+      }
+    }
+    var n = zeros === text.length ? BigInt(0) : base58DigitsToBigInt(text, zeros, text.length).v;
+    if (n === BigInt(0)) return new Uint8Array(zeros);
+    var byteLen = Math.ceil(n.toString(16).length / 2);
+    var bytes = new Uint8Array(zeros + byteLen);
+    writeBigIntBE(n, byteLen, bytes, zeros);
+    return bytes;
+  }
+
+  function base58DecodeText(text) {
+    return decodeUtf8(base58DecodeBytes(text));
+  }
+
+  function parseByteTokens(text, radix, maxDigits, zhName, enName) {
+    var clean = text.replace(/^\s+|\s+$/g, '');
+    if (!clean) return new Uint8Array(0);
+    var tokens = clean.split(/\s+/), out = new Uint8Array(tokens.length), i, token, val, re;
+    if (radix === 2) re = /^[01]+$/;
+    else re = /^[0-7]+$/;
+    for (i = 0; i < tokens.length; i++) {
+      token = tokens[i];
+      if (token.length > maxDigits || !re.test(token)) {
+        fail('无效的' + zhName + '字节：' + token, 'Invalid ' + enName + ' byte: ' + token);
+      }
+      val = parseInt(token, radix);
+      if (val > 255) fail('字节数值超出 0–255：' + token, 'Byte value outside 0–255: ' + token);
+      out[i] = val;
+    }
+    return out;
+  }
+
+  function decodeFixedRadix(text, radix, width, zhName, enName) {
+    var clean = text.replace(/^\s+|\s+$/g, '');
+    if (!clean) return new Uint8Array(0);
+    if (/\s/.test(clean)) return parseByteTokens(clean, radix, width, zhName, enName);
+    if (clean.length % width !== 0) {
+      fail(zhName + '总位数必须是 ' + width + ' 的倍数', enName + ' digit count must be a multiple of ' + width);
+    }
+    var re = radix === 2 ? /^[01]+$/ : /^[0-7]+$/;
+    if (!re.test(clean)) fail(zhName + '包含无效数字', zhName === '二进制' ? 'Binary input contains non-binary digits' : 'Octal input contains non-octal digits');
+    var out = new Uint8Array(clean.length / width), i, v;
+    for (i = 0; i < out.length; i++) {
+      v = parseInt(clean.slice(i * width, (i + 1) * width), radix);
+      if (v > 255) fail(zhName + '字节数值超出 255', enName + ' byte value exceeds 255');
+      out[i] = v;
+    }
+    return out;
+  }
+
+  function asciiEncode(text) {
+    var bytes = encodeUtf8(text), parts = [], i;
+    for (i = 0; i < bytes.length; i++) parts.push(String(bytes[i]));
+    return parts.join(' ');
+  }
+
+  function decimalParseTokens(text) {
+    var clean = text.replace(/^\s+|\s+$/g, '');
+    if (!clean) return new Uint8Array(0);
+    var tokens = clean.split(/\s+/), out = new Uint8Array(tokens.length), i, tkn, val;
+    for (i = 0; i < tokens.length; i++) {
+      tkn = tokens[i];
+      if (!/^\d{1,3}$/.test(tkn)) fail('无效的十进制字节：' + tkn, 'Invalid decimal byte: ' + tkn);
+      val = parseInt(tkn, 10);
+      if (val > 255) fail('十进制字节超出 0–255：' + tkn, 'Decimal byte outside 0–255: ' + tkn);
+      out[i] = val;
+    }
+    return out;
+  }
+
+  function asciiDecodeStrict(text) {
+    return decodeUtf8(decimalParseTokens(text));
+  }
+
+  function binaryEncode(text) {
+    var bytes = encodeUtf8(text), out = '', i, j, b;
+    for (i = 0; i < bytes.length; i++) {
+      b = bytes[i];
+      for (j = 7; j >= 0; j--) out += (b >>> j) & 1;
+    }
+    return out;
+  }
+
+  function binaryDecode(text) {
+    return decodeUtf8(decodeFixedRadix(text, 2, 8, '二进制', 'Binary'));
+  }
+
+  function octalEncode(text) {
+    var bytes = encodeUtf8(text), out = '', i, v, s;
+    for (i = 0; i < bytes.length; i++) {
+      v = bytes[i];
+      s = v.toString(8);
+      out += ('00' + s).slice(-3);
+    }
+    return out;
+  }
+
+  function octalDecode(text) {
+    return decodeUtf8(decodeFixedRadix(text, 8, 3, '八进制', 'Octal'));
+  }
+
+  function unicodeEncode(text) {
+    var parts = [], i = 0, c, d, cp, hex;
+    while (i < text.length) {
+      c = text.charCodeAt(i++);
+      if (c >= 0xD800 && c <= 0xDBFF && i < text.length) {
+        d = text.charCodeAt(i);
+        if (d >= 0xDC00 && d <= 0xDFFF) {
+          cp = (c - 0xD800) * 0x400 + (d - 0xDC00) + 0x10000;
+          i++;
+        } else cp = c;
+      } else cp = c;
+      hex = cp.toString(16).toUpperCase();
+      while (hex.length < 4) hex = '0' + hex;
+      parts.push('U+' + hex);
+    }
+    return parts.join(' ');
+  }
+
+  function checkCodePoint(cp) {
+    if (cp > 0x10FFFF) fail('Unicode 码点超出范围（最大 U+10FFFF）', 'Unicode code point out of range (max U+10FFFF)');
+    return fromCodePointRaw(cp);
+  }
+
+  function unicodeDecode(text) {
+    if (/^\s*$/.test(text)) return '';
+    var chars = [], m, last = 0, gap, hex, re, tokens, i, token;
+    if (/[Uu]\+/.test(text)) {
+      re = /[Uu]\+([0-9A-Fa-f]+)/g;
+      while ((m = re.exec(text)) !== null) {
+        gap = text.slice(last, m.index);
+        if (!/^\s*$/.test(gap)) fail('U+XXXX 序列中含有无法识别的内容', 'Unexpected text in U+XXXX sequence');
+        hex = m[1];
+        if (hex.length > 6) fail('Unicode 码点格式不正确：' + hex, 'Invalid Unicode code point: ' + hex);
+        chars.push(checkCodePoint(parseInt(hex, 16)));
+        last = re.lastIndex;
+      }
+      if (!/^\s*$/.test(text.slice(last))) fail('U+XXXX 序列中含有无法识别的内容', 'Unexpected text in U+XXXX sequence');
+      if (!chars.length) fail('未找到 U+XXXX 编码', 'No U+XXXX codes found');
+      return chars.join('');
+    }
+    tokens = text.replace(/^\s+|\s+$/g, '').split(/\s+/);
+    for (i = 0; i < tokens.length; i++) {
+      token = tokens[i];
+      var match = /^(?:0x|\\u)?([0-9A-Fa-f]{1,6})$/i.exec(token);
+      if (!match) fail('无效的 Unicode 码元：' + token, 'Invalid Unicode code token: ' + token);
+      chars.push(checkCodePoint(parseInt(match[1], 16)));
+    }
+    return chars.join('');
+  }
+
+  function escapeEncode(text) {
+    var out = '', i;
+    for (i = 0; i < text.length; i++) {
+      out += '\\u' + ('000' + text.charCodeAt(i).toString(16)).slice(-4);
+    }
+    return out;
+  }
+
+  function escapeDecode(text) {
+    var out = '', i = 0, n = text.length, ch, next, hex, cp, close;
+    while (i < n) {
+      ch = text.charAt(i);
+      if (ch !== '\\') { out += ch; i++; continue; }
+      if (i + 1 >= n) fail('末尾存在未完成的反斜杠转义', 'Trailing incomplete backslash escape');
+      next = text.charAt(i + 1);
+      if (next === 'u') {
+        if (text.charAt(i + 2) === '{') {
+          close = text.indexOf('}', i + 3);
+          if (close === -1) fail('\\u{...} 缺少右花括号', 'Missing closing brace in \\u{...}');
+          hex = text.slice(i + 3, close);
+          if (!/^[0-9A-Fa-f]{1,6}$/.test(hex)) fail('无效的 \\u{...} 码点', 'Invalid \\u{...} code point');
+          out += checkCodePoint(parseInt(hex, 16));
+          i = close + 1;
+        } else {
+          hex = text.slice(i + 2, i + 6);
+          if (!/^[0-9A-Fa-f]{4}$/.test(hex)) fail('无效的 \\uXXXX 转义', 'Invalid \\uXXXX escape');
+          out += String.fromCharCode(parseInt(hex, 16));
+          i += 6;
+        }
+      } else if (next === 'x') {
+        hex = text.slice(i + 2, i + 4);
+        if (!/^[0-9A-Fa-f]{2}$/.test(hex)) fail('无效的 \\xXX 转义', 'Invalid \\xXX escape');
+        out += String.fromCharCode(parseInt(hex, 16));
+        i += 4;
+      } else {
+        if (next === 'n') out += '\n';
+        else if (next === 'r') out += '\r';
+        else if (next === 't') out += '\t';
+        else if (next === 'b') out += '\b';
+        else if (next === 'f') out += '\f';
+        else if (next === 'v') out += '\v';
+        else if (next === '0') out += '\0';
+        else if (next === '\\') out += '\\';
+        else if (next === '"') out += '"';
+        else if (next === '\'') out += '\'';
+        else fail('不支持的转义序列：\\' + next, 'Unsupported escape sequence: \\' + next);
+        i += 2;
+      }
+    }
+    return out;
+  }
+
+  var MORSE = {
+    A:'.-', B:'-...', C:'-.-.', D:'-..', E:'.', F:'..-.', G:'--.', H:'....', I:'..', J:'.---',
+    K:'-.-', L:'.-..', M:'--', N:'-.', O:'---', P:'.--.', Q:'--.-', R:'.-.', S:'...', T:'-',
+    U:'..-', V:'...-', W:'.--', X:'-..-', Y:'-.--', Z:'--..',
+    '0':'-----', '1':'.----', '2':'..---', '3':'...--', '4':'....-', '5':'.....',
+    '6':'-....', '7':'--...', '8':'---..', '9':'----.',
+    '.':'.-.-.-', ',':'--..--', '?':'..--..', '\'':'.----.', '!':'-.-.--', '/':'-..-.',
+    '(':'-.--.', ')':'-.--.-', '&':'.-...', ':':'---...', ';':'-.-.-.', '=':'-...-', '+':'.-.-.',
+    '-':'-....-', '_':'..--.-', '"':'.-..-.', '$':'...-..-', '@':'.--.-.'
+  };
+  var MORSE_REV = (function () {
+    var r = {};
+    for (var k in MORSE) if (own(MORSE, k)) r[MORSE[k]] = k;
+    return r;
+  }());
+
+  function codePointsArray(str) {
+    var arr = [], i = 0, c, d;
+    while (i < str.length) {
+      c = str.charCodeAt(i++);
+      if (c >= 0xD800 && c <= 0xDBFF && i < str.length) {
+        d = str.charCodeAt(i);
+        if (d >= 0xDC00 && d <= 0xDFFF) {
+          arr.push((c - 0xD800) * 0x400 + (d - 0xDC00) + 0x10000);
+          i++;
+          continue;
+        }
+      }
+      arr.push(c);
+    }
+    return arr;
+  }
+
+  function morseEncode(text) {
+    var cps = codePointsArray(text), tokens = [], i, cp, ch, upper, code, hex;
+    for (i = 0; i < cps.length; i++) {
+      cp = cps[i];
+      ch = fromCodePointRaw(cp);
+      if (ch === ' ') { tokens.push('/'); continue; }
+      upper = ch >= 'a' && ch <= 'z' ? ch.toUpperCase() : ch;
+      if (upper.length === 1 && own(MORSE, upper)) {
+        tokens.push(MORSE[upper]);
+      } else {
+        hex = cp.toString(16).toUpperCase();
+        while (hex.length < 4) hex = '0' + hex;
+        tokens.push('U+' + hex);
+      }
+    }
+    return tokens.join(' ');
+  }
+
+  function morseDecode(text) {
+    var clean = text.replace(/^\s+|\s+$/g, '');
+    if (!clean) return '';
+    var tokens = clean.split(/\s+/), out = [], i, token, m;
+    for (i = 0; i < tokens.length; i++) {
+      token = tokens[i];
+      if (token === '/') out.push(' ');
+      else if ((m = /^U\+([0-9A-Fa-f]{1,6})$/i.exec(token)) !== null) out.push(checkCodePoint(parseInt(m[1], 16)));
+      else if (own(MORSE_REV, token)) out.push(MORSE_REV[token]);
+      else fail('无法识别的摩斯码：' + token, 'Unrecognized Morse token: ' + token);
+    }
+    return out.join('');
+  }
+
+  function utf16HexEncode(text, littleEndian) {
+    var out = '', i, c, lo, hi;
+    for (i = 0; i < text.length; i++) {
+      c = text.charCodeAt(i);
+      lo = c & 255; hi = (c >>> 8) & 255;
+      out += littleEndian ? hexByte(lo) + hexByte(hi) : hexByte(hi) + hexByte(lo);
+    }
+    return out;
+  }
+
+  function utf16HexDecode(text, littleEndian) {
+    var clean = text.replace(/\s+/g, '');
+    if (!clean) return '';
+    if (clean.length % 4 !== 0 || !/^[0-9A-Fa-f]+$/.test(clean)) {
+      fail('UTF-16 十六进制长度必须为 4 的倍数且只含十六进制字符', 'UTF-16 hex must contain groups of 4 hex digits');
+    }
+    var parts = [], i, loByte, hiByte, code;
+    for (i = 0; i < clean.length; i += 4) {
+      loByte = parseInt(clean.slice(i, i + 2), 16);
+      hiByte = parseInt(clean.slice(i + 2, i + 4), 16);
+      code = littleEndian ? loByte + hiByte * 256 : loByte * 256 + hiByte;
+      parts.push(String.fromCharCode(code));
+    }
+    return parts.join('');
+  }
+
+  function isUnreservedUrlByte(b) {
+    return (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b === 45 || b === 46 || b === 95 || b === 126;
+  }
+
+  function isFormUrlByte(b) {
+    return (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b === 42 || b === 45 || b === 46 || b === 95;
+  }
+
+  function percentEncode(text, formMode) {
+    var bytes = encodeUtf8(text), out = '', i, b;
+    for (i = 0; i < bytes.length; i++) {
+      b = bytes[i];
+      if (formMode && b === 32) out += '+';
+      else if (formMode ? isFormUrlByte(b) : isUnreservedUrlByte(b)) out += String.fromCharCode(b);
+      else out += '%' + hexByteUpper(b);
+    }
+    return out;
+  }
+
+  function safeDecodeURIComponent(value) {
+    try {
+      return decodeURIComponent(value);
+    } catch (err) {
+      fail('URL 编码中的 %XX 或 UTF-8 序列无效', 'Invalid %XX escape or UTF-8 sequence in URL-encoded text');
+    }
+  }
+
+  function urlDecode(text) { return safeDecodeURIComponent(text); }
+  function formUrlDecode(text) { return safeDecodeURIComponent(text.replace(/\+/g, ' ')); }
+
+  var HTML_NAMED = {
+    amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'', nbsp: '\u00a0',
+    copy: '\u00a9', reg: '\u00ae', trade: '\u2122', hellip: '\u2026',
+    mdash: '\u2014', ndash: '\u2013', lsquo: '\u2018', rsquo: '\u2019',
+    ldquo: '\u201c', rdquo: '\u201d', laquo: '\u00ab', raquo: '\u00bb',
+    times: '\u00d7', divide: '\u00f7', middot: '\u00b7', bull: '\u2022',
+    deg: '\u00b0', plusmn: '\u00b1', micro: '\u00b5', para: '\u00b6', sect: '\u00a7'
+  };
+
+  function htmlEncode(text) {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function htmlDecode(text) {
+    return text.replace(/&(#x[0-9A-Fa-f]+|#X[0-9A-Fa-f]+|#[0-9]+|[a-zA-Z][a-zA-Z0-9]+);/g, function (whole, body) {
+      var cp;
+      if (body.charAt(0) === '#') {
+        if (body.charAt(1) === 'x' || body.charAt(1) === 'X') cp = parseInt(body.slice(2), 16);
+        else cp = parseInt(body.slice(1), 10);
+        if (cp > 0x10FFFF) fail('HTML 数字实体超出 Unicode 范围：' + whole, 'HTML numeric entity outside Unicode range: ' + whole);
+        return fromCodePointRaw(cp);
+      }
+      if (own(HTML_NAMED, body)) return HTML_NAMED[body];
+      return whole;
+    });
+  }
+
+  var HASH_TYPES = { md5: true, sha1: true, sha256: true, sha512: true };
+
+  var ENCODERS = {
+    base32: base32EncodeText,
+    base64: base64EncodeText,
+    base64url: function (s) { return base64EncodeText(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+    base58: base58EncodeText,
+    morse: morseEncode,
+    url: function (s) { return percentEncode(s, false); },
+    formurl: function (s) { return percentEncode(s, true); },
+    html: htmlEncode,
+    ascii: asciiEncode,
+    binary: binaryEncode,
+    octal: octalEncode,
+    hex: function (s) { return bytesToHex(encodeUtf8(s)); },
+    unicode: unicodeEncode,
+    escape: escapeEncode,
+    utf16le: function (s) { return utf16HexEncode(s, true); },
+    utf16be: function (s) { return utf16HexEncode(s, false); },
+    md5: function (s) { return md5Hex(encodeUtf8(s)); },
+    sha1: function (s) { return sha1Hex(encodeUtf8(s)); },
+    sha256: function (s) { return sha256Hex(encodeUtf8(s)); },
+    sha512: function (s) { return sha512Hex(encodeUtf8(s)); }
+  };
+
+  var DECODERS = {
+    base32: base32DecodeText,
+    base64: function (s) { return base64DecodeText(s, false); },
+    base64url: function (s) { return base64DecodeText(s, true); },
+    base58: base58DecodeText,
+    morse: morseDecode,
+    url: urlDecode,
+    formurl: formUrlDecode,
+    html: htmlDecode,
+    ascii: asciiDecodeStrict,
+    binary: binaryDecode,
+    octal: octalDecode,
+    hex: function (s) { return decodeUtf8(parseHexBytes(s)); },
+    unicode: unicodeDecode,
+    escape: escapeDecode,
+    utf16le: function (s) { return utf16HexDecode(s, true); },
+    utf16be: function (s) { return utf16HexDecode(s, false); }
+  };
+
+  function encode(type, text) {
+    if (!own(ENCODERS, type)) fail('未知编码类型：' + type, 'Unknown encoding type: ' + type);
+    return ENCODERS[type](String(text));
+  }
+
+  function decode(type, text) {
+    if (HASH_TYPES[type]) {
+      var err = new Error(t().oneWayMsg(t().oneWayNames[type]));
+      err.oneWay = true;
+      throw err;
+    }
+    if (!own(DECODERS, type)) fail('未知编码类型：' + type, 'Unknown encoding type: ' + type);
+    return DECODERS[type](String(text));
+  }
+
+  window.TextCodec = { encode: encode, decode: decode, encodeUtf8: encodeUtf8, decodeUtf8: decodeUtf8 };
+
+  function storedLanguage() {
+    try {
+      var saved = localStorage.getItem(LANG_KEY);
+      if (saved === 'zh' || saved === 'en') return saved;
+    } catch (e) {}
+    return '';
+  }
+
+  function detectLanguage() {
+    var saved = storedLanguage();
+    if (saved) return saved;
+    var primary = '';
+    try {
+      var nav = window.navigator || {};
+      primary = (nav.languages && nav.languages.length ? nav.languages[0] : nav.language) || '';
+    } catch (e) {}
+    return /^zh(?:[-_]|$)/i.test(primary) ? 'zh' : 'en';
+  }
+
+  var select = document.getElementById('encoding');
+  var input = document.getElementById('inputText');
+  var output = document.getElementById('outputText');
+  var encodeBtn = document.getElementById('encodeBtn');
+  var decodeBtn = document.getElementById('decodeBtn');
+  var langBtn = document.getElementById('langBtn');
+  var hint = document.getElementById('formatHint');
+  var status = document.getElementById('status');
+  var appShell = document.querySelector('.app-shell');
+  var lastStatus = null;
+
+  function renderStatus() {
+    if (!lastStatus) {
+      status.className = 'status';
+      status.textContent = '';
+      status.title = '';
+      return;
+    }
+    var d = t(), message = '', kind = '';
+    if (lastStatus.type === 'success') {
+      message = (lastStatus.op === 'encode' ? d.encodeDone : d.decodeDone) + ' · ' + d.options[lastStatus.encoding];
+    } else if (lastStatus.type === 'oneWay') {
+      message = d.oneWayMsg(d.oneWayNames[lastStatus.encoding]);
+      kind = 'notice';
+    } else if (lastStatus.type === 'error') {
+      message = (lastStatus.op === 'encode' ? d.encodeFail : d.decodeFail) + localizedError(lastStatus.err);
+      kind = 'error';
+    }
+    status.className = 'status' + (kind ? ' ' + kind : '');
+    status.textContent = message;
+    status.title = message;
+  }
+
+  function setStatusState(next) {
+    lastStatus = next;
+    renderStatus();
+  }
+
+  function updateHint() {
+    var text = t().hints[select.value] || '';
+    hint.textContent = text;
+    hint.title = text;
+    select.title = text;
+  }
+
+  function syncViewport() {
+    var vv = window.visualViewport;
+    var h = vv && vv.height ? vv.height : (window.innerHeight || document.documentElement.clientHeight || 0);
+    var offsetTop = vv ? vv.offsetTop : 0;
+    if (h > 0) {
+      var appH = Math.max(120, Math.floor(h - 12));
+      appShell.style.setProperty('--app-height', appH + 'px');
+      var compact = appH < 480 ? 'app-shell compact' : 'app-shell';
+      if (appShell.className !== compact) appShell.className = compact;
+    }
+    appShell.style.top = (Math.floor(offsetTop) + 6) + 'px';
+  }
+
+  function applyStaticText() {
+    var nodes = document.querySelectorAll('[data-i18n]'), i;
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].textContent = label(nodes[i].getAttribute('data-i18n'));
+    }
+    nodes = document.querySelectorAll('[data-i18n-placeholder]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('placeholder', label(nodes[i].getAttribute('data-i18n-placeholder')));
+    }
+    nodes = document.querySelectorAll('[data-i18n-aria]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('aria-label', label(nodes[i].getAttribute('data-i18n-aria')));
+    }
+    nodes = document.querySelectorAll('[data-i18n-title]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('title', label(nodes[i].getAttribute('data-i18n-title')));
+    }
+    nodes = document.querySelectorAll('[data-i18n-label]');
+    for (i = 0; i < nodes.length; i++) {
+      nodes[i].setAttribute('label', label(nodes[i].getAttribute('data-i18n-label')));
+    }
+  }
+
+  function applyLanguage(lang) {
+    currentLang = lang === 'zh' ? 'zh' : 'en';
+    document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
+    document.title = t().title;
+    applyStaticText();
+    updateHint();
+    renderStatus();
+  }
+
+  function insertPlainText(area, text) {
+    var start = area.selectionStart, end = area.selectionEnd;
+    area.setRangeText(text, start, end, 'end');
+    area.focus();
+  }
+
+  function bindPlainPaste(area) {
+    area.addEventListener('paste', function (ev) {
+      if (!ev.clipboardData) return;
+      ev.preventDefault();
+      insertPlainText(area, ev.clipboardData.getData('text/plain'));
+    });
+  }
+
+  bindPlainPaste(input);
+  bindPlainPaste(output);
+
+  select.addEventListener('change', function () {
+    updateHint();
+    setStatusState(null);
+  });
+
+  encodeBtn.addEventListener('click', function () {
+    var type = select.value;
+    try {
+      var result = encode(type, input.value);
+      output.value = result;
+      setStatusState({ type: 'success', op: 'encode', encoding: type });
+    } catch (err) {
+      setStatusState({ type: 'error', op: 'encode', err: err });
+    }
+  });
+
+  decodeBtn.addEventListener('click', function () {
+    var type = select.value;
+    try {
+      var result = decode(type, output.value);
+      input.value = result;
+      setStatusState({ type: 'success', op: 'decode', encoding: type });
+    } catch (err) {
+      if (err && err.oneWay) setStatusState({ type: 'oneWay', encoding: type });
+      else setStatusState({ type: 'error', op: 'decode', err: err });
+    }
+  });
+
+  langBtn.addEventListener('click', function () {
+    applyLanguage(currentLang === 'zh' ? 'en' : 'zh');
+    try { localStorage.setItem(LANG_KEY, currentLang); } catch (e) {}
+  });
+
+  window.addEventListener('languagechange', function () {
+    applyLanguage(detectLanguage());
+  });
+  window.addEventListener('storage', function (ev) {
+    if (ev.key === LANG_KEY && (ev.newValue === 'zh' || ev.newValue === 'en') &&
+        ev.newValue !== currentLang) {
+      applyLanguage(ev.newValue);
+    }
+  });
+  window.addEventListener('resize', syncViewport);
+  window.addEventListener('orientationchange', syncViewport);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewport);
+    window.visualViewport.addEventListener('scroll', syncViewport);
+  }
+
+  applyLanguage(detectLanguage());
+  syncViewport();
+}());
+</script>
+</body>
+</html>

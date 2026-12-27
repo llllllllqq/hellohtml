@@ -32,6 +32,9 @@ test.describe('项目主页', () => {
     await expect(
       page.locator('#panel-tools th[scope="row"] a', { hasText: '文本传输器' }),
     ).toBeVisible();
+    await expect(
+      page.locator('#panel-tools th[scope="row"] a', { hasText: '文本编解码器' }),
+    ).toBeVisible();
     await expect(page.locator('.footer a.github')).toHaveAttribute(
       'href',
       'https://github.com/llllllllqq/hellohtml',
@@ -114,6 +117,9 @@ test.describe('项目主页 · 语言与深色模式', () => {
       await expect(
         page.locator('#panel-tools th[scope="row"] a', { hasText: 'ID Card Stitcher' }),
       ).toBeVisible();
+      await expect(
+        page.locator('#panel-tools th[scope="row"] a', { hasText: 'Text Codec' }),
+      ).toBeVisible();
       await expect(page.locator('#panel-tools .desc').first()).toContainText('Stitch scans');
       await expect(page.locator('#langBtn')).toHaveText('中文');
       await expect(page.locator('#langBtn')).toHaveAttribute('aria-label', 'Switch to Chinese');
@@ -145,6 +151,9 @@ test.describe('项目主页 · 语言与深色模式', () => {
     await expect(
       page.locator('#panel-tools th[scope="row"] a', { hasText: 'HDiff Patch' }),
     ).toBeVisible();
+    await expect(
+      page.locator('#panel-tools th[scope="row"] a', { hasText: 'Text Codec' }),
+    ).toBeVisible();
     await expect(page.locator('#panel-tools .desc').last()).toContainText('HDiffPatch');
     await expect(page.locator('.note')).toContainText('All pages process data locally');
     await expect(page.locator('#langBtn')).toHaveText('中文');
@@ -160,6 +169,9 @@ test.describe('项目主页 · 语言与深色模式', () => {
     await expect(page).toHaveTitle('hellohtml · 纯前端小工具合集');
     await expect(
       page.locator('#panel-tools th[scope="row"] a', { hasText: '差分补丁器' }),
+    ).toBeVisible();
+    await expect(
+      page.locator('#panel-tools th[scope="row"] a', { hasText: '文本编解码器' }),
     ).toBeVisible();
     await expect(page.locator('#langBtn')).toHaveText('EN');
     expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('zh');
