@@ -99,11 +99,15 @@ test.describe('仓库结构自检', () => {
     expect(output).toContain('提交次数一致');
   });
 
-  test('根 README 的结构表列出了每个子项目', () => {
+  test('根 README 不逐项列出子项目，入口以根主页为准', () => {
+    // 子项目清单只维护在根主页；根 README 只写通用说明，避免新增子项目时重复修改。
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
 
+    expect(readme, '根 README 应说明子项目入口在根主页').toContain('index.html');
     for (const folder of subprojects()) {
-      expect(readme, `根 README 的结构表缺少 ${folder}`).toContain(`[${folder}](${folder}/)`);
+      expect(readme, `根 README 不应再维护 ${folder} 的目录链接`).not.toContain(
+        `[${folder}](${folder}/)`,
+      );
     }
   });
 

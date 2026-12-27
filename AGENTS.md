@@ -6,7 +6,7 @@
 
 动手前建议按顺序读：
 
-1. 根 [README.md](README.md)：项目定位、测试与发布索引
+1. 根 [README.md](README.md)：项目定位、使用与发布流程
 2. 目标子项目的 `README.md`：功能边界、数据行为和已知限制
 3. 本文件：约定、流程、常见坑
 4. 改测试前，先看 [tests/structure.spec.js](tests/structure.spec.js) 和 [tests/utils.js](tests/utils.js)
@@ -17,16 +17,16 @@
 
 1. **单文件、零依赖、离线可用**：每个页面就是一个 `.html`，CSS / JS / 图标全部内联，双击 `file://` 能打开，不依赖构建、npm 包、CDN、后端或网络。
 2. **不擅自删功能、改需求**：用户要“低视觉门槛”就只降视觉门槛；要“加检测”就不要顺手改提醒规则。拿不准先问。
-3. **游戏子项目默认不动**：`21点游戏`、`击鼓传花游戏`、`文字颜色游戏`、`生日老虎机游戏` 本身就是卖视觉效果，除用户明确要求或明确的功能性 bug 外，不重排样式、不改玩法；改到页面时只按规则更新该页版本号。
-4. **工具类项目优先兼容性**：`身份证拼接器`、`音视频剪切器`、`音频发生器`、`提醒器` 在不牺牲功能的前提下尽量少用抬高浏览器门槛的 CSS：能用 margin 就不依赖 flex `gap`，能用 `padding-top` 比例盒就不依赖 `aspect-ratio`。
+3. **游戏子项目默认不动**：名称以「游戏」结尾的页面本身就是卖视觉效果，除用户明确要求或明确的功能性 bug 外，不重排样式、不改玩法；改到页面时只按规则更新该页版本号。
+4. **软件类项目优先兼容性**：名称以「器」结尾的页面在不牺牲功能的前提下尽量少用抬高浏览器门槛的 CSS：能用 margin 就不依赖 flex `gap`，能用 `padding-top` 比例盒就不依赖 `aspect-ratio`。
 5. **发布版本与页面版本分离**：发布标签继续用 `vX.Y.Z`；每个页面正文的版本是 `vN`，等于该 HTML 自创建以来的提交次数，只在该页有新提交时增加。发布时不再把所有页面升到同一版本。
 6. **验证优先交给云端 CI**：默认不在本地装浏览器跑全量 Playwright；本地最多单跑一个 spec 定位问题，结论以 GitHub Actions 为准。
 7. **文档如实写限制**：做不到的事、会晚几十秒的事、哪些浏览器不支持，写进 README 的“已知限制”，不要用模糊说法糊过去。
 8. **交付说人话**：对用户用中文汇报，先给结果、链接和测试数字，再补充实现细节。
-9. **第三方代码必须声明许可证**：页面里嵌入了外部项目编译出的 WebAssembly 或源码片段时，HTML 里（顶部注释 + 页面底部可展开的许可全文）和子项目目录里（`LICENSE-<项目>.txt`，有多个依赖时每个依赖一份）都要声明原项目版权行与许可全文，并在子项目 README 里单列说明。上游版本要记录并在发版时校验：当前 `差分补丁器` 内嵌 HDiffPatch（GitHub latest release），`文本传输器` 内嵌 qrcode-generator / jsQR / fflate（npm latest）；记录见各自 `upstream.json`，由 `scripts/upstream.js` 统一校验，新项目接入时沿用同一检查。
-10. **软件类子项目必须具备多语言、自动深色模式和 Chrome 89 兼容**：子项目目录名以「器」结尾的属于软件类（如 `差分补丁器`、`提醒器`、`文本传输器`、`文本编解码器`），必须提供简体中文 / 英文两套界面（中文浏览器默认简体中文，其他语言默认英文）、跟随系统的自动深色模式，并至少兼容 Chrome 89；名称以「游戏」结尾的属于游戏类（如 `21点游戏`、`生日老虎机游戏`），不受这三条限制，按第 3 条保持原样。详细门槛见 §1.2，新增或修改软件类页面时按 §10 自检。
+9. **第三方代码必须声明许可证**：页面里嵌入了外部项目编译出的 WebAssembly 或源码片段时，HTML 里（顶部注释 + 页面底部可展开的许可全文）和子项目目录里（`LICENSE-<项目>.txt`，有多个依赖时每个依赖一份）都要声明原项目版权行与许可全文，并在子项目 README 里单列说明。上游版本记录在对应子项目的 `upstream.json`，由 `scripts/upstream.js` 统一校验；发版时记录的版本必须等于上游最新版本，确有暂缓需要时按 §9.2 用 `acknowledgedVersion` 明确记录，不要跳过检查。
+10. **软件类子项目必须具备多语言、自动深色模式和 Chrome 89 兼容**：子项目目录名以「器」结尾的属于软件类，必须提供简体中文 / 英文两套界面（中文浏览器默认简体中文，其他语言默认英文）、跟随系统的自动深色模式，并至少兼容 Chrome 89；名称以「游戏」结尾的属于游戏类，不受这三条限制，按第 3 条保持原样。详细门槛见 §1.2，新增或修改软件类页面时按 §10 自检。
 
-这些取舍是刻意的：单文件 + 离线方便分发；发布标签保证同一个发布批次、页面版本各自反映该文件提交次数；云端 CI 不依赖本机浏览器，但每轮要等几分钟；发布包只含 HTML，所以 `21点游戏/bg.jpg` 不在包里。游戏卖观感、工具卖“在哪都能打开”，两类不要互相套用。
+这些取舍是刻意的：单文件 + 离线方便分发；发布标签保证同一个发布批次、页面版本各自反映该文件提交次数；云端 CI 不依赖本机浏览器，但每轮要等几分钟；发布包只含 HTML，页面的可选资源（图片、配置等）不在包里。游戏卖观感、工具卖“在哪都能打开”，两类不要互相套用。
 
 ### 1.1 多机维护
 
@@ -43,7 +43,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 
 ### 1.2 软件类子项目的能力门槛
 
-类别只看子项目目录名：以「器」结尾的是软件类（`差分补丁器`、`提醒器`、`文本传输器`、`文本对比器`、`文本编辑器`、`文本编解码器`、`身份证拼接器`、`音视频剪切器`、`音频发生器`），以「游戏」结尾的是游戏类（`21点游戏`、`击鼓传花游戏`、`文字颜色游戏`、`生日老虎机游戏`）。**每个软件类页面（包括未来新增的）都必须同时满足下面三项，缺一项视为未完成**；游戏类不受限制。
+类别只看子项目目录名：以「器」结尾的是软件类，以「游戏」结尾的是游戏类。**每个软件类页面（包括未来新增的）都必须同时满足下面三项，缺一项视为未完成**；游戏类不受限制。
 
 **多语言（简体中文 / 英文）**
 
@@ -54,18 +54,18 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 
 **自动深色模式**
 
-- `<meta name="color-scheme" content="light dark">`，CSS 用变量 + `@media (prefers-color-scheme: dark)` 覆盖全部界面颜色；跟随系统自动切换，不提供手动主题开关（不需要“深浅色”按钮）。卡片、输入、按钮、弹层、toast、滚动条、焦点、提示 / 警告 / 错误、选中态都要可读；参考 `文本传输器/qr-transfer.html` 与根主页 `index.html` 的变量 + dark 覆盖写法。
+- `<meta name="color-scheme" content="light dark">`，CSS 用变量 + `@media (prefers-color-scheme: dark)` 覆盖全部界面颜色；跟随系统自动切换，不提供手动主题开关（不需要“深浅色”按钮）。卡片、输入、按钮、弹层、toast、滚动条、焦点、提示 / 警告 / 错误、选中态都要可读；参考现有软件页面与根主页 `index.html` 的变量 + dark 覆盖写法。
 - JS / Canvas 写死的颜色要读取 CSS 变量，或在 `matchMedia('(prefers-color-scheme: dark)')` 变化时重绘；二维码 / 条码画布必须保持白底黑码可扫描，用户上传的图片和证件预览不得反色。不得为了深色模式引入外部资源、构建步骤或新依赖。
 
 **至少兼容 Chrome 89**
 
 - 语言切换和深色模式本身不得使用高门槛写法：不用 `:has()`、`<dialog>`、CSS nesting、高于 §5.4 门槛的布局特性；`accent-color`、`:focus-visible` 只能作为视觉增强。布局和主功能在缺少这些特性时仍要可用。
-- 既有页面原本承诺的更低门槛（如 `提醒器` / `身份证拼接器` 的 Chrome 89）不能被这次改造破坏。
+- 既有页面原本承诺的更低门槛不能被这次改造破坏。
 
 **测试与文档**
 
 - 每个软件页面 spec 至少新增：`test.use({ locale: 'en-US' })` 的英文默认为例（断言 `<html lang="en">` 与关键英文文案）、`#langBtn` 切换 + reload 保持 + 切回中文、`page.emulateMedia({ colorScheme: 'dark' })` 前后背景色变化且 `meta[name="color-scheme"]` 含 `dark`。原有中文基线用例（全局 `locale: 'zh-CN'`）必须继续通过。
-- 子项目 README 增加“界面语言与深色模式”说明（默认规则、切换按钮、`hellohtml-lang`、切换后哪些内容更新、不翻译的内容、深色模式行为 / 不反色的部分、`file://` 下 localStorage 可能不持久等限制），测试章节列出新增用例，浏览器兼容表补 `prefers-color-scheme`（Chrome 76 / Firefox 67 / Safari 12.1，按特性推算）。根 README 的测试覆盖也要提到语言 / 深色覆盖。
+- 子项目 README 增加“界面语言与深色模式”说明（默认规则、切换按钮、`hellohtml-lang`、切换后哪些内容更新、不翻译的内容、深色模式行为 / 不反色的部分、`file://` 下 localStorage 可能不持久等限制），测试章节列出新增用例，浏览器兼容表补 `prefers-color-scheme`（Chrome 76 / Firefox 67 / Safari 12.1，按特性推算）。根 README 的测试覆盖按类别概括语言 / 深色约定，不逐项列子项目。
 
 > 游戏类子项目（名称以「游戏」结尾）不做这些要求，也不要为了“统一”去改它们的语言、深色模式或动效。
 
@@ -85,9 +85,9 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 | 看某个 Release 的附件 | `gh release view vX.Y.Z --repo llllllllqq/hellohtml --json assets` |
 | 校验各子项目内嵌的第三方依赖是否落后上游 | `node scripts/upstream.js check`（发版时 CI 自动跑） |
 | 本地单跑一个 spec（仅当已装好浏览器） | `npx playwright test tests/xxx.spec.js --project=desktop-chromium` |
-| 云端编译差分补丁器 wasm | 改 `差分补丁器/wasm-build/**` 后推 main，或 `gh workflow run wasm.yml --repo llllllllqq/hellohtml --ref main`（输入没变时复用缓存） |
-| 取回云端构建的页面（页面过期时） | `gh run download <run-id> --repo llllllllqq/hellohtml -n wasm-built-page -D /tmp/wasm-page`，替换 `差分补丁器/hdiffpatch-ultralow.html` 后运行 `npm run version:sync` 并提交 |
-| 本地重编差分补丁器 wasm（一般不用） | `cd 差分补丁器/wasm-build && ./verify.sh`（说明见该目录 `README.md`） |
+| 云端编译内嵌 wasm 的页面 | 改对应子项目的 `wasm-build/**` 后推 main，或 `gh workflow run wasm.yml --repo llllllllqq/hellohtml --ref main`（输入没变时复用缓存） |
+| 取回云端构建的页面（页面过期时） | `gh run download <run-id> --repo llllllllqq/hellohtml -n wasm-built-page -D /tmp/wasm-page`，替换对应页面后运行 `npm run version:sync` 并提交 |
+| 本地重编 wasm（一般不用） | `cd <子项目>/wasm-build && ./verify.sh`（说明见该目录 `README.md`） |
 
 日常验证放在云端；本机没装浏览器时，不要为了“验证一下”去 `npm ci` + `npx playwright install` 跑全量，直接推分支让 CI 跑，成本更低也更接近最终环境。wasm 编译也一样：默认交给 `wasm.yml`，不要在本地装 clang 重编，只有排查构建脚本时才需要本地 `verify.sh`。
 
@@ -135,7 +135,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 ├── scripts/
 │   └── versions.js           # 按 Git 历史管理各页面的 class="ver" vN 版本号
 ├── tests/
-│   ├── structure.spec.js     # 仓库结构自检（README、版本号、根 README / 主页表格）
+│   ├── structure.spec.js     # 仓库结构自检（README、版本号、主页入口等）
 │   ├── home.spec.js          # 根主页的加载、布局与入口跳转
 │   ├── utils.js              # 横向溢出、viewport 断言
 │   ├── server.js             # 测试用静态文件服务器
@@ -145,22 +145,22 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 ├── .github/workflows/
 │   ├── ci.yml                # push main / PR / release published / 手动
 │   ├── test.yml              # 可复用的 Playwright 测试
-│   ├── wasm.yml              # 差分补丁器 wasm 云端编译（按输入哈希缓存）
+│   ├── wasm.yml              # 内嵌 wasm 的云端编译（按输入哈希缓存）
 │   └── release.yml           # 推 v* 标签后校验版本、打 HTML 包、发 Release
 └── <子项目>/
     ├── <page>.html           # 单文件成品
     └── README.md             # 每个子项目必须有
 ```
 
-子项目目录用中文名，页面文件用语义清晰的英文 kebab-case（例如 `音频发生器/tone-generator.html`）。一个子项目可以有多个页面（`21点游戏`、`音视频剪切器`），但一个页面必须自带全部代码。
+子项目目录用中文名，页面文件用语义清晰的英文 kebab-case（例如 `<子项目>/<page>.html`）。一个子项目可以有多个页面，但一个页面必须自带全部代码。
 
 ## 4. 新增一个子项目的标准流程
 
-1. 建中文子项目目录，放入英文 kebab-case 的单文件 HTML；从外部文件改造时先通读，保留功能，删掉统计、追踪、外部请求。除 `提醒器/config.txt`、`21点游戏/bg.jpg` 这两个可选文件外，页面不依赖同目录其他文件。
+1. 建中文子项目目录，放入英文 kebab-case 的单文件 HTML；从外部文件改造时先通读，保留功能，删掉统计、追踪、外部请求。除子项目 README 中说明的极少数可选资源外，页面不依赖同目录其他文件。
 2. 套 §5 的页面规范：`lang`、`charset`、viewport、`color-scheme`，页面可见标题里恰好一个版本标记，`<title>` 不带版本号。
    - 软件类（名称以「器」结尾）：同时按 §1.2 补齐中英双语、自动深色模式和 Chrome 89 兼容，写进页面、README 和测试；游戏类不要求。
 3. 写子项目 README（§8.1）和 `tests/<subproject>.spec.js`（§7）；用到第三方代码时按 §1 第 9 条处理。
-4. 更新根 README（§8.2）和根主页 `index.html` 的工具 / 游戏标签（列出新页面链接）；文档里不写死当前发布版本、子项目 / 页面数量或测试统计。
+4. 在根主页 `index.html` 的工具 / 游戏标签中加入新页面链接；根 README 只在项目结构或通用说明发生变化时更新（§8.2），**不要逐项列出子项目名称**。文档里不写死当前发布版本、子项目 / 页面数量或测试统计。
 5. 补 CHANGELOG、运行 `npm run version:sync`、验证后提交发版（§6、§9）。
 
 ## 5. 单文件页面规范
@@ -187,7 +187,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 
 - `color-scheme` 要和页面底色一致：白底写 `light`，深色底写 `dark`；软件类页面写 `light dark` 并按 §1.2 实现自动深色模式。不写会让输入框、滚动条、表单控件在部分浏览器里反色。
 - 工具类页面不要加 `user-scalable=no`；游戏为了拖动 / 双击体验可以加。
-- 新页面尽量保持一个 `h1`，正文用 `h2/h3`；现有页面（例如提醒器的 `.hd-title` 容器）不强制回改。
+- 新页面尽量保持一个 `h1`，正文用 `h2/h3`；个别旧页面的标题容器不强制回改。
 
 ### 5.2 版本标记
 
@@ -236,7 +236,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 - 新增 / 改动的输入要有可见的 `<label>` 或 `aria-label`；按钮优先用 `<button>`，不要新造可点击的 `div`。
 - 键盘可达：Tab 能走到主要控件；`Esc` 关闭弹层；输入框聚焦时不要让全局快捷键抢按键。
 - 焦点样式不要直接 `outline: none` 而不给替代；至少保留 `:focus` 或 `:focus-visible` 的可见反馈。
-- 危险操作（删除、覆盖导入）要二次确认；优先用页内弹层。现有页面（提醒器）用的是原生 `confirm`，测试要处理 dialog，不要为了统一去改它的交互。
+- 危险操作（删除、覆盖导入）要二次确认；优先用页内弹层。个别旧页面用的是原生 `confirm`，测试要处理 dialog，不要为了统一去改它的交互。
 - 加载 / 处理中要禁用按钮并给状态文字，避免重复提交。
 - 错误提示要具体（哪个文件、什么原因），不要只写“失败”。
 
@@ -251,7 +251,7 @@ git rev-list --left-right --count main...origin/main   # 左：本地领先；�
 
 ### 5.8 数据与安全
 
-- 只在功能确实需要时持久化；能内存里解决的（比如音频发生器的频率）刷新即恢复默认，并在 README 写明。
+- 只在功能确实需要时持久化；能内存里解决的界面设置（例如频率、开关）刷新即恢复默认，并在 README 写明。
 - 持久化 key 要带项目前缀，避免和同源其它页面冲突；读写包 `try/catch`，配额满或隐私模式要能降级。
 - 用户输入渲染到页面前先转义，优先 `textContent`，不要拼 `innerHTML`。
 - 不发送任何用户数据；不引入第三方统计。
@@ -284,7 +284,7 @@ npm run version:check  # 提交后：按 HEAD 历史逐页核对
 
 ### 7.1 组织方式
 
-- 每个子项目一个 spec：`tests/<subproject>.spec.js`；一个子项目有多个页面时，在同一个 spec 里用 `test.describe` 分组（参考 `21-dian.spec.js`）。
+- 每个子项目一个 spec：`tests/<subproject>.spec.js`；一个子项目有多个页面时，在同一个 spec 里用 `test.describe` 分组。
 - 用例描述用中文，写“用户看到什么 / 做什么”，不要写“调用 xxx 函数”。
 - 页面路径统一 `const PAGE = encodeURI('/子项目/页面.html')`，中文目录必须 `encodeURI`。
 - 公共断言放 [tests/utils.js](tests/utils.js)：`expectResponsiveViewport`、`expectNoHorizontalScroll`。
@@ -315,7 +315,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 - 涉及定时器 / 日期：用 `page.clock.install()` / `pauseAt()` / `runFor()`，不要真的 `waitForTimeout(5000)`。
 - `page.clock.setSystemTime()` 只改系统时间，**不会触发定时器**；要让定时器跑，必须再 `runFor()`。
 - 假时钟要在 `page.goto()` 之前安装；假时钟会影响 `requestAnimationFrame` / 动画，canvas 类断言用 `expect.poll`，不要假设一帧就画好。
-- 涉及随机：用 `page.addInitScript` 固定 `Math.random` 的种子（参考 `21-dian.spec.js` 的 `freezeRandom`）。
+- 涉及随机：用 `page.addInitScript` 固定 `Math.random` 的种子（参考现有测试中的 `freezeRandom` 写法）。
 - 动画 / 音频重建确实需要等一点的，用 `expect.poll` 或短 `waitForTimeout`，并注释原因；不要用长睡眠掩盖竞态。
 
 ### 7.4 常见测试技巧
@@ -367,13 +367,13 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 
 ### 8.2 根 README
 
-根 README 是索引，改动时同步：
+根 README 只写项目定位、通用使用 / 测试 / 发布说明，**不维护逐项子项目清单，也不逐项罗列各子项目的测试覆盖**：
 
-- “项目结构”表格加一行 `[子项目](子项目/)`（新增子项目时）
-- “测试覆盖”列表加上新子项目；不要更新子项目 / 页面数量——文档不写死数量
+- 子项目清单与入口只维护在根主页 `index.html` 的「工具」「游戏」标签；结构测试会检查每个子项目页面都有链接
+- 新增、删除或改名子项目时，不更新根 README 的子项目清单或逐项目说明；只有通用目录约定、流程或测试方式变化时才改根 README
+- 根 README 可以按类别概括测试与约定（例如软件类页面的语言 / 深色覆盖），不要写逐项子项目名称清单或逐项目测试明细
 - 发布版本示例统一用 `vX.Y.Z` 占位，不按当前发布版本改写；页面版本使用 `vN` 占位，不需要逐页维护具体数字
-- 如果新增了目录或测试文件，补对应说明
-- 根主页 `index.html` 的工具 / 游戏标签同步新增或修改的页面入口（`xx器` 归工具、以「游戏」结尾归游戏；结构测试会检查每个子项目页面都有链接）
+- 不更新子项目 / 页面数量，也不在文档中写死测试统计
 - 每次发版同步 `CHANGELOG.md` 顶部的版本记录
 
 ## 9. CI/CD 与发版
@@ -382,7 +382,7 @@ test('初始状态：默认值正确，移动端不横向溢出', async ({ page 
 
 - `ci.yml`：push 到 `main`、PR、Release published、手动触发都会调用 `test.yml`。只改 `AGENTS.md`、`CHANGELOG.md`、`LICENSE` 的推送 / PR 不触发 CI（`paths-ignore`），因为没有任何测试读这三个文件；`README.md` 故意不忽略，`tests/structure.spec.js` 会校验它。纯这类改动不需要浏览器测试，核对链接和文档即可；需要验证时去 Actions 手动「Run workflow」。只含这些路径的 PR 若启用了分支保护，必填检查会一直等（本仓库主要直推 main）。
 - `test.yml`：checkout 使用 `fetch-depth: 0`（页面版本要数完整历史），先运行 `npm run version:check`，再在固定 `mcr.microsoft.com/playwright:v1.64.1-noble` 容器里 `npm ci` 后跑 `npx playwright test`，上传报告 artifact。
-- `wasm.yml`：只在 `差分补丁器/wasm-build/**` 或自身变化、以及手动触发时运行；按构建输入哈希缓存复用 wasm（命中则跳过安装 clang、下载上游和编译），未命中才在 `ubuntu-24.04` 用 clang/lld 18 编译并跑编码检查与三个 Node 回归。构建结果与页面不一致时上传 `wasm-built-page` artifact 并失败，**不自动提交**；本地只需要下载页面产物和 git 操作，不要手改页面里的 Base64。缓存键故意不含 `worker-src.js`：只改 Worker 时会复用 wasm 再重新内嵌比对页面；要强制重编就改缓存键里的工具链标记或删掉 Actions 缓存。
+- `wasm.yml`：只在对应 `wasm-build/**` 或自身变化、以及手动触发时运行；按构建输入哈希缓存复用 wasm（命中则跳过安装 clang、下载上游和编译），未命中才在 `ubuntu-24.04` 用 clang/lld 18 编译并跑编码检查与三个 Node 回归。构建结果与页面不一致时上传 `wasm-built-page` artifact 并失败，**不自动提交**；本地只需要下载页面产物和 git 操作，不要手改页面里的 Base64。缓存键故意不含 `worker-src.js`：只改 Worker 时会复用 wasm 再重新内嵌比对页面；要强制重编就改缓存键里的工具链标记或删掉 Actions 缓存。
 - `release.yml`：推 `v*` 标签后，先跑测试，再校验标签为 `vX.Y.Z` 并运行 `npm run version:check` 逐页核对 `vN`，然后用 `git archive HEAD -- '*.html'` 打 zip，最后 `gh release create`（已存在则只更新附件）。
 
 ### 9.2 一次完整发版
@@ -408,13 +408,10 @@ git push origin vX.Y.Z
 ```
 
 - 从 v1.6.0 起，**每次发版都必须更新 CHANGELOG.md**：在顶部新增 `## [x.y.z] - YYYY-MM-DD`，列出新增、变更、修复和测试结果；只改代码不改日志视为未完成。
-- 提交信息用英文祈使句，带子项目 / 动作；发版时在末尾写 `bump to vX.Y.Z`。例如：
-  - `Add audio tone generator subproject; sync page versions`
-  - `Reminder: detect browser suspend/freeze and catch up on wake; bump to vX.Y.Z`
-  - `Fix duplicate ringing when another tab takes over the reminder ownership`
+- 提交信息用英文祈使句，带子项目 / 动作；发版时在末尾写 `bump to vX.Y.Z`。例如 `Add <feature>; bump to vX.Y.Z`、`Fix <symptom> in <subproject>`。
 - 标签一旦推送就不要移动 / 强推；发现版本或内容错了，先停下来问用户，不要静默改标签。
 - `release.yml` 在打包前会跑 `node scripts/upstream.js check`：每个 `upstream.json` 记录的依赖版本必须等于上游最新版本（GitHub latest release 或 npm latest），否则发版失败。上游确实发了新版且这次不跟时，先把版本填进对应依赖的 `acknowledgedVersion`（老格式仍写在顶层；这是一次明确提交，不是跳过）；不要为了发版去改脚本或删步骤。
-- Release 的 zip 只包含 `*.html`（含根目录 `index.html` 主页），**不含 README、测试、`bg.jpg`**；`release.yml` 会显式检查根主页在包里，`21点游戏` 的自定义背景不在包里是已知行为，README 里已说明。
+- Release 的 zip 只包含 `*.html`（含根目录 `index.html` 主页），**不含 README、测试和页面的可选资源（如背景图）**；`release.yml` 会显式检查根主页在包里。
 - 新文件必须先 `git add`；`git archive` 只打包已跟踪文件。
 - 发版时不更新文档里的易变数字（发布版本 / 子项目 / 页面数量 / 测试统计都用占位符或不写）；页面版本不要求统一，不要新增逐页版本同步表；`AGENTS.md` 的修改尽量集中到这一次完成。
 
@@ -460,7 +457,7 @@ gh release edit vX.Y.Z --repo llllllllqq/hellohtml --notes-file notes.md
 - [ ] 恰好一个 `class="ver">vN<`，`<title>` 不含版本号
 - [ ] 新功能 / 修复有对应用例，旧用例没有被无理由放宽
 - [ ] 子项目 README 更新（功能、限制、兼容、测试）
-- [ ] 根 README 的结构表 / 测试覆盖描述同步；根主页 `index.html` 列出受影响页面（文档里不新增写死的发布版本、数量或测试统计）
+- [ ] 根 README 只同步通用说明，不逐项列子项目名称或逐项目测试明细；根主页 `index.html` 列出受影响页面（不写死发布版本、数量或测试统计）
 - [ ] CHANGELOG.md 顶部已记录本次版本（新增 / 变更 / 修复 / 测试）
 - [ ] 提交前运行 `npm run version:sync`，提交后 `npm run version:check` 通过；只有受影响页面的 `vN` 增加，其余页面不变
 - [ ] 推 main 后 CI 全绿（0 failed）
