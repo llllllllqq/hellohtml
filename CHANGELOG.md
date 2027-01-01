@@ -16,7 +16,7 @@
 - `tests/tone-generator.spec.js` 初始用例新增「输出控制位于钢琴下方」的 DOM 顺序断言；新增移动端用例：写入钢琴状态和长提示后，钢琴位置不变、提示换行、页面不横向溢出
 - 钢琴状态和播放按钮锁定说明的断言同步改为新文案
 - 本地 `node --check` 检查测试文件和页面内联脚本语法通过
-- CI：待云端运行
+- CI：**599 passed / 217 skipped / 0 failed**，桌面 Chrome、Pixel 5、iPhone 13 全绿
 
 ### 版本
 
