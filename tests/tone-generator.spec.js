@@ -15,6 +15,26 @@ async function setRange(page, selector, value) {
   }, value);
 }
 
+/** 给 Web Audio 音源构造函数计数，确认播放 / 钢琴真的创建了音频节点。 */
+async function countAudioSources(page) {
+  await page.addInitScript(() => {
+    window.__osc = 0;
+    window.__buf = 0;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const wrap = (name, key) => {
+      const original = AC.prototype[name];
+      if (typeof original !== 'function') return;
+      AC.prototype[name] = function () {
+        window[key] += 1;
+        return original.apply(this, arguments);
+      };
+    };
+    wrap('createOscillator', '__osc');
+    wrap('createBufferSource', '__buf');
+  });
+}
+
 test.describe('音频发生器', () => {
   test('初始状态：440 Hz 正弦波，移动端不横向溢出', async ({ page }) => {
     const errors = [];
@@ -50,6 +70,15 @@ test.describe('音频发生器', () => {
 
     await expect(page.locator('#scope')).toBeVisible();
     await expect.poll(() => page.locator('#scope').evaluate((canvas) => canvas.width)).toBeGreaterThan(0);
+
+    await expect(page.locator('#pianoCard')).toBeVisible();
+    await expect(page.locator('#pianoCard h2')).toContainText('模拟 MIDI 钢琴');
+    await expect(page.locator('.pk-white')).toHaveCount(8);
+    await expect(page.locator('.pk-black')).toHaveCount(5);
+    await expect(page.locator('#octaveSelect')).toHaveValue('4');
+    await expect(page.locator('#pianoRange')).toContainText('C4 ~ C5');
+    await expect(page.locator('#pianoNow')).toHaveText('按下琴键或数字键 1–8 弹奏');
+    await expect(page.locator('#playBtn')).toBeEnabled();
 
     await expectResponsiveViewport(page);
     await expectNoHorizontalScroll(page);
@@ -141,22 +170,7 @@ test.describe('音频发生器', () => {
     test.skip(isMobile, '只在桌面端跑');
 
     // 给 AudioContext 打桩，统计真正创建的音源，确认播放链路走通
-    await page.addInitScript(() => {
-      window.__osc = 0;
-      window.__buf = 0;
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      const wrap = (name, key) => {
-        const original = AC.prototype[name];
-        if (typeof original !== 'function') return;
-        AC.prototype[name] = function () {
-          window[key] += 1;
-          return original.apply(this, arguments);
-        };
-      };
-      wrap('createOscillator', '__osc');
-      wrap('createBufferSource', '__buf');
-    });
+    await countAudioSources(page);
 
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -219,6 +233,121 @@ test.describe('音频发生器', () => {
     await expect(page.locator('#playBtn')).not.toHaveClass(/playing/);
   });
 
+  test('钢琴：八度切换、键盘翻页保护与输入控件焦点互不干扰', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    await expect(page.locator('.pk-white').first()).toHaveAttribute('aria-label', 'C4');
+    await expect(page.locator('.pk-black').first()).toHaveAttribute('aria-label', 'C♯4');
+
+    await page.locator('#octaveSelect').selectOption('5');
+    await expect(page.locator('#octaveSelect')).toHaveValue('5');
+    await expect(page.locator('#pianoRange')).toContainText('C5 ~ C6');
+    await expect(page.locator('.pk-white').first()).toHaveAttribute('aria-label', 'C5');
+    await expect(page.locator('.pk-black').first()).toHaveAttribute('aria-label', 'C♯5');
+
+    // 焦点不在输入控件时，PageUp / PageDown 切换钢琴八度
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.keyboard.press('PageDown');
+    await expect(page.locator('#octaveSelect')).toHaveValue('4');
+    await page.keyboard.press('PageUp');
+    await expect(page.locator('#octaveSelect')).toHaveValue('5');
+
+    // 输入框内的按键不应被钢琴快捷键抢走，也不会触发琴音
+    await page.locator('#freqInput').focus();
+    await page.keyboard.press('PageDown');
+    await expect(page.locator('#octaveSelect')).toHaveValue('5');
+    await page.keyboard.press('Digit1');
+    await expect(page.locator('#pianoNow')).toHaveText('按下琴键或数字键 1–8 弹奏');
+    await expect(page.locator('#playBtn')).toBeEnabled();
+
+    expect(errors).toEqual([]);
+  });
+
+  test('钢琴：鼠标按住发声、停止持续输出并锁定播放按钮', async ({ page, isMobile }) => {
+    test.skip(isMobile, '只在桌面端跑');
+    await countAudioSources(page);
+
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    await page.locator('#playBtn').click();
+    await expect(page.locator('#playBtn')).toHaveClass(/playing/);
+    const oscAfterPlay = await page.evaluate(() => window.__osc);
+    expect(oscAfterPlay).toBeGreaterThan(0);
+
+    const key = page.locator('.pk-white').first();
+    await key.hover();
+    await page.mouse.down();
+
+    await expect(key).toHaveClass(/\bon\b/);
+    await expect(page.locator('#pianoDot')).toHaveClass(/\bon\b/);
+    await expect(page.locator('#pianoNow')).toContainText('C4');
+    await expect(page.locator('#playBtn')).toBeDisabled();
+    await expect(page.locator('#playBtn')).not.toHaveClass(/playing/);
+    await expect(page.locator('#statusText')).toHaveText('钢琴发声 · 上方持续输出已暂停');
+    await expect(page.locator('#dot')).toHaveClass(/\bon\b/);
+    await expect(page.locator('#advisory')).toContainText('正在弹奏钢琴');
+    await expect(page.locator('#playBtn')).toHaveAttribute(
+      'title',
+      '按住琴键期间无法启动上方持续输出，松开全部琴键后可恢复',
+    );
+    await expect.poll(() => page.evaluate(() => window.__osc)).toBeGreaterThan(oscAfterPlay);
+
+    await page.mouse.up();
+    await expect(key).not.toHaveClass(/\bon\b/);
+    await expect(page.locator('#pianoDot')).not.toHaveClass(/\bon\b/);
+    await expect(page.locator('#pianoNow')).toHaveText('按下琴键或数字键 1–8 弹奏');
+    await expect(page.locator('#playBtn')).toBeEnabled();
+    await expect(page.locator('#statusText')).toHaveText('就绪 · 未输出');
+    await expect(page.locator('#advisory')).toContainText('建议先把左右声道音量调低');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('钢琴：数字键与 Shift 弹奏，松键恢复并同步语言', async ({ page, isMobile }) => {
+    test.skip(isMobile, '只在桌面端跑');
+
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+
+    await page.keyboard.down('Digit1');
+    await expect(page.locator('.pk-white').first()).toHaveClass(/\bon\b/);
+    await expect(page.locator('#pianoNow')).toContainText('C4');
+    await expect(page.locator('#playBtn')).toBeDisabled();
+    await page.keyboard.up('Digit1');
+    await expect(page.locator('#pianoNow')).toHaveText('按下琴键或数字键 1–8 弹奏');
+    await expect(page.locator('#playBtn')).toBeEnabled();
+
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('Digit1');
+    await expect(page.locator('.pk-black').first()).toHaveClass(/\bon\b/);
+    await expect(page.locator('#pianoNow')).toContainText('C♯4');
+    await expect(page.locator('#pianoNow')).toContainText('277.18 Hz');
+
+    // 按住琴键时切换语言，状态栏、警告和播放按钮 title 立即变英文
+    await page.evaluate(() => document.getElementById('langBtn').click());
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('#statusText')).toHaveText('Piano · continuous output paused');
+    await expect(page.locator('#advisory')).toContainText('Playing piano:');
+    await expect(page.locator('#playBtn')).toHaveAttribute(
+      'title',
+      'Continuous output is locked while piano keys are held; release all keys to resume',
+    );
+
+    await page.keyboard.up('Digit1');
+    await page.keyboard.up('Shift');
+    await expect(page.locator('#statusText')).toHaveText('Ready · no output');
+    await expect(page.locator('#pianoNow')).toHaveText('Press keys or number keys 1–8 to play');
+    await expect(page.locator('#playBtn')).toBeEnabled();
+
+    expect(errors).toEqual([]);
+  });
+
   test('手动切换语言：立即更新已显示文案、刷新保持并可切回', async ({ page }) => {
     await page.goto(PAGE);
 
@@ -243,6 +372,9 @@ test.describe('音频发生器', () => {
     await expect(page.locator('#mute')).toHaveText('Mute');
     await expect(page.locator('#btnHalf')).toContainText('Halve');
     await expect(page.locator('#freqMeta')).toContainText('period');
+    await expect(page.locator('#pianoCard h2')).toContainText('MIDI PIANO');
+    await expect(page.locator('#pianoNow')).toHaveText('Press keys or number keys 1–8 to play');
+    await expect(page.locator('#octaveSelect')).toHaveAttribute('aria-label', 'Select octave x');
     expect(await page.evaluate(() => localStorage.getItem('hellohtml-lang'))).toBe('en');
 
     // 高频警告在切换语言时立即更新
@@ -253,6 +385,7 @@ test.describe('音频发生器', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
     await expect(page.locator('#advisory')).toContainText('超过 20 kHz');
     await expect(page.locator('#waveHint')).toContainText('当前：正弦波');
+    await expect(page.locator('#pianoNow')).toHaveText('按下琴键或数字键 1–8 弹奏');
     await expect(page.locator('#langBtn')).toHaveText('EN');
 
     // 切回英文后刷新，手动选择保持
@@ -291,11 +424,15 @@ test.describe('音频发生器', () => {
       const body = getComputedStyle(document.body);
       const card = getComputedStyle(document.querySelector('.card'));
       const scope = getComputedStyle(document.getElementById('scope'));
+      const pianoKey = getComputedStyle(document.querySelector('.pk-white'));
+      const pianoNow = getComputedStyle(document.getElementById('pianoNow'));
       return {
         bodyBg: body.backgroundColor,
         bodyColor: body.color,
         cardBg: card.backgroundColor,
         scopeBg: scope.backgroundColor,
+        pianoKeyBg: pianoKey.backgroundColor,
+        pianoNowColor: pianoNow.color,
       };
     });
     const cornerPixel = () => page.evaluate(() => {
@@ -316,6 +453,8 @@ test.describe('音频发生器', () => {
     expect(dark.bodyColor).not.toBe(light.bodyColor);
     expect(dark.cardBg).not.toBe(light.cardBg);
     expect(dark.scopeBg).not.toBe(light.scopeBg);
+    expect(dark.pianoKeyBg).not.toBe(light.pianoKeyBg);
+    expect(dark.pianoNowColor).not.toBe(light.pianoNowColor);
     // 画布颜色取自 CSS 变量，深色模式下应重绘为深色底
     await expect.poll(cornerPixel).not.toBe('255,255,255');
 
@@ -358,6 +497,14 @@ test.describe('英文界面（浏览器语言 en-US）', () => {
     await expect(page.locator('#advisory')).toContainText('Lower the left and right channel volumes first (default 30)');
     await expect(page.locator('#mute')).toHaveText('Mute');
     await expect(page.locator('#balText')).toHaveText('Centered');
+
+    // 新增的钢琴区、八度选择与琴键无障碍标签也走英文
+    await expect(page.locator('#pianoCard h2')).toContainText('MIDI PIANO');
+    await expect(page.locator('#pianoCard .hint')).toContainText('Follows L/R levels');
+    await expect(page.locator('#pianoNow')).toHaveText('Press keys or number keys 1–8 to play');
+    await expect(page.locator('#octaveSelect')).toHaveAttribute('aria-label', 'Select octave x');
+    await expect(page.locator('#pianoBoard')).toHaveAttribute('aria-label', 'Virtual piano keyboard');
+    await expect(page.locator('#pianoRange')).toContainText('C4 ~ C5');
 
     // 波形切换后的提示与噪声说明
     await page.locator('.wave[data-wave="square"]').click();

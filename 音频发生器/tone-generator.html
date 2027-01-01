@@ -14,7 +14,12 @@
     --accent:#000000; --accent-2:#777777; --danger:#000000;
     --on-accent:#ffffff; --on-accent-2:#dddddd;
     --hover:#eeeeee; --pressed:#dddddd; --track-bg:#ffffff; --soft:#f0f0f0;
-    --focus:#000000;
+    --focus:#000000; --piano-hl:#2563eb;
+    --piano-white:#fcfcfa; --piano-white-hover:#eef2fb; --piano-white-ink:#1c1c1c;
+    --piano-white-border:#8f8f8f; --piano-black:#1b1f26; --piano-black-hover:#2c3340;
+    --piano-black-ink:#e8eaed; --piano-black-border:#000000; --piano-on-ink:#ffffff;
+    --piano-on-edge:#1749b8; --piano-shadow:0 4px 0 rgba(0,0,0,.26);
+    --piano-shadow-on:0 1px 0 rgba(0,0,0,.26);
     --canvas-bg:#ffffff; --canvas-grid:#e0e0e0; --canvas-axis:#bbbbbb;
     --canvas-text:#666666; --trace-l:#000000; --trace-r:#777777;
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
@@ -26,7 +31,12 @@
       --accent:#e6edf3; --accent-2:#8b949e; --danger:#ff7b72;
       --on-accent:#161b22; --on-accent-2:#30363d;
       --hover:#21262d; --pressed:#30363d; --track-bg:#21262d; --soft:#21262d;
-      --focus:#e6edf3;
+      --focus:#e6edf3; --piano-hl:#3b82f6;
+      --piano-white:#e9e9e4; --piano-white-hover:#d7e2f5; --piano-white-ink:#1c1c1c;
+      --piano-white-border:#a3a3a3; --piano-black:#0f1318; --piano-black-hover:#222a36;
+      --piano-black-ink:#e8eaed; --piano-black-border:#000000; --piano-on-ink:#ffffff;
+      --piano-on-edge:#1d4ed8; --piano-shadow:0 4px 0 rgba(0,0,0,.42);
+      --piano-shadow-on:0 1px 0 rgba(0,0,0,.42);
       --canvas-bg:#161b22; --canvas-grid:#30363d; --canvas-axis:#484f58;
       --canvas-text:#9198a1; --trace-l:#e6edf3; --trace-r:#8b949e;
     }
@@ -166,6 +176,7 @@
   .play-btn:hover{background:var(--hover)}
   .play-btn:active{background:var(--pressed)}
   .play-btn.playing{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .play-btn:disabled{opacity:.45;cursor:not-allowed;background:var(--panel);color:var(--muted);border-color:var(--line)}
   .status{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--muted)}
   .dot{width:9px;height:9px;border:1px solid var(--accent);background:var(--panel);flex:none}
   .dot.on{background:var(--accent)}
@@ -177,6 +188,51 @@
 
   footer{margin-top:16px;color:var(--dim);font-size:11.5px;line-height:1.9;text-align:center}
   footer kbd{font-family:var(--mono);background:var(--panel);border:1px solid var(--line);color:var(--text);font-size:10.5px;padding:1px 5px}
+
+  /* ===== 模拟 MIDI 钢琴 ===== */
+  .piano-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:13px}
+  .piano-oct{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);cursor:pointer}
+  .piano-oct select{font-family:var(--mono);font-size:13px;padding:5px 9px;border:1px solid var(--line-2);
+    background:var(--panel);color:var(--text);border-radius:0;cursor:pointer}
+  .piano-oct select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+  .piano-range{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .piano-now{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--label);
+    display:flex;align-items:center;gap:8px;min-height:20px}
+  .piano-dot{width:8px;height:8px;border:1px solid var(--accent);background:var(--panel);flex:none}
+  .piano-dot.on{background:var(--piano-hl);border-color:var(--piano-hl)}
+  .piano-scroll{overflow-x:auto}
+  .piano-board{position:relative;height:214px;min-width:300px;display:flex;touch-action:none;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .pk{position:relative;cursor:pointer;outline:none;font-family:inherit;padding:0;margin:0;touch-action:none;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .pk:focus{outline:2px solid var(--focus);outline-offset:-2px;z-index:3}
+  .pk-white{flex:1;height:100%;background:var(--piano-white);color:var(--piano-white-ink);
+    border:1px solid var(--piano-white-border);
+    border-top:0;border-radius:0 0 4px 4px;z-index:1}
+  .pk-white:hover{background:var(--piano-white-hover)}
+  .pk-white.on,.pk-white.on:hover{background:var(--piano-hl);border-color:var(--piano-hl);color:var(--piano-on-ink)}
+  .pk-black{position:absolute;top:0;width:var(--bkw,7.6%);margin-left:var(--bkm,-3.8%);height:62%;
+    background:var(--piano-black);color:var(--piano-black-ink);
+    border:1px solid var(--piano-black-border);border-top:0;border-radius:0 0 3px 3px;
+    z-index:2;box-shadow:var(--piano-shadow)}
+  .pk-black:hover{background:var(--piano-black-hover)}
+  .pk-black.on,.pk-black.on:hover{background:var(--piano-hl);border-color:var(--piano-on-edge);
+    color:var(--piano-on-ink);box-shadow:var(--piano-shadow-on)}
+  .pk-lab{position:absolute;left:0;right:0;bottom:10px;display:flex;flex-direction:column;
+    align-items:center;gap:3px;pointer-events:none;line-height:1.2}
+  .pk-name{font-family:var(--mono);font-weight:700;font-size:13px}
+  .pk-key{font-family:var(--mono);font-size:10.5px;opacity:.8}
+  .pk-black .pk-lab{bottom:8px;gap:2px}
+  .pk-black .pk-name{font-size:11px}
+  .pk-black .pk-key{font-size:9.5px}
+  @media (max-width:560px){
+    .piano-board{height:182px;--bkw:8.4%;--bkm:-4.2%}
+    .pk-name{font-size:11.5px}
+    .pk-key{font-size:9.5px}
+    .pk-black .pk-name{font-size:10.5px}
+    .pk-black .pk-key{font-size:9px}
+    .piano-now{margin-left:0;width:100%;font-size:11px}
+  }
 
   @media (max-width:780px){
     main{grid-template-columns:1fr}
@@ -194,7 +250,7 @@
 
   <header>
     <div>
-      <h1><span data-i18n="h1">音频信号发生器</span> <span class="ver">v22</span></h1>
+      <h1><span data-i18n="h1">音频信号发生器</span> <span class="ver">v23</span></h1>
       <div class="sub"><span data-i18n="sub1">纯离线单文件 · 双声道独立输出 · 用于扬声器、耳机与声卡测试</span><br><span data-i18n="sub2">频率 1 Hz – 22 000 Hz，支持对数滑杆、精确输入与倍频切换</span></div>
     </div>
     <div class="hd-right">
@@ -290,6 +346,21 @@
       </div>
       <div class="advisory" id="advisory"></div>
     </section>
+
+    <!-- ============ 模拟 MIDI 钢琴（页面最底端） ============ -->
+    <section class="card full" id="pianoCard">
+      <h2><span data-i18n="pianoTitle">模拟 MIDI 钢琴 PIANO</span> <span class="hint" data-i18n="pianoHint">音量跟随左右声道 · 弹琴时自动停止并锁定上方播放 · 1–8 白键 · Shift+数字升半音</span></h2>
+      <div class="piano-bar">
+        <label class="piano-oct" for="octaveSelect"><span data-i18n="pianoOctave">八度 x</span>
+          <select id="octaveSelect" aria-label="选择八度 x" data-i18n-aria="octaveAria"></select>
+        </label>
+        <span class="piano-range" id="pianoRange"></span>
+        <div class="piano-now"><span class="piano-dot" id="pianoDot"></span><span id="pianoNow"></span></div>
+      </div>
+      <div class="piano-scroll">
+        <div class="piano-board" id="pianoBoard" role="group" aria-label="模拟钢琴键盘" data-i18n-aria="pianoBoardAria"></div>
+      </div>
+    </section>
   </main>
 
   <footer>
@@ -297,6 +368,9 @@
     &nbsp;·&nbsp; <kbd>←</kbd> <span data-i18n="footHalf">减半</span>
     &nbsp;·&nbsp; <kbd>→</kbd> <span data-i18n="footDouble">翻倍</span>
     &nbsp;·&nbsp; <kbd>↑</kbd><kbd>↓</kbd> <span data-i18n="footFine">微调 ±2%</span>
+    &nbsp;·&nbsp; <kbd>1</kbd>–<kbd>8</kbd> <span data-i18n="footPiano">弹奏 Cx–C(x+1)</span>
+    &nbsp;·&nbsp; <kbd>Shift</kbd>+<kbd>1</kbd>–<kbd>8</kbd> <span data-i18n="footPianoSharp">升半音</span>
+    &nbsp;·&nbsp; <kbd>PageUp</kbd><kbd>PageDown</kbd> <span data-i18n="footPianoOct">钢琴八度 ±1</span>
     <span data-i18n="footFocus">（焦点在输入框或滑杆内时快捷键不生效，避免干扰输入）</span><br>
     <span data-i18n="footNote">声音将持续输出，直到点击「停止播放」。建议先把音量调低再开始，高频段请保护听力与高音单元。</span>
   </footer>
@@ -350,6 +424,7 @@
       transportTitle: '输出控制 TRANSPORT',
       play: '开始播放', stop: '停止播放',
       statusReady: '就绪 · 未输出', statusPlaying: '运行中 · 持续输出',
+      statusPiano: '钢琴发声 · 上方持续输出已暂停',
       devInit: '采样率 — · Nyquist —', devWaiting: '等待音频引擎启动',
       devRate: '采样率 ', devOutput: '输出 ', devChannels: ' 声道 · 引擎 ',
       period: '周期 ',
@@ -359,9 +434,16 @@
       advLow: '当前为次低频（< 20 Hz），多数扬声器与耳机无法有效重放，可能只听到失真或完全无声，属于正常现象。',
       advReady: '已就绪。建议先把左右声道音量调低（默认 30），再点击「开始播放」；声音将持续输出，直到点击「停止播放」。',
       advPlaying: '正在持续输出。可随时拖动滑杆、输入频率或切换波形，音频不会中断。若要单独测试某一声道，使用上方「仅左 / 仅右」快捷按钮。',
+      advPiano: '正在弹奏钢琴：琴音使用当前波形（选中噪声时改用三角波）和左右声道音量；按住琴键期间不能启动上方持续输出，松开全部琴键后恢复。',
       footKeys: '快捷键：', keySpace: '空格', footPlay: '播放 / 停止',
       footHalf: '减半', footDouble: '翻倍', footFine: '微调 ±2%',
-      footFocus: '（焦点在输入框或滑杆内时快捷键不生效，避免干扰输入）',
+      footFocus: '（焦点在输入框、下拉框或滑杆内时快捷键不生效，避免干扰输入）',
+      pianoTitle: '模拟 MIDI 钢琴 PIANO',
+      pianoHint: '音量跟随左右声道 · 弹琴时自动停止并锁定上方播放 · 1–8 白键 · Shift+数字升半音',
+      playLockedTitle: '按住琴键期间无法启动上方持续输出，松开全部琴键后可恢复',
+      pianoOctave: '八度 x', octaveAria: '选择八度 x', pianoBoardAria: '模拟钢琴键盘',
+      pianoIdle: '按下琴键或数字键 1–8 弹奏',
+      footPiano: '弹奏 Cx–C(x+1)', footPianoSharp: '升半音', footPianoOct: '钢琴八度 ±1',
       footNote: '声音将持续输出，直到点击「停止播放」。建议先把音量调低再开始，高频段请保护听力与高音单元。'
     },
     en: {
@@ -401,6 +483,7 @@
       transportTitle: 'TRANSPORT',
       play: 'Play', stop: 'Stop',
       statusReady: 'Ready · no output', statusPlaying: 'Playing · continuous output',
+      statusPiano: 'Piano · continuous output paused',
       devInit: 'Sample rate — · Nyquist —', devWaiting: 'Waiting for audio engine',
       devRate: 'Sample rate ', devOutput: 'Output ', devChannels: ' channels · Engine ',
       period: 'period ',
@@ -410,9 +493,16 @@
       advLow: 'The current frequency is infrasonic (< 20 Hz). Most speakers and headphones cannot reproduce it well; you may hear only distortion or nothing at all, which is normal.',
       advReady: 'Ready. Lower the left and right channel volumes first (default 30), then click "Play"; the sound keeps playing until you click "Stop".',
       advPlaying: 'Playing continuously. You can drag the slider, type a frequency or switch waveforms at any time without interrupting the audio. To test one channel in isolation, use the "Left only / Right only" buttons above.',
+      advPiano: 'Playing piano: notes use the current waveform (triangle when noise is selected) and the left/right channel levels. Continuous output cannot start while keys are held; release all keys to resume.',
       footKeys: 'Shortcuts: ', keySpace: 'Space', footPlay: 'Play / Stop',
       footHalf: 'Halve', footDouble: 'Double', footFine: 'Fine-tune ±2%',
-      footFocus: '(shortcuts are ignored while an input or slider is focused so typing is not disturbed)',
+      footFocus: '(shortcuts are ignored while an input, select or slider is focused so typing is not disturbed)',
+      pianoTitle: 'MIDI PIANO',
+      pianoHint: 'Follows L/R levels · Piano stops & locks playback · 1–8 keys · Shift+number sharp',
+      playLockedTitle: 'Continuous output is locked while piano keys are held; release all keys to resume',
+      pianoOctave: 'Octave x', octaveAria: 'Select octave x', pianoBoardAria: 'Virtual piano keyboard',
+      pianoIdle: 'Press keys or number keys 1–8 to play',
+      footPiano: 'play Cx–C(x+1)', footPianoSharp: 'semitone up', footPianoOct: 'piano octave ±1',
       footNote: 'Sound keeps playing until you click "Stop". Lower the volume before starting, and protect your hearing and tweeters at high frequencies.'
     }
   };
@@ -759,9 +849,10 @@
 
   /* ---- 播放 / 停止 ---- */
   async function play(){
+    if (pianoVoices.size > 0) return; // 弹钢琴期间禁止上方持续播放，避免冲突
     ensureAudio();
     try { if (ctx.state === 'suspended') await ctx.resume(); } catch(e){}
-    if (state.playing) return;
+    if (state.playing || pianoVoices.size > 0) return;
     sourceToken++;
     disposeSource();
     const t = ctx.currentTime;
@@ -796,8 +887,12 @@
     const L = I18N[lang];
     el.playBtn.classList.toggle('playing', state.playing);
     el.playBtn.innerHTML = state.playing ? '&#9632; ' + L.stop : '&#9654; ' + L.play;
-    el.dot.classList.toggle('on', state.playing);
-    el.statusText.textContent = state.playing ? L.statusPlaying : L.statusReady;
+    el.dot.classList.toggle('on', state.playing || pianoVoices.size > 0);
+    el.statusText.textContent = state.playing
+      ? L.statusPlaying
+      : (pianoVoices.size > 0 ? L.statusPiano : L.statusReady);
+    if (el.advisory) updateAdvisory();
+    syncPianoPlayLock();
   }
 
   /* ---- 波形切换（播放中平滑切换，不中断输出） ---- */
@@ -805,6 +900,7 @@
     if (state.wave === k) return;
     state.wave = k;
     syncWaveUI();
+    updatePianoWaveforms();
     updateAdvisory();
     if (!state.playing || !ctx) return;
 
@@ -952,7 +1048,9 @@
     const sr = ctx ? ctx.sampleRate : 48000;
     const f = state.freq;
     let msg, cls = '';
-    if (isNoise(state.wave)){
+    if (pianoVoices.size > 0){
+      msg = L.advPiano;
+    } else if (isNoise(state.wave)){
       msg = L.advNoise;
     } else if (f > sr / 2){
       cls = 'danger';
@@ -1071,7 +1169,7 @@
     drawTrace(g, bufL, n, W, H, tc.l);
     drawTrace(g, bufR, n, W, H, tc.r);
 
-    if (!state.playing){
+    if (!state.playing && pianoVoices.size === 0){
       g.fillStyle = tc.text;
       g.font = '12px sans-serif';
       g.textAlign = 'center';
@@ -1085,6 +1183,336 @@
     el.rmsL.textContent = dbfs(rL);
     el.rmsR.textContent = dbfs(rR);
   }
+
+  /* ============================================================
+     模拟 MIDI 钢琴（页面最底端）
+     - 8 个白键 Cx ~ C(x+1) + 上方 5 个黑键（C♯ D♯ F♯ G♯ A♯）
+     - 鼠标 / 触屏按住持续发声（支持多指复音），松开 / 取消 / 失焦可靠停止
+     - 数字键 1–8 对应 Cx ~ C(x+1)；按住 Shift（检测 e.shiftKey，按键用 e.code 物理位置，
+       不受 Shift+数字 产生的 ! @ # 等符号影响）弹奏对应升半音
+     - 信号接入 gainL / gainR：复用左右声道音量、静音与示波器，独立于上方主信号源
+     ============================================================ */
+  const PIANO_MIN_OCT = -1, PIANO_MAX_OCT = 9;
+  const PIANO_VOICE_PEAK = 1; // 单音峰值与主信号源满幅一致，音量完全由左右声道音量滑杆决定
+  const PIANO_WHITE = [
+    { semi:0,  digit:1 },
+    { semi:2,  digit:2 },
+    { semi:4,  digit:3 },
+    { semi:5,  digit:4 },
+    { semi:7,  digit:5 },
+    { semi:9,  digit:6 },
+    { semi:11, digit:7 },
+    { semi:12, digit:8 }
+  ];
+  const PIANO_BLACK = [
+    { semi:1,  short:'C♯', after:0 },
+    { semi:3,  short:'D♯', after:1 },
+    { semi:6,  short:'F♯', after:3 },
+    { semi:8,  short:'G♯', after:4 },
+    { semi:10, short:'A♯', after:5 }
+  ];
+  const PIANO_NOTE_NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+
+  const elOctave = $('octaveSelect'), elPianoRange = $('pianoRange'),
+        elPianoDot = $('pianoDot'), elPianoNow = $('pianoNow'), elPianoBoard = $('pianoBoard');
+
+  let pianoOctave = 4;
+  let pianoBus = null;
+  let shiftDown = false;
+  const keyElByMidi = new Map();   // midi -> 当前显示的琴键按钮
+  const pianoVoices = new Map();   // 发声来源 ID -> { osc, gain, midi }
+  const pointerHeld = new Map();   // pointerId -> 发声来源 ID
+  const kbdHeld = new Map();       // e.code（如 Digit1）-> 白键索引 0..7
+
+  function midiToFreq(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+  function midiToName(m){
+    return PIANO_NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+  }
+  function octaveBaseMidi(){ return (pianoOctave + 1) * 12; }
+  function whiteMidi(idx, sharp){ return octaveBaseMidi() + PIANO_WHITE[idx].semi + (sharp ? 1 : 0); }
+
+  function ensurePianoBus(){
+    ensureAudio();
+    if (ctx.state === 'suspended'){ try { ctx.resume(); } catch(e){} }
+    if (!pianoBus){
+      pianoBus = ctx.createGain();
+      pianoBus.gain.value = 1;    // 不额外衰减，最大音量与主音量同步
+      pianoBus.connect(gainL);
+      pianoBus.connect(gainR);
+      updateDevInfo();
+    }
+  }
+
+  function applyPianoWave(osc){
+    const w = state.wave;
+    if (BUILTIN[w]) osc.type = w;
+    else if (isNoise(w)) osc.type = 'triangle'; // 噪声波形下钢琴用三角波保证音高明确
+    else {
+      try { osc.setPeriodicWave(buildPeriodicWave(w)); }
+      catch(e){ osc.type = 'sine'; }
+    }
+  }
+
+  function updatePianoWaveforms(){
+    pianoVoices.forEach(function(v){
+      try { applyPianoWave(v.osc); } catch(e){}
+    });
+  }
+
+  // 按下开始发声；同一来源重复触发（如按住数字键时按下/松开 Shift）只平滑改音高，不重新起音
+  function pianoNoteOn(src, midi){
+    const existing = pianoVoices.get(src);
+    if (existing){
+      if (existing.midi !== midi){
+        existing.midi = midi;
+        const t0 = ctx.currentTime;
+        try {
+          existing.osc.frequency.cancelScheduledValues(t0);
+          existing.osc.frequency.setValueAtTime(existing.osc.frequency.value, t0);
+          existing.osc.frequency.linearRampToValueAtTime(midiToFreq(midi), t0 + 0.008);
+        } catch(e){ existing.osc.frequency.value = midiToFreq(midi); }
+      }
+      refreshPianoUI();
+      return;
+    }
+    if (state.playing) stop(); // 一弹钢琴立即停止上方后台持续播放的波形，避免冲突
+    ensurePianoBus();
+    if (pianoVoices.size >= 32){ // 复音上限保护
+      const firstSrc = pianoVoices.keys().next().value;
+      pianoNoteOff(firstSrc);
+    }
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    applyPianoWave(osc);
+    osc.frequency.setValueAtTime(midiToFreq(midi), t);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(PIANO_VOICE_PEAK, t + 0.008);
+    osc.connect(g);
+    g.connect(pianoBus);
+    osc.start(t);
+    pianoVoices.set(src, { osc:osc, gain:g, midi:midi });
+    refreshPianoUI();
+    syncTransport();
+  }
+
+  function pianoNoteOff(src){
+    const v = pianoVoices.get(src);
+    if (!v) return;
+    pianoVoices.delete(src);
+    if (ctx){
+      const t = ctx.currentTime;
+      const gg = v.gain.gain;
+      try {
+        gg.cancelScheduledValues(t);
+        gg.setValueAtTime(gg.value, t);
+        gg.linearRampToValueAtTime(0, t + 0.06);
+        v.osc.stop(t + 0.08);
+      } catch(e){}
+      let cleaned = false;
+      const cleanup = function(){
+        if (cleaned) return;
+        cleaned = true;
+        try { v.osc.disconnect(); v.gain.disconnect(); } catch(e){}
+      };
+      v.osc.onended = cleanup;
+      setTimeout(cleanup, 160);
+    }
+    refreshPianoUI();
+    syncTransport();
+  }
+
+  function syncPianoPlayLock(){
+    if (!el.playBtn) return;
+    const locked = pianoVoices.size > 0 && !state.playing;
+    if (el.playBtn.disabled !== locked) el.playBtn.disabled = locked;
+    el.playBtn.title = locked ? I18N[lang].playLockedTitle : '';
+  }
+
+  function pianoReleasePointers(){
+    pointerHeld.forEach(function(src){ pianoNoteOff(src); });
+    pointerHeld.clear();
+  }
+
+  function pianoReleaseKeyboard(){
+    kbdHeld.forEach(function(idx, code){ pianoNoteOff('k:' + code); });
+    kbdHeld.clear();
+    shiftDown = false;
+  }
+
+  function pianoReleaseAll(){
+    pianoReleasePointers();
+    pianoReleaseKeyboard();
+    refreshPianoUI();
+  }
+
+  function refreshPianoUI(){
+    if (!elPianoNow) return;
+    const L = I18N[lang];
+    const activeMidis = new Set();
+    pianoVoices.forEach(function(v){ activeMidis.add(v.midi); });
+    keyElByMidi.forEach(function(node, m){
+      node.classList.toggle('on', activeMidis.has(m));
+    });
+    elPianoDot.classList.toggle('on', pianoVoices.size > 0);
+    if (pianoVoices.size === 0){
+      elPianoNow.textContent = L.pianoIdle;
+    } else {
+      const arr = Array.from(activeMidis).sort(function(a, b){ return a - b; });
+      let txt = arr.slice(0, 4).map(function(m){
+        return midiToName(m) + ' ' + midiToFreq(m).toFixed(2) + ' Hz';
+      }).join('  ·  ');
+      if (arr.length > 4) txt += ' (+' + (arr.length - 4) + ')';
+      elPianoNow.textContent = txt;
+    }
+  }
+
+  function buildPianoOctaveSelect(){
+    for (let x = PIANO_MIN_OCT; x <= PIANO_MAX_OCT; x++){
+      const opt = document.createElement('option');
+      opt.value = String(x);
+      opt.textContent = String(x);
+      elOctave.appendChild(opt);
+    }
+    elOctave.value = String(pianoOctave);
+  }
+
+  function syncPianoRangeLabel(){
+    const c1 = octaveBaseMidi(), c2 = c1 + 12;
+    elPianoRange.textContent = midiToName(c1) + ' ~ ' + midiToName(c2) + ' · ' +
+      midiToFreq(c1).toFixed(2) + ' – ' + midiToFreq(c2).toFixed(2) + ' Hz';
+  }
+
+  function bindKeyPointer(elKey, midi){
+    elKey.addEventListener('pointerdown', function(e){
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      const src = 'p:' + e.pointerId;
+      if (pointerHeld.has(e.pointerId)) pianoNoteOff(src);
+      try { elKey.setPointerCapture(e.pointerId); } catch(err){}
+      pointerHeld.set(e.pointerId, src);
+      pianoNoteOn(src, midi);
+    });
+  }
+
+  function buildPianoKeys(){
+    keyElByMidi.clear();
+    while (elPianoBoard.firstChild) elPianoBoard.removeChild(elPianoBoard.firstChild);
+    const base = octaveBaseMidi();
+
+    PIANO_WHITE.forEach(function(w){
+      const midi = base + w.semi;
+      const name = midiToName(midi);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pk pk-white';
+      b.setAttribute('aria-label', name);
+      b.innerHTML = '<span class="pk-lab"><span class="pk-name">' + name + '</span><span class="pk-key">' + w.digit + '</span></span>';
+      bindKeyPointer(b, midi);
+      elPianoBoard.appendChild(b);
+      keyElByMidi.set(midi, b);
+    });
+
+    PIANO_BLACK.forEach(function(bk){
+      const midi = base + bk.semi;
+      const name = midiToName(midi);
+      const hint = PIANO_WHITE[bk.after].digit;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pk pk-black';
+      b.style.left = ((bk.after + 1) * 12.5) + '%';
+      b.setAttribute('aria-label', name);
+      b.innerHTML = '<span class="pk-lab"><span class="pk-name">' + bk.short + '</span><span class="pk-key">⇧' + hint + '</span></span>';
+      bindKeyPointer(b, midi);
+      elPianoBoard.appendChild(b);
+      keyElByMidi.set(midi, b);
+    });
+    refreshPianoUI();
+  }
+
+  function releasePointerEvent(e){
+    if (!pointerHeld.has(e.pointerId)) return;
+    const src = pointerHeld.get(e.pointerId);
+    pointerHeld.delete(e.pointerId);
+    pianoNoteOff(src);
+  }
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function(type){
+    elPianoBoard.addEventListener(type, releasePointerEvent);
+  });
+  elPianoBoard.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  function setPianoOctave(next){
+    next = Math.max(PIANO_MIN_OCT, Math.min(PIANO_MAX_OCT, next));
+    const changed = next !== pianoOctave;
+    pianoOctave = next;
+    elOctave.value = String(pianoOctave); // 同步下拉框选中项
+    if (!changed) return;
+    pianoReleasePointers();      // 指针按住的琴键将被重建，先可靠释放
+    buildPianoKeys();
+    syncPianoRangeLabel();
+    syncHeldKeyboardPitches();   // 仍按住数字键的音平滑切到新八度
+  }
+
+  elOctave.addEventListener('change', function(){
+    const v = parseInt(this.value, 10);
+    if (!Number.isFinite(v)){ this.value = String(pianoOctave); return; }
+    setPianoOctave(v);
+  });
+
+  function digitWhiteIndex(e){
+    if (e.ctrlKey || e.metaKey || e.altKey) return -1;
+    const code = e.code || '';
+    if (code.slice(0, 5) === 'Digit'){
+      const d = parseInt(code.slice(5), 10);
+      if (d >= 1 && d <= 8) return d - 1;
+    }
+    return -1;
+  }
+
+  function syncHeldKeyboardPitches(){
+    kbdHeld.forEach(function(idx, code){
+      pianoNoteOn('k:' + code, whiteMidi(idx, shiftDown));
+    });
+  }
+
+  document.addEventListener('keydown', function(e){
+    if (!e.ctrlKey && !e.metaKey && !e.altKey &&
+        (e.code === 'PageUp' || e.key === 'PageUp' || e.code === 'PageDown' || e.key === 'PageDown')){
+      if (e.target && e.target.closest && e.target.closest('input, select, textarea')) return;
+      e.preventDefault(); // 阻止浏览器默认翻页 / 下拉框跳首尾
+      if (e.repeat) return;
+      const up = (e.code === 'PageUp' || e.key === 'PageUp');
+      setPianoOctave(pianoOctave + (up ? 1 : -1));
+      return;
+    }
+    if (e.target && e.target.closest && e.target.closest('input, select, textarea')) return;
+    shiftDown = !!e.shiftKey;
+    if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight'){
+      syncHeldKeyboardPitches();
+      return;
+    }
+    const idx = digitWhiteIndex(e);
+    if (idx < 0) return;
+    e.preventDefault();
+    if (e.repeat || kbdHeld.has(e.code)) return; // 忽略系统自动重复，避免叠音
+    kbdHeld.set(e.code, idx);
+    pianoNoteOn('k:' + e.code, whiteMidi(idx, shiftDown));
+  });
+
+  document.addEventListener('keyup', function(e){
+    // 松开时必须始终释放对应音，即使焦点已移入输入框
+    shiftDown = !!e.shiftKey;
+    if (e.code && kbdHeld.has(e.code)){
+      kbdHeld.delete(e.code);
+      pianoNoteOff('k:' + e.code);
+    }
+    syncHeldKeyboardPitches();
+  });
+
+  window.addEventListener('blur', pianoReleaseAll);
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) pianoReleaseAll();
+  });
 
   /* ============================================================
      语言切换与界面刷新
@@ -1114,6 +1542,8 @@
     syncTransport();
     updateDevInfo();
     syncFreqUI('language');
+    syncPianoRangeLabel();
+    refreshPianoUI();
     readThemeColors();
   }
 
@@ -1210,6 +1640,9 @@
   buildTicks();
   buildPresets();
   buildWaveUI();
+  buildPianoOctaveSelect();
+  buildPianoKeys();
+  syncPianoRangeLabel();
   readThemeColors();
   applyLanguage();
   requestAnimationFrame(render);
