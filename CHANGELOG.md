@@ -23,7 +23,7 @@
 - `tests/tone-generator.spec.js` 新增 3 个用例：钢琴八度 / PageUp / PageDown / 输入焦点保护；桌面端鼠标按住发声、停止持续输出与播放锁定；数字键 / Shift 弹奏、松键恢复与按住时切换语言
 - 原有初始、英文默认、手动切换和深色模式用例补充钢琴区、提示与配色断言
 - 本地 `node --check` 检查测试文件和页面内联脚本语法通过
-- CI：待云端运行
+- CI：**597 passed / 216 skipped / 0 failed**，桌面 Chrome、Pixel 5、iPhone 13 全绿
 
 ### 版本
 
