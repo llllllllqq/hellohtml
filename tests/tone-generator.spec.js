@@ -79,6 +79,13 @@ test.describe('音频发生器', () => {
     await expect(page.locator('#pianoRange')).toContainText('C4 ~ C5');
     await expect(page.locator('#pianoNow')).toHaveText('按下琴键或数字键 1–8 弹奏');
     await expect(page.locator('#playBtn')).toBeEnabled();
+    const pianoAboveTransport = await page.evaluate(() => {
+      const piano = document.getElementById('pianoCard');
+      const transport = document.getElementById('transportCard');
+      return !!(piano && transport &&
+        (piano.compareDocumentPosition(transport) & Node.DOCUMENT_POSITION_FOLLOWING));
+    });
+    expect(pianoAboveTransport, '输出控制应位于钢琴下方').toBe(true);
 
     await expectResponsiveViewport(page);
     await expectNoHorizontalScroll(page);
@@ -287,12 +294,12 @@ test.describe('音频发生器', () => {
     await expect(page.locator('#pianoNow')).toContainText('C4');
     await expect(page.locator('#playBtn')).toBeDisabled();
     await expect(page.locator('#playBtn')).not.toHaveClass(/playing/);
-    await expect(page.locator('#statusText')).toHaveText('钢琴发声 · 上方持续输出已暂停');
+    await expect(page.locator('#statusText')).toHaveText('钢琴发声 · 持续输出已暂停');
     await expect(page.locator('#dot')).toHaveClass(/\bon\b/);
     await expect(page.locator('#advisory')).toContainText('正在弹奏钢琴');
     await expect(page.locator('#playBtn')).toHaveAttribute(
       'title',
-      '按住琴键期间无法启动上方持续输出，松开全部琴键后可恢复',
+      '按住琴键期间无法启动持续输出，松开全部琴键后可恢复',
     );
     await expect.poll(() => page.evaluate(() => window.__osc)).toBeGreaterThan(oscAfterPlay);
 
@@ -345,6 +352,38 @@ test.describe('音频发生器', () => {
     await expect(page.locator('#pianoNow')).toHaveText('Press keys or number keys 1–8 to play');
     await expect(page.locator('#playBtn')).toBeEnabled();
 
+    expect(errors).toEqual([]);
+  });
+
+  test('移动端：输出控制在最底部，弹琴提示换行不移动钢琴', async ({ page, isMobile }) => {
+    test.skip(!isMobile, '仅在移动端 project 运行');
+
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(PAGE);
+
+    const layout = await page.evaluate(() => {
+      const piano = document.getElementById('pianoCard');
+      const transport = document.getElementById('transportCard');
+      const pianoTop = () => piano.getBoundingClientRect().top + window.scrollY;
+      const transportTop = transport.getBoundingClientRect().top + window.scrollY;
+      const before = pianoTop();
+      document.getElementById('statusText').textContent = '钢琴发声 · 持续输出已暂停';
+      document.getElementById('advisory').textContent =
+        '正在弹奏钢琴：琴音使用当前波形（选中噪声时改用三角波）和左右声道音量；按住琴键期间不能启动持续输出，松开全部琴键后恢复。';
+      return {
+        transportTop,
+        before,
+        after: pianoTop(),
+        advisoryHeight: document.getElementById('advisory').getBoundingClientRect().height,
+      };
+    });
+
+    expect(layout.transportTop, '输出控制应位于钢琴下方').toBeGreaterThan(layout.before);
+    expect(layout.advisoryHeight, '长提示应换行显示').toBeGreaterThan(30);
+    expect(Math.abs(layout.after - layout.before), '提示换行不应移动钢琴').toBeLessThan(1);
+
+    await expectNoHorizontalScroll(page);
     expect(errors).toEqual([]);
   });
 

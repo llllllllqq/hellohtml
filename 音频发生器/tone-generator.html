@@ -250,7 +250,7 @@
 
   <header>
     <div>
-      <h1><span data-i18n="h1">音频信号发生器</span> <span class="ver">v23</span></h1>
+      <h1><span data-i18n="h1">音频信号发生器</span> <span class="ver">v24</span></h1>
       <div class="sub"><span data-i18n="sub1">纯离线单文件 · 双声道独立输出 · 用于扬声器、耳机与声卡测试</span><br><span data-i18n="sub2">频率 1 Hz – 22 000 Hz，支持对数滑杆、精确输入与倍频切换</span></div>
     </div>
     <div class="hd-right">
@@ -336,20 +336,9 @@
       </div>
     </section>
 
-    <!-- ============ 播放 ============ -->
-    <section class="card full">
-      <h2><span data-i18n="transportTitle">输出控制 TRANSPORT</span></h2>
-      <div class="transport">
-        <button class="play-btn" id="playBtn" type="button">&#9654; 开始播放</button>
-        <div class="status"><span class="dot" id="dot"></span><span id="statusText">就绪 · 未输出</span></div>
-        <div class="devinfo" id="devInfo">采样率 — · Nyquist —<br>等待音频引擎启动</div>
-      </div>
-      <div class="advisory" id="advisory"></div>
-    </section>
-
-    <!-- ============ 模拟 MIDI 钢琴（页面最底端） ============ -->
+    <!-- ============ 模拟 MIDI 钢琴 ============ -->
     <section class="card full" id="pianoCard">
-      <h2><span data-i18n="pianoTitle">模拟 MIDI 钢琴 PIANO</span> <span class="hint" data-i18n="pianoHint">音量跟随左右声道 · 弹琴时自动停止并锁定上方播放 · 1–8 白键 · Shift+数字升半音</span></h2>
+      <h2><span data-i18n="pianoTitle">模拟 MIDI 钢琴 PIANO</span> <span class="hint" data-i18n="pianoHint">音量跟随左右声道 · 弹琴时自动停止并锁定持续输出 · 1–8 白键 · Shift+数字升半音</span></h2>
       <div class="piano-bar">
         <label class="piano-oct" for="octaveSelect"><span data-i18n="pianoOctave">八度 x</span>
           <select id="octaveSelect" aria-label="选择八度 x" data-i18n-aria="octaveAria"></select>
@@ -360,6 +349,17 @@
       <div class="piano-scroll">
         <div class="piano-board" id="pianoBoard" role="group" aria-label="模拟钢琴键盘" data-i18n-aria="pianoBoardAria"></div>
       </div>
+    </section>
+
+    <!-- ============ 输出控制（页面最底端） ============ -->
+    <section class="card full" id="transportCard">
+      <h2><span data-i18n="transportTitle">输出控制 TRANSPORT</span></h2>
+      <div class="transport">
+        <button class="play-btn" id="playBtn" type="button">&#9654; 开始播放</button>
+        <div class="status"><span class="dot" id="dot"></span><span id="statusText">就绪 · 未输出</span></div>
+        <div class="devinfo" id="devInfo">采样率 — · Nyquist —<br>等待音频引擎启动</div>
+      </div>
+      <div class="advisory" id="advisory"></div>
     </section>
   </main>
 
@@ -424,7 +424,7 @@
       transportTitle: '输出控制 TRANSPORT',
       play: '开始播放', stop: '停止播放',
       statusReady: '就绪 · 未输出', statusPlaying: '运行中 · 持续输出',
-      statusPiano: '钢琴发声 · 上方持续输出已暂停',
+      statusPiano: '钢琴发声 · 持续输出已暂停',
       devInit: '采样率 — · Nyquist —', devWaiting: '等待音频引擎启动',
       devRate: '采样率 ', devOutput: '输出 ', devChannels: ' 声道 · 引擎 ',
       period: '周期 ',
@@ -434,13 +434,13 @@
       advLow: '当前为次低频（< 20 Hz），多数扬声器与耳机无法有效重放，可能只听到失真或完全无声，属于正常现象。',
       advReady: '已就绪。建议先把左右声道音量调低（默认 30），再点击「开始播放」；声音将持续输出，直到点击「停止播放」。',
       advPlaying: '正在持续输出。可随时拖动滑杆、输入频率或切换波形，音频不会中断。若要单独测试某一声道，使用上方「仅左 / 仅右」快捷按钮。',
-      advPiano: '正在弹奏钢琴：琴音使用当前波形（选中噪声时改用三角波）和左右声道音量；按住琴键期间不能启动上方持续输出，松开全部琴键后恢复。',
+      advPiano: '正在弹奏钢琴：琴音使用当前波形（选中噪声时改用三角波）和左右声道音量；按住琴键期间不能启动持续输出，松开全部琴键后恢复。',
       footKeys: '快捷键：', keySpace: '空格', footPlay: '播放 / 停止',
       footHalf: '减半', footDouble: '翻倍', footFine: '微调 ±2%',
       footFocus: '（焦点在输入框、下拉框或滑杆内时快捷键不生效，避免干扰输入）',
       pianoTitle: '模拟 MIDI 钢琴 PIANO',
-      pianoHint: '音量跟随左右声道 · 弹琴时自动停止并锁定上方播放 · 1–8 白键 · Shift+数字升半音',
-      playLockedTitle: '按住琴键期间无法启动上方持续输出，松开全部琴键后可恢复',
+      pianoHint: '音量跟随左右声道 · 弹琴时自动停止并锁定持续输出 · 1–8 白键 · Shift+数字升半音',
+      playLockedTitle: '按住琴键期间无法启动持续输出，松开全部琴键后可恢复',
       pianoOctave: '八度 x', octaveAria: '选择八度 x', pianoBoardAria: '模拟钢琴键盘',
       pianoIdle: '按下琴键或数字键 1–8 弹奏',
       footPiano: '弹奏 Cx–C(x+1)', footPianoSharp: '升半音', footPianoOct: '钢琴八度 ±1',
@@ -849,7 +849,7 @@
 
   /* ---- 播放 / 停止 ---- */
   async function play(){
-    if (pianoVoices.size > 0) return; // 弹钢琴期间禁止上方持续播放，避免冲突
+    if (pianoVoices.size > 0) return; // 弹钢琴期间禁止持续播放，避免冲突
     ensureAudio();
     try { if (ctx.state === 'suspended') await ctx.resume(); } catch(e){}
     if (state.playing || pianoVoices.size > 0) return;
@@ -1275,7 +1275,7 @@
       refreshPianoUI();
       return;
     }
-    if (state.playing) stop(); // 一弹钢琴立即停止上方后台持续播放的波形，避免冲突
+    if (state.playing) stop(); // 一弹钢琴立即停止持续播放的波形，避免冲突
     ensurePianoBus();
     if (pianoVoices.size >= 32){ // 复音上限保护
       const firstSrc = pianoVoices.keys().next().value;
